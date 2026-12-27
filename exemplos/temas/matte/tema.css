@@ -1,0 +1,37 @@
+[data-tema="matte"] {
+  --fonte: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --fonte-titulo: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --peso-titulo: 600;
+  --letra: 13px;
+  --letra-2: 11.5px;
+  --letra-titulo: 13px;
+  --sombra-texto: none;
+
+  --texto: #ebe5da;
+  --texto-2: #b5ab9d;
+  --apagado-texto: #776f66;
+  --ligado: #c8a67a;
+  --no-ligado: #241d14;
+  --alerta: #d4705a;
+  --icone-escuro: #35312d;
+  --icone-claro: #e3cba8;
+  --menu-fundo: #2e2b27;
+  --botao: #35312d;
+  --botao-foco: #433e38;
+  --campo: #2e2b27;
+  --apagado: #48433d;
+  --separador: #38342f;
+
+  --raio-painel: 14px;
+  --raio-campo: 9px;
+  --raio-botao: 8px;
+  --raio-chave: 10px;
+  --raio-dia: 8px;
+  --raio-capa: 10px;
+
+  --placa: #252220;
+  --placa-media: #252220;
+  --placa-cheia: #221f1d;
+  --placa-fio: none;
+  --placa-recorte: none;
+}

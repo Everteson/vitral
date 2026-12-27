@@ -1,0 +1,27 @@
+:root { --curva: cubic-bezier(0.32, 0.72, 0, 1); --dura: 460ms }
+* { box-sizing: border-box; margin: 0 }
+html, body, #app { height: 100% }
+body { overflow: hidden; background: transparent; color: var(--texto); font-family: var(--fonte); user-select: none; cursor: default; -webkit-font-smoothing: antialiased }
+button { all: unset; display: grid; place-items: center; box-sizing: border-box; cursor: pointer }
+svg { display: block; fill: currentColor }
+@media (prefers-reduced-motion: reduce) { :root { --dura: 0ms } }
+
+/* Superfície de qualquer painel. O tema muda só as variáveis, por isso uma amostra de outro tema pode viver dentro desta. */
+.placa { isolation: isolate; color: var(--texto); background: var(--placa); clip-path: var(--placa-recorte) }
+.placa::before { content: ""; position: absolute; z-index: -1; inset: 3px; background: var(--placa-dentro); clip-path: var(--placa-recorte) }
+.placa::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1px; background: var(--placa-fio); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none }
+button { width: 28px; height: 28px; border-radius: var(--raio-botao); background: var(--botao); transition: background 0.15s, scale 0.15s }
+button:hover { background: var(--botao-foco) }
+button:active { scale: 0.96 }
+button:disabled { opacity: 0.35; pointer-events: none }
+
+/* Cartão que anda: posição e tamanho vêm da tela, e o vidro acompanha. */
+.anda { position: absolute; overflow: hidden; text-shadow: var(--sombra-texto); transition: left var(--dura) var(--curva), width var(--dura) var(--curva), height var(--dura) var(--curva), top var(--dura) var(--curva), border-radius var(--dura) var(--curva) }
+
+/* Painéis do canto da tela: cartões empilhados, com vão entre eles. */
+.coluna { display: flex; flex-direction: column; gap: 10px; height: 100%; font-size: var(--letra); text-shadow: var(--sombra-texto) }
+.coluna.embaixo { justify-content: flex-end }
+.coluna .placa { position: relative; flex: none; border-radius: var(--raio-painel); --placa: var(--placa-media) }
+.coluna .fraco { font-size: var(--letra-2); color: var(--texto-2) }
+.coluna :is(button, input):focus-visible { outline: 2px solid var(--ligado); outline-offset: -2px }
+.ligado { text-shadow: none }

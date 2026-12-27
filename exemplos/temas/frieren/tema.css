@@ -1,0 +1,43 @@
+/* Fim de tarde na viagem: vidro cor de vinho, filete dourado de grimório e um losango vermelho nos títulos. */
+[data-tema="frieren"] {
+  --fonte-titulo: "Palatino Linotype", "Book Antiqua", Palatino, serif;
+  --peso-titulo: 700;
+  --letra-titulo: 16px;
+  --sombra-texto: 0 0 1px #2a122480, 0 1px 3px #2a1224b3;
+
+  --texto: #fffaf0;
+  --texto-2: #fcf0e4;
+  --apagado-texto: #f0d8cf80;
+  --ligado: #f7dfa3;
+  --no-ligado: #43202f;
+  --alerta: #ff9d8c;
+  --icone-escuro: #5c2b3d;
+  --icone-claro: #fbe7b4;
+  --menu-fundo: #45233af5;
+
+  --botao: #ffe9c71c;
+  --botao-foco: #f7dfa347;
+  --campo: #ffe9c714;
+  --apagado: #ffe9c74d;
+  --separador: #f7dfa338;
+
+  --raio-painel: 18px;
+  --raio-campo: 10px;
+  --raio-capa: 12px;
+
+  --placa: linear-gradient(165deg, #552a42bf, #3a1c38b8);
+  --placa-media: linear-gradient(165deg, #552a42bf, #351934b3);
+  --placa-cheia: linear-gradient(165deg, #55293fd1, #2f1730db);
+  --placa-fio: linear-gradient(135deg, #fff0c4, #d9ae62 18%, #d9ae6240 48%, #d9ae6266 78%, #ffe6ac);
+}
+
+/* O segundo filete, por dentro, como capa de livro antigo. */
+[data-tema="frieren"] :is(.coluna, .dash, .dock) .placa::before { border: 1px solid #f7dfa32e; border-radius: calc(var(--raio-painel) - 3px) }
+
+/* O losango dos brincos e da fita do cajado. */
+[data-tema="frieren"] :is(.coluna, .dash) :is(.avisos, .notas, .acoes, .proximas) h1::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 9px 2px 3px; rotate: 45deg; background: #d8483f; box-shadow: 0 0 0 1px #f7dfa3 }
+
+/* A fogueira na música: do dourado ao pêssego. */
+[data-tema="frieren"] .onda i.passou { background: linear-gradient(#ffd98a, #ffb48f) }
+[data-tema="frieren"] .mini .linha b { background: linear-gradient(90deg, #ffb48f, #ffe39a) }
+[data-tema="frieren"] .cheio { background: linear-gradient(160deg, #fff1cc, #f3cf8a) }

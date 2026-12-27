@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Vitral",
+  "version": "0.1.0",
+  "identifier": "dev.vitral.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:5178",
+    "frontendDist": "../dist"
+  },
+  "app": { "windows": [], "security": { "csp": "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com" } },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/icon.ico"],
+    "publisher": "Everteson",
+    "homepage": "https://github.com/Everteson/vitral",
+    "copyright": "Everteson, licença MIT",
+    "shortDescription": "Desktop de vidro para o Windows",
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"], "installerIcon": "icons/icon.ico", "installerHooks": "instalador.nsh" } }
+  }
+}

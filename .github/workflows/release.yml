@@ -1,0 +1,66 @@
+# Publica uma versão do Vitral: é só criar uma tag "v0.2.0" (igual à versão do tauri.conf.json)
+# e enviar pro GitHub. O instalador e o .exe portátil aparecem na página de Releases.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir a versão
+        shell: pwsh
+        run: |
+          $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$conf" -ne "${{ github.ref_name }}") {
+            throw "A tag ${{ github.ref_name }} não bate com a versão do tauri.conf.json (v$conf)."
+          }
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Telas e temas
+        run: |
+          npm run build
+          npm run temas
+
+      # O índice de pesquisa do Windows não roda na máquina do GitHub.
+      - name: Testes
+        working-directory: src-tauri
+        run: cargo test --release -- --skip indice_do_windows_responde
+
+      - name: Compilar o instalador
+        run: npm run instalador
+
+      - name: Juntar os arquivos
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          New-Item -ItemType Directory pronto | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*.exe pronto/
+          Copy-Item src-tauri/target/release/vitral.exe "pronto/Vitral_${v}_portatil.exe"
+          Get-ChildItem pronto | Format-Table Name, Length
+
+      - name: Publicar
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Vitral ${{ github.ref_name }}
+          files: pronto/*
+          generate_release_notes: true

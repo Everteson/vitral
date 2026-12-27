@@ -1,0 +1,36 @@
+[data-base="vidro"] {
+  --fonte: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --fonte-titulo: var(--fonte);
+  --peso-titulo: 600;
+  --letra: 13px;
+  --letra-2: 12px;
+  --letra-titulo: 15px;
+  --texto: #fff;
+  --texto-2: #ffffffd6;
+  --apagado: #ffffff4d;
+  --botao: #ffffff14;
+  --botao-foco: #ffffff33;
+  --campo: #ffffff12;
+  --separador: #ffffff1f;
+  --apagado-texto: #ffffff73;
+  --alerta: #ff8a7a;
+  --ligado: #fff;
+  --no-ligado: #2a2140;
+  --raio-botao: 50%;
+  --raio-campo: 12px;
+  --raio-chave: 11px;
+  --raio-dia: 10px;
+  --raio-capa: 14px;
+  --raio-painel: 20px;
+  --placa: linear-gradient(165deg, #ffffff14, #120e1c1f 40%, #120e1c38);
+  /* Janela com muito texto leva mais tinta que a ilha. */
+  --placa-cheia: linear-gradient(165deg, #1d172a80, #120e1c99);
+  --placa-media: linear-gradient(165deg, #1d172a59, #120e1c73);
+  --menu-fundo: #2c2638f2;
+  --icone-escuro: #4a4460;
+  --icone-claro: #fff;
+  --placa-recorte: none;
+  --placa-dentro: none;
+  --placa-fio: linear-gradient(135deg, #ffffffbf, #ffffff3d 28%, #ffffff1f 62%, #ffffff8c);
+  --sombra-texto: 0 0 1px #00000080, 0 1px 4px #000000a6;
+}

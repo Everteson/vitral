@@ -1,0 +1,241 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Vitral" width="100%">
+</p>
+
+<p align="center">
+  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-8B7CF6?style=for-the-badge&labelColor=2A2140">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=rust&logoColor=FFFFFF">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=tauri&logoColor=FFFFFF">
+  <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=vuedotjs&logoColor=FFFFFF">
+  <img alt="Instalador de 2,2 MB" src="https://img.shields.io/badge/instalador-2%2C2%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
+  <a href="https://github.com/Everteson/vitral/releases/latest"><img alt="Baixar" src="https://img.shields.io/github/v/release/Everteson/vitral?style=for-the-badge&label=baixar&color=FF9F8A&labelColor=2A2140"></a>
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFD98A?style=for-the-badge&labelColor=2A2140"></a>
+</p>
+
+<p align="center">
+  O <b>Vitral</b> troca a cara do Windows por <b>vidro de verdade</b>: ilha de música, barra, dock, menu Iniciar, Alt + Tab,<br>
+  notificações e painéis que borram o que está atrás deles e seguem <b>o mesmo tema</b>.<br>
+  Ligue só o que quiser. Fechou o app, o Windows volta a ser como era.
+</p>
+
+<p align="center">
+  <img src="docs/img/tela.jpg" alt="Área de trabalho com a barra de cima, o dashboard e o dock do Vitral" width="100%">
+</p>
+
+---
+
+## Recursos
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/icons/ilha.svg" width="28" alt=""><br>
+      <b>Ilha de música</b><br>
+      Encoste o mouse no topo da tela e ela desce com a música que está tocando em qualquer app. Clique e vira player, com capa, controles e a <b>onda do som de verdade</b>. Trocou de música, ela mostra o nome e some.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/icons/barra.svg" width="28" alt=""><br>
+      <b>Barra de cima</b><br>
+      Desce junto com a ilha: energia, notas, rede, volume, hora e notificações. Dá pra deixar <b>sempre visível</b>, reservando o topo da tela.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/icons/dock.svg" width="28" alt=""><br>
+      <b>Dock</b><br>
+      Apps fixados e abertos, <b>embaixo, na esquerda ou na direita</b>. Desvia das janelas, se esconde sozinho ou fica fixo. Arraste um ícone da área de trabalho e ele abre espaço onde o mouse está.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/icons/bandeja.svg" width="28" alt=""><br>
+      <b>Bandeja</b><br>
+      Os ícones dos seus apps, na ordem que você arrastar, com rede, som, bateria, data e hora. Você escolhe quais aparecem.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/iniciar.svg" width="28" alt=""><br>
+      <b>Menu Iniciar</b><br>
+      Na tecla <code>Win</code>. Fixados, recentes, todos os apps, e uma busca que acha <b>apps, configurações e arquivos</b> enquanto você digita.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/janelas.svg" width="28" alt=""><br>
+      <b>Alt + Tab</b><br>
+      Todas as janelas <b>ao vivo</b>, até as minimizadas. Funciona com setas e mouse, e um toque rápido troca sem mostrar nada.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/icons/avisos.svg" width="28" alt=""><br>
+      <b>Notificações</b><br>
+      Descem na ilha quando chegam e ficam <b>juntas por app</b>, com a quantidade. O número abre as outras.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/dashboard.svg" width="28" alt=""><br>
+      <b>Dashboard</b><br>
+      <code>Win</code> + <code>W</code>: apps, clima, som, brilho, player, uso do PC, links e as próximas notas numa tela só.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/painel.svg" width="28" alt=""><br>
+      <b>Painel rápido</b><br>
+      <code>Win</code> + <code>A</code>: volume, saída de som, brilho de cada monitor, luz noturna, legendas e não perturbe.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/icons/agenda.svg" width="28" alt=""><br>
+      <b>Agenda e notas</b><br>
+      Relógio, calendário com nota por dia e a previsão por hora. A nota aceita "amanhã", "sexta" ou "28/12".
+    </td>
+    <td valign="top">
+      <img src="docs/icons/temas.svg" width="28" alt=""><br>
+      <b>Temas que são só uma pasta</b><br>
+      Vidro, Pixel, Frieren e Matte. Tema novo é um <code>tema.json</code> e um <code>tema.css</code>, sem compilar: salvou, a tela muda. Os ícones dos apps podem seguir as cores.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/leve.svg" width="28" alt=""><br>
+      <b>Leve de propósito</b><br>
+      Instalador de ~2,2 MB e ~155 MB de RAM com tudo ligado. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
+    </td>
+  </tr>
+</table>
+
+## Telas
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/iniciar.jpg" alt="Menu Iniciar do Vitral"><br><sub><b>Menu Iniciar</b>: começa com os fixados do Iniciar do Windows. Botão direito fixa, abre como administrador ou mostra a pasta.</sub></td>
+    <td width="50%"><img src="docs/img/avisos.jpg" alt="Notificações agrupadas por app" width="72%"><br><sub><b>Notificações</b>: a mais nova de cada app, com a quantidade.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/ilha.jpg" alt="Ilha com o player aberto"><br><sub><b>Ilha</b>: a onda acompanha o som que está saindo do PC.</sub></td>
+    <td><img src="docs/img/alttab.jpg" alt="Alt + Tab com as janelas ao vivo"><br><sub><b>Alt + Tab</b>: as miniaturas são desenhadas pelo próprio Windows.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/img/temas.jpg" alt="O dashboard nos quatro temas"><br><sub><b>Temas</b>: Vidro, Pixel, Matte e Frieren. A troca é na hora, em todas as telas.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/img/config.jpg" alt="Configurações do Vitral" width="70%"><br><sub><b>Configurações</b>: cada parte tem a sua chave.</sub></td>
+  </tr>
+</table>
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    subgraph APP["vitral.exe (Tauri 2)"]
+        T["Telas<br/>Vue 3 · TypeScript<br/>(WebView2 transparente)"] -- "onde está cada cartão" --> V["Vidro<br/>vidro.rs"]
+        T -- "invoke / eventos" --> R["Rust"]
+    end
+    V --> C["Windows.UI.Composition<br/>borra o que está atrás"]
+    R --> S["Mídia, áudio, notificações,<br/>rede e brilho"]
+    R --> B["Barra de tarefas, bandeja<br/>e atalhos"]
+    S & B & C --> W["Windows 11"]
+```
+
+- O **vidro** não é CSS: o `backdrop-filter` só enxerga a própria página. Quem borra é o Windows, numa camada embaixo de uma tela web transparente. A tela avisa onde está cada cartão e o Rust move a peça de vidro com a mesma curva da animação.
+- As **telas** não conhecem o tema. Elas usam variáveis, e o tema só troca os valores.
+- A **música** chega por evento, e o resto olha poucas coisas por segundo: parado, o app inteiro mediu de 0 a 0,3% de CPU.
+- Em **jogo ou vídeo em tela cheia** tudo some, e os atalhos voltam a ser os do Windows.
+- A **barra de tarefas** volta sozinha se o Vitral fechar ou travar: uma segunda cópia dele, sem janela, só espera por isso.
+
+## Instalação
+
+<img src="docs/icons/baixar.svg" width="20" alt=""> **Baixar pronto:** na página de [Releases](https://github.com/Everteson/vitral/releases/latest) tem o **instalador** (`Vitral_x.y.z_x64-setup.exe`, só pro seu usuário, sem pedir administrador) e a versão **portátil** (`Vitral_x.y.z_portatil.exe`, é só abrir).
+
+> [!NOTE]
+> O Vitral ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**. O código está todo aqui, e o instalador é gerado pelo GitHub Actions a partir dele.
+
+<img src="docs/icons/ligar.svg" width="20" alt=""> **Iniciar com o Windows:** é uma caixinha no instalador. Depois, dá pra mudar em **Configurações → Windows**.
+
+<img src="docs/icons/comando.svg" width="20" alt=""> **Compilar** (Node 24, Rust estável com MSVC, Build Tools do Visual Studio 2022)
+
+```powershell
+git clone https://github.com/Everteson/vitral
+cd vitral
+npm install
+npm run app          # desenvolvimento, com recarga
+npm run exe          # src-tauri\target\release\vitral.exe
+npm run instalador   # src-tauri\target\release\bundle\nsis
+```
+
+## Usando
+
+As configurações ficam no ícone do Vitral na bandeja.
+
+| Atalho | O que faz |
+|---|---|
+| Mouse no **topo da tela** | desce a ilha e a barra |
+| `Win` | menu Iniciar |
+| `Win` `S` ou `Win` `Q` | menu Iniciar, já na busca |
+| `Win` `A` | painel rápido |
+| `Win` `N` | agenda |
+| `Win` `W` | dashboard |
+| `Alt` `Tab` | troca de janelas |
+
+`Win` `A`, `Win` `N` e `Win` `W` começam desligados, porque substituem painéis do Windows: ligue em **Configurações → Windows**. As outras combinações com `Win` continuam iguais, como a captura em `Win` `Shift` `S`.
+
+> [!TIP]
+> Pra usar só o dock, vá em **Configurações → Windows → Barra de tarefas → Esconder**.
+
+## Criar um tema
+
+Em **Configurações → Aparência**, dê um nome e clique em **+**. O Vitral cria a pasta com tudo à mão, em `%APPDATA%\dev.vitral.app\temas`, e a tela muda cada vez que você salva.
+
+O guia completo é o **[TEMAS.md](TEMAS.md)**, escrito pra pessoas e pra agentes de IA: aponte o seu pra ele, descreva o tema e pronto. `npm run temas` confere se está tudo certo. Os exemplos estão em [`exemplos/temas`](exemplos/temas).
+
+## O que mexe no Windows
+
+Nada é injetado em outros programas, e tudo volta ao normal.
+
+| Recurso | Como | Volta ao normal |
+|---|---|---|
+| Balões calados | modo de foco "só prioridade", interface interna `IQuietHoursSettings` | ao sair pelo Vitral ou desligar a opção |
+| Win sozinho, Win + S, Win + Q, Win + A, Win + N e Win + W | gancho de teclado só para essas, desligado em tela cheia | ao desligar a opção ou fechar o Vitral |
+| Luz noturna | registro `bluelightreductionstate`, sem API pública | é o mesmo botão do Windows |
+| Topo e base da tela (barra de cima ou dock sempre visíveis) | espaço reservado do mesmo jeito que a barra de tarefas (`SHAppBarMessage`) | ao desligar a opção ou fechar o Vitral |
+| Barra de tarefas (ocultar ou esconder) | `ABM_SETSTATE` e `ShowWindow` | ao trocar a opção ou fechar o Vitral. Se ele travar, uma segunda cópia dele, que só espera por isso, devolve a barra |
+| Ícones da bandeja | janela com o nome da barra (`Shell_TrayWnd`) recebe os pedidos dos apps e repassa todos para a barra de verdade, sem injeção | ao desligar a opção ou fechar o Vitral |
+| Alt + Tab | o mesmo gancho de teclado, desligado em tela cheia. As miniaturas são do Windows (DWM), sem captura de tela | ao desligar a opção ou fechar o Vitral |
+| Relógio e volume da barra | janela invisível por cima, sem injeção | ao fechar o Vitral |
+| Iniciar com o Windows | uma linha em `HKCU\...\Run`, só pro seu usuário | ao desligar a opção ou desinstalar |
+
+O navegador embutido é um processo à parte e pode ser derrubado por programa que se injeta nele, como o RivaTuner. O Vitral percebe e se reabre sozinho, até 3 vezes seguidas.
+
+## Privacidade e segurança
+
+<img src="docs/icons/privacidade.svg" width="20" alt="">
+
+- O Vitral não tem servidor, conta nem telemetria. Preferências, notas e temas ficam em `%APPDATA%\dev.vitral.app`.
+- Saem do PC só a coordenada arredondada (~1 km) pro **Open-Meteo**, pra previsão, e pro **OpenStreetMap**, pro nome da cidade, se a localização for automática. Também sai o texto digitado na busca de cidade.
+- As **notificações** são lidas do Windows só pra mostrar na tela. Não são gravadas nem enviadas.
+- O **gancho de teclado** só age nas combinações da tabela acima. Ele não guarda o que você digita e fica desligado em tela cheia.
+- Roda sem administrador. Com um programa aberto **como administrador** na frente, os atalhos voltam a ser os do Windows, porque ele não deixa outro app ler o teclado ali.
+- Algumas partes usam interfaces internas do Windows, como o não perturbe, a luz noturna e a bandeja. Se a Microsoft mudar essas interfaces, elas podem parar.
+
+## Publicar uma versão
+
+1. Suba a versão em `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` (ex.: `0.2.0`).
+2. Faça o commit e crie a tag igual: `git tag v0.2.0` e `git push --tags`.
+3. O workflow [`release.yml`](.github/workflows/release.yml) confere se a tag bate com a versão, roda os testes, gera o instalador e o portátil e publica tudo na página de Releases.
+
+O que vem depois está no [roteiro](docs/roteiro.md).
+
+## Testado em
+
+Windows 11 Pro (build 26300), com dois monitores. **Ainda não testei com jogos que têm antitrapaça.** O Windows 10 não é suportado.
+
+## Créditos
+
+<img src="docs/icons/coracao.svg" width="20" alt="">
+
+- **[Tauri](https://tauri.app)** e **[windows-rs](https://github.com/microsoft/windows-rs)** (MIT / Apache 2.0): as janelas e o acesso ao Windows.
+- **[Vue](https://vuejs.org)** e **[Vite](https://vite.dev)** (MIT): as telas.
+- **[Open-Meteo](https://open-meteo.com)** (CC BY 4.0) e **[OpenStreetMap](https://www.openstreetmap.org/copyright)** (ODbL): previsão do tempo e nome das cidades.
+- **[Jersey 10](https://fonts.google.com/specimen/Jersey+10)** e **[VT323](https://fonts.google.com/specimen/VT323)** (SIL OFL 1.1): as fontes do tema Pixel.
+- **[Simple Icons](https://simpleicons.org)** (CC0): os desenhos dos sites nos links.
+- **[Drapeo](https://github.com/drapeo-app/Drapeo)**: a inspiração. Nenhum código veio de lá.
+- Código, banner e ícones feitos com o **[Claude Code](https://claude.com/claude-code)**.
+
+Projeto pessoal, sem venda e sem ligação com a Microsoft. O tema Frieren é uma homenagem de fã, só com cores: *Frieren* é de Kanehito Yamada e Tsukasa Abe. Os nomes e ícones dos apps que aparecem nas telas pertencem aos seus donos.
+
+## Licença
+
+[MIT](LICENSE). Use, modifique e compartilhe à vontade.

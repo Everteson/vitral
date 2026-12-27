@@ -1,0 +1,14 @@
+# Gerados / pesados de refazer
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Material de trabalho: vídeos, música e imagens de outras pessoas não vão pro repositório
+Video/
+Musicas/
+Logos/
+Gravando *.mp4
+docs/referencias/
+docs/ilha-temas.png
+docs/logo-prompt.md

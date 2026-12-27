@@ -1,0 +1,12 @@
+{
+  "nome": "Matte",
+  "autor": "Vitral",
+  "base": "vidro",
+  "comVidro": false,
+  "raioFechada": 12,
+  "raioAberta": 16,
+  "raioPainel": 14,
+  "icones": "liso",
+  "capaPixel": false,
+  "degraus": 0
+}

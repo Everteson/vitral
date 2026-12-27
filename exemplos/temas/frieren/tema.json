@@ -1,0 +1,13 @@
+{
+  "nome": "Frieren",
+  "autor": "Vitral",
+  "base": "vidro",
+  "comVidro": true,
+  "forca": 0.85,
+  "raioFechada": 18,
+  "raioAberta": 22,
+  "raioPainel": 18,
+  "icones": "liso",
+  "capaPixel": false,
+  "degraus": 0
+}

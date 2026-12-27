@@ -1,0 +1,29 @@
+{
+  "name": "vitral",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "app": "tauri dev",
+    "exe": "tauri build --no-bundle",
+    "instalador": "tauri build",
+    "temas": "node scripts/conferir-tema.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jersey-10": "^6.0.0",
+    "@fontsource/vt323": "^6.0.0",
+    "@tauri-apps/api": "^2.13.0",
+    "simple-icons": "^16.41.0",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.5"
+  }
+}
