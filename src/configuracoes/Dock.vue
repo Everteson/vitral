@@ -29,6 +29,7 @@ const posicoes = computed(() => {
   <template v-if="config.dock.ligado">
     <Escolha nome="Quando aparece" :sobre="sobreModo" :valor="config.dock.modo" :opcoes="[...modos]" @trocar="(modo) => mudar({ dock: { modo } })" />
     <Linha v-if="config.dock.modo === 'fixo'" chave nome="Não cobrir as janelas" sobre="A janela maximizada termina antes do dock." :ligada="config.dock.reservar" @trocar="(reservar) => mudar({ dock: { reservar } })" />
+    <Linha chave nome="Em todas as telas" sobre="Cada tela ganha o seu, com os mesmos apps. A bandeja e o relógio ficam só na principal." :ligada="config.dock.todas" @trocar="(todas) => mudar({ dock: { todas } })" />
     <Escolha nome="Lado da tela" :valor="config.dock.lado" :opcoes="[...lados]" @trocar="(lado) => mudar({ dock: { lado } })" />
     <Escolha nome="Posição nesse lado" :valor="config.dock.alinhar" :opcoes="posicoes" @trocar="(alinhar) => mudar({ dock: { alinhar } })" />
     <ListaApps :apps="apps" :maximo="16" @mudar="(apps) => mudar({ dock: { apps } })" />

@@ -4,18 +4,26 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { animarVidro, estiloDe } from "../cartoes";
 import { config, mudar } from "../config";
 import Icone from "../Icone.vue";
+import IconeApp from "../IconeApp.vue";
 import ImagemApp from "../ImagemApp.vue";
 import { indicadores } from "../indicadores";
-import { appIcone, bandejaClicar, bandejaLer, dockAgir, dockLer, dockLugares, dockSegurar, dockSoltar, iniciarAlternar, mostrarJanela, ouvir, ouvirArrasto, painelAlternar, paginaAbrir, somMudar, topoLer, type EstadoTopo, type IconeBandeja, type ItemDock } from "../ponte";
+import { icones, pedirIcone } from "../icones";
+import { bandejaClicar, bandejaLer, dockAgir, dockDaLista, dockLer, dockLista, dockLugares, dockSegurar, dockSoltar, iniciarAlternar, mostrarJanela, ouvir, ouvirArrasto, painelAlternar, paginaAbrir, somMudar, topoLer, type EstadoTopo, type IconeBandeja, type ItemDock, type LinhaDoApp } from "../ponte";
 import { suave } from "../suave";
 import { tema } from "../temas";
 
 const GROSSO = 52, VAO = 8, PASSO = 48;
-const itens = ref<ItemDock[]>([]), visivel = ref(false), icones = reactive(new Map<string, string | null>());
+/** Nas outras telas vai só o dock: a bandeja, a rede, o som e a hora moram na principal. */
+const principal = location.hash === "#dock";
+const itens = ref<ItemDock[]>([]), visivel = ref(false);
 const bandeja = ref<IconeBandeja[]>([]), canto = ref(false), bandejaTam = ref({ w: 100, h: 36 }), grupo = ref<HTMLElement>(), grade = ref<HTMLElement>();
 const tela = ref({ w: innerWidth, h: innerHeight }), comprido = ref(200), balaoTam = ref({ w: 100, h: 28 });
 const pilula = ref<HTMLElement>(), lista = ref<HTMLElement>(), balao = ref<HTMLElement>();
 
+/** Navegador e editor já trazem a própria "Nova janela" nas tarefas. */
+const temNovaJanela = computed(() => !!doAberto.value?.janelas.length && tarefas.value.some((l) => /^(nova janela|new window)$/i.test(l.nome)));
+/** Os recentes e as tarefas do app do menu. Com eles a lista de janelas dá lugar: ela já está no clique. */
+const linhas = ref<LinhaDoApp[]>([]);
 /** O balão em cima do ícone: o nome do app, as janelas dele, ou o menu do botão direito. */
 const aberto = ref<{ id: string; tipo: "dica" | "janelas" | "menu"; nome: string; x: number; y: number; daBandeja?: boolean } | null>(null);
 const assentado = ref(false);
@@ -36,7 +44,7 @@ const daBandeja = computed(() => {
 const lado = computed(() => (config.value.dock.ligado ? config.value.dock.lado : "baixo"));
 const emPe = computed(() => lado.value !== "baixo");
 /** Separado para o vidro só andar quando ela surge ou some, e não a cada ícone que muda. */
-const temBandeja = computed(() => config.value.bandeja.ligada && (config.value.bandeja.hora || daBandeja.value.length > 0));
+const temBandeja = computed(() => principal && config.value.bandeja.ligada && (config.value.bandeja.hora || daBandeja.value.length > 0));
 /** O lugar do dock e da bandeja quando estão à vista. A bandeja divide a beirada com ele e nunca passa por baixo. */
 const lugar = computed(() => {
   const { w, h } = tela.value, b = bandejaTam.value, c = comprido.value, { ligado, alinhar } = config.value.dock;
@@ -64,7 +72,7 @@ const cartoes = computed(() => {
 });
 watch(() => { const { dock: d, bandeja: b } = lugar.value; return [config.value.dock.ligado ? [d.x, d.y, d.w, d.h] : null, temBandeja.value ? [b.x, b.y, b.w, b.h] : null] as Parameters<typeof dockLugares>; }, (v, antes) => { if (JSON.stringify(v) !== JSON.stringify(antes)) void dockLugares(...v); }, { immediate: true });
 // Mede o balão antes de o vidro sair do lugar, para ele não nascer com o tamanho do anterior.
-watch([aberto, doAberto], () => { const e = balao.value; if (e) { const b = { w: e.offsetWidth, h: e.offsetHeight }; if (b.w !== balaoTam.value.w || b.h !== balaoTam.value.h) balaoTam.value = b; } }, { flush: "post" });
+watch([aberto, doAberto, linhas], () => { const e = balao.value; if (e) { const b = { w: e.offsetWidth, h: e.offsetHeight }; if (b.w !== balaoTam.value.w || b.h !== balaoTam.value.h) balaoTam.value = b; } }, { flush: "post" });
 watch(() => !!aberto.value, (v) => { assentado.value = false; if (v) requestAnimationFrame(() => requestAnimationFrame(() => (assentado.value = true))); });
 animarVidro(cartoes);
 
@@ -79,7 +87,7 @@ const medirTela = () => (tela.value = { w: innerWidth, h: innerHeight });
 function receber(l: ItemDock[]) {
   if (arraste || vindo.value >= 0) return;
   itens.value = l;
-  for (const i of l) if (!icones.has(i.id)) { icones.set(i.id, null); void appIcone(i.id).then((x) => icones.set(i.id, x)); }
+  for (const i of l) void pedirIcone(i.id);
   for (const i of l) if (i.janelas.length) abrindo.delete(i.id);
 }
 async function reler() { const [l, v, c] = await dockLer(); receber(l); visivel.value = v; canto.value = c; }
@@ -90,7 +98,7 @@ onMounted(async () => {
   ouvir("dock-visivel", ([v, c]) => { visivel.value = v; canto.value = c; if (!v && !c) fechar(); });
   ouvir("bandeja", (l) => (bandeja.value = l));
   ouvirArrasto(deFora);
-  [bandeja.value] = await Promise.all([bandejaLer().catch(() => []), lerEstado()]);
+  if (principal) [bandeja.value] = await Promise.all([bandejaLer().catch(() => []), lerEstado()]);
   await reler(); await nextTick();
   void mostrarJanela();
 });
@@ -109,11 +117,16 @@ function dica(e: Event, id: string, nome: string, daBandeja = false) {
 /** Saiu do dock e do balão: a dica some logo, o menu espera a pessoa voltar. */
 const saiu = () => depois(aberto.value?.tipo === "dica" ? 120 : 700, fechar);
 const voltou = () => clearTimeout(tempo);
+const recentes = computed(() => linhas.value.map((l, n) => ({ ...l, n })).filter((l) => !l.tarefa)), tarefas = computed(() => linhas.value.map((l, n) => ({ ...l, n })).filter((l) => l.tarefa));
+function daLista(n: number) { const id = aberto.value?.id ?? ""; fechar(); void dockDaLista(id, n).catch(() => 0); }
 function abrirMenu(e: Event, i: ItemDock, tipo: "janelas" | "menu") {
   clearTimeout(tempo);
   if (aberto.value?.id === i.id && aberto.value.tipo === tipo) return fechar();
   aberto.value = { id: i.id, nome: i.nome, tipo, ...centro(e) };
   void dockSegurar(true);
+  linhas.value = [];
+  // A lista entra com o menu já aberto: ela pode demorar um instante, e o resto não espera.
+  if (tipo === "menu") void dockLista(i.id).then((l) => { if (aberto.value?.id === i.id && aberto.value.tipo === "menu") linhas.value = l; }, () => 0);
 }
 
 /** O nosso menu, que já abre com a busca pronta, ou o do Windows se a pessoa desligou o nosso. */
@@ -177,7 +190,7 @@ async function deFora(e: { tipo: string; x: number; y: number; caminhos: string[
       const apps = [...antes.filter(fora), ...novos, ...depois.filter(fora)].map(({ id, nome }) => ({ id, nome }));
       await mudar({ dock: { apps } });
       // Já desenha no lugar, sem esperar a próxima leitura.
-      for (const n of novos) if (!icones.has(n.id)) icones.set(n.id, await appIcone(n.id));
+      await Promise.all(novos.map((n) => pedirIcone(n.id)));
       itens.value = [...apps.map((a) => ({ ...a, fixo: true, janelas: itens.value.find((i) => i.id === a.id)?.janelas ?? [] })), ...itens.value.filter((i) => !i.fixo && fora(i))];
     }
   }
@@ -261,7 +274,7 @@ function clicarBandeja(e: MouseEvent, i: IconeBandeja, botao: "esquerdo" | "dire
           <TransitionGroup name="troca">
             <template v-for="i in lugares" :key="i.id"><span v-if="!ehApp(i)" class="vaga" />
             <button v-else :aria-label="i.nome" :class="{ ativo: i.janelas.some((j) => j.ativa), abrindo: abrindo.has(i.id), levando: levando === i.id }" @mouseenter="dica($event, i.id, i.nome)" @click="clicar($event, i)" @auxclick.prevent="$event.button === 1 && abrirApp(i)" @contextmenu.prevent="abrirMenu($event, i, 'menu')" @pointerdown="pegar($event, i)" @pointermove="levar" @pointerup="soltar" @pointercancel="soltar">
-              <ImagemApp v-if="icones.get(i.id)" :src="icones.get(i.id)" :tamanho="32" /><Icone v-else nome="janelas" :tamanho="24" />
+              <ImagemApp v-if="icones.get(i.id)" :src="icones.get(i.id)" :tamanho="32" /><Icone v-else nome="app" :tamanho="24" />
               <span v-if="i.janelas.length" class="aberta" :class="{ varias: i.janelas.length > 1 }" />
             </button></template>
           </TransitionGroup>
@@ -284,11 +297,13 @@ function clicarBandeja(e: MouseEvent, i: IconeBandeja, botao: "esquerdo" | "dire
         <span v-if="aberto.tipo === 'dica'">{{ aberto.nome }}</span>
         <template v-else-if="doAberto">
           <h1>{{ aberto.nome }}</h1>
-          <ul v-if="doAberto.janelas.length">
+          <ul v-if="doAberto.janelas.length && !linhas.length">
             <li v-for="j in doAberto.janelas" :key="j.h" :class="{ ativa: j.ativa }"><button :title="j.titulo" @click="focar(j.h)">{{ j.titulo }}</button><button class="x" :aria-label="`Fechar ${j.titulo}`" @click="dockAgir('fechar', doAberto.id, j.h)"><Icone nome="fechar" :tamanho="12" /></button></li>
           </ul>
           <template v-if="aberto.tipo === 'menu'">
-            <button @click="abrirApp(doAberto)"><Icone nome="mais" />{{ doAberto.janelas.length ? "Nova janela" : "Abrir" }}</button>
+            <div v-if="recentes.length" class="do-app"><h2>Recentes</h2><button v-for="l in recentes" :key="l.n" :title="l.sobre || l.nome" @click="daLista(l.n)"><IconeApp v-if="l.icone" :id="l.icone" :tamanho="18" /><Icone v-else nome="relogio" /><span>{{ l.nome }}</span></button></div>
+            <div v-if="tarefas.length" class="do-app"><button v-for="l in tarefas" :key="l.n" :title="l.sobre || l.nome" @click="daLista(l.n)"><Icone nome="app" /><span>{{ l.nome }}</span></button></div>
+            <button v-if="!temNovaJanela" @click="abrirApp(doAberto)"><Icone nome="mais" />{{ doAberto.janelas.length ? "Nova janela" : "Abrir" }}</button>
             <button @click="trocarFixo(doAberto)"><Icone nome="fixar" />{{ doAberto.fixo ? "Tirar do dock" : "Fixar no dock" }}</button>
             <button v-if="doAberto.janelas.length" @click="fecharTodas(doAberto)"><Icone nome="fechar" :tamanho="14" />{{ doAberto.janelas.length > 1 ? `Fechar as ${doAberto.janelas.length} janelas` : "Fechar a janela" }}</button>
           </template>
@@ -345,12 +360,16 @@ function clicarBandeja(e: MouseEvent, i: IconeBandeja, botao: "esquerdo" | "dire
 .balao ul { max-height: 178px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--apagado) transparent }
 .balao .menu ul { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--separador) }
 .balao li { display: flex; border-radius: var(--raio-campo) }
-.balao li:hover, .balao .menu > button:hover { background: var(--botao) }
+.balao li:hover, .balao .menu > button:hover, .balao .do-app button:hover { background: var(--botao) }
 .balao li.ativa button:first-child { font-weight: 600 }
 .balao li button { background: none }
 .balao li button:first-child { display: block; flex: 1; min-width: 0; width: auto; height: 34px; padding: 0 8px; overflow: hidden; line-height: 34px; white-space: nowrap; text-overflow: ellipsis }
 .balao .x { flex: none; width: 34px; height: 34px }
 .balao .x:hover { background: var(--botao-foco) }
-.balao .menu > button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 34px; padding: 0 8px; border-radius: var(--raio-campo); background: none }
+.balao .do-app { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--separador) }
+.balao .do-app h2 { padding: 2px 8px 4px; font: 400 var(--letra-2) var(--fonte); color: var(--texto-2) }
+.balao .do-app span:not(.icone-de-app) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.balao .menu .do-app button { height: 28px }
+.balao :is(.menu > button, .do-app button) { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 34px; padding: 0 8px; border-radius: var(--raio-campo); background: none }
 .balao svg { flex: none; width: 16px }
 </style>

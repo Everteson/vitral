@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Vitral",
-  "version": "0.1.0",
+  "version": "0.6.0",
   "identifier": "dev.vitral.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -9,7 +9,7 @@
     "devUrl": "http://localhost:5178",
     "frontendDist": "../dist"
   },
-  "app": { "windows": [], "security": { "csp": "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com" } },
+  "app": { "windows": [], "security": { "csp": "default-src 'self'; img-src 'self' data: http://acervo.localhost; media-src http://acervo.localhost; frame-src http://acervo.localhost; font-src 'self' data: http://acervo.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com" } },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

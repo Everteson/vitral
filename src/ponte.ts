@@ -10,7 +10,7 @@ export interface Musica {
   posicao: number; duracao: number; podeVoltar: boolean; podeAvancar: boolean; podeMover: boolean;
 }
 export interface Cartao { x: number; y: number; w: number; h: number; r: number }
-export interface Aviso { id: number; app: string; appId: string; icone: string | null; titulo: string; texto: string; quando: number }
+export interface Aviso { id: number; app: string; appId: string; icone: string | null; titulo: string; texto: string; quando: number; /** Os botões dele. */ acoes: string[]; /** Ligação e despertador: fica até a pessoa responder. */ espera: boolean; importante: boolean }
 export interface Nota { id: number; dia: string; hora: string; texto: string }
 export interface Local { lat: number; lon: number; cidade: string | null }
 export interface Som { volume: number; mudo: boolean; saidas: { id: string; nome: string; tipo: string; atual: boolean }[] }
@@ -28,7 +28,18 @@ export interface Recente { id: string; nome: string; sobre: string }
 /** `proporcao` é a largura dividida pela altura. */
 export interface Opcao { h: number; titulo: string; app: string; nome: string; minimizada: boolean; proporcao: number }
 export interface TemaDaPasta { id: string; ficha: string; css: string; erro: string | null }
-type Eventos = { temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+/** `frequente` é a que o Windows pôs sozinho, de tanto ser usada. `solto` é pendrive. */
+export interface Lugar { caminho: string; nome: string; tipo: "fixa" | "frequente" | "nuvem" | "disco" | "solto" | "cd" | "rede"; total: number; livre: number }
+/** `abas` só vem quando a janela está voltando de uma queda. */
+export interface Comeco { caminho: string; marcar: string | null; /** Quando são vários. */ marcados: string[]; abas: string[]; atual: number; aviso: string }
+export interface Ramo { caminho: string; nome: string; /** Tem pasta dentro. */ abre: boolean }
+export interface RecenteDoWindows { caminho: string; nome: string; quando: number }
+export interface Obra { id: number; acao: string; nome: string; feitos: number; quantos: number; bytes: number; total: number; parada: boolean; ms: number }
+interface LadoDaPergunta { tam: number; data: number }
+export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
+export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
+export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
+type Eventos = { arrasto: Arrasto; obras: Obra[]; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -49,7 +60,8 @@ export const notaApagar = (id: number) => (noApp ? invoke<Nota[]>("nota_apagar",
 export const avisosLer = () => (noApp ? invoke<Aviso[]>("avisos_ler") : Promise.resolve([]));
 export const avisoFechar = (id: number) => mandar("aviso_fechar", { id });
 export const avisosLimpar = () => mandar("avisos_limpar");
-export const avisoAbrir = (id: number) => mandar("aviso_abrir", { id });
+/** Clicar no aviso, ou num botão dele, faz o que faria no Windows. */
+export const avisoAbrir = (id: number, qual?: number) => mandar("aviso_abrir", { id, qual });
 export const somLer = () => (noApp ? invoke<Som>("som_ler") : Promise.resolve<Som>({ volume: 0.6, mudo: false, saidas: [{ id: "a", nome: "Alto-falantes (Exemplo)", tipo: "volume", atual: true }] }));
 export const somMudar = (m: { volume?: number; mudo?: boolean; saida?: string }) => mandar("som_mudar", m);
 export const brilhoLer = () => (noApp ? invoke<Monitor[]>("brilho_ler") : Promise.resolve([{ id: 0, brilho: 0.8 }]));
@@ -74,6 +86,10 @@ export const energiaMudar = (acao: "bloquear" | "suspender" | "reiniciar" | "des
 const dockExemplo: ItemDock[] = ["Navegador", "Terminal", "Música"].map((nome, i) => ({ id: nome, nome, fixo: i < 2, janelas: i ? [{ h: i, titulo: `${nome} aberto`, ativa: i === 1 }] : [] }));
 export const dockLer = () => (noApp ? invoke<[ItemDock[], boolean, boolean]>("dock_ler") : Promise.resolve<[ItemDock[], boolean, boolean]>([dockExemplo, true, true]));
 export const dockFixados = () => (noApp ? invoke<App[]>("dock_fixados") : Promise.resolve([]));
+export interface LinhaDoApp { nome: string; sobre: string; icone: string; tarefa: boolean }
+/** Os recentes e as tarefas do app, os mesmos da barra do Windows. A tela só devolve a posição do escolhido. */
+export const dockLista = (id: string) => (noApp ? invoke<LinhaDoApp[]>("dock_lista", { id }) : Promise.resolve([]));
+export const dockDaLista = (id: string, qual: number) => mandar("dock_da_lista", { id, qual });
 export const dockAgir = (acao: "abrir" | "alternar" | "focar" | "fechar" | "iniciar" | "busca", id: string, janela = 0) => mandar("dock_agir", { acao, id, janela });
 export const dockSoltar = (caminhos: string[]) => (noApp ? invoke<App[]>("dock_soltar", { caminhos }) : Promise.resolve([]));
 /** Arquivo ou atalho arrastado de fora, em cima desta janela. Medidas em pixels do CSS. */
@@ -101,6 +117,66 @@ export const temasLer = () => (noApp ? invoke<TemaDaPasta[]>("temas_ler") : Prom
 export const temaCriar = (nome: string, base: string, ficha: object) => (noApp ? invoke<string>("tema_criar", { nome, base, ficha }) : Promise.reject("Só no app."));
 /** Vazio abre a pasta que tem todos. */
 export const temasPasta = (id: string) => mandar("temas_pasta", { id });
+const soNoApp = <T>(comando: string, dados?: Record<string, unknown>) => (noApp ? invoke<T>(comando, dados) : Promise.reject<T>("Só no app."));
+export const acervoAbrir = (caminho = "") => mandar("acervo_abrir", { caminho });
+export const acervoComeco = () => soNoApp<Comeco>("acervo_comeco");
+export const acervoLer = (caminho: string, ordem: string, desce: boolean) => soNoApp<ArrayBuffer>("acervo_ler", { caminho, ordem, desce });
+/** O que a pessoa digitou vira pasta, e o nome do arquivo se era um. */
+export const acervoResolver = (texto: string, de: string) => soNoApp<Comeco>("acervo_resolver", { texto, de });
+export const acervoLugares = () => (noApp ? invoke<Lugar[]>("acervo_lugares") : Promise.resolve([]));
+export const acervoTipos = (finais: string[]) => (noApp ? invoke<Record<string, string>>("acervo_tipos", { finais }) : Promise.resolve({}));
+export const acervoMiniatura = (caminho: string, lado: number) => soNoApp<ArrayBuffer>("acervo_miniatura", { caminho, lado });
+/** As pastas abertas, para voltarem se o navegador embutido cair. */
+export const acervoLembrar = (abas: string[], atual: number) => mandar("acervo_lembrar", { abas, atual });
+export const acervoOlhar = (pastas: string[]) => mandar("acervo_olhar", { pastas });
+/** Devolve um caminho quando era atalho para uma pasta. */
+export const acervoExecutar = (acao: "abrir" | "com" | "admin" | "propriedades" | "explorer" | "terminal", caminho: string) => soNoApp<string | null>("acervo_executar", { acao, caminho });
+export const acervoJanela = (acao: "minimizar" | "maximizar" | "cheia" | "fechar") => mandar("acervo_janela", { acao });
+export const acervoRamos = (caminho: string) => soNoApp<Ramo[]>("acervo_ramos", { caminho });
+export const acervoRecentes = () => (noApp ? invoke<RecenteDoWindows[]>("acervo_recentes") : Promise.resolve([]));
+/** No acesso rápido do próprio Windows. */
+export const acervoFixar = (caminho: string, sim: boolean) => soNoApp<void>("acervo_fixar", { caminho, sim });
+/** Tira dos recentes, sem mexer no arquivo. */
+export const acervoEsquecer = (caminho: string) => soNoApp<void>("acervo_esquecer", { caminho });
+/** `endereco` só vale para este arquivo, e só nas janelas do Acervo. */
+export interface Visto { tipo: "pasta" | "imagem" | "video" | "audio" | "pdf" | "fonte" | "texto" | "miniatura" | "caixa"; endereco: string; texto: string; cortado: boolean; tam: number; data: number }
+export const acervoVer = (caminho: string) => soNoApp<Visto>("acervo_ver", { caminho });
+/** Nome e valor, como o Windows escreve: "Duração", "00:03:21". */
+export const acervoDetalhes = (caminho: string) => (noApp ? invoke<[string, string][]>("acervo_detalhes", { caminho }) : Promise.resolve([]));
+/** `itens` são os caminhos de dentro da Lixeira. */
+export const acervoLixeira = (acao: "voltar" | "apagar" | "esvaziar", itens: string[] = []) => soNoApp<number>("acervo_lixeira", { acao, itens });
+/** Procura nas pastas de dentro. Devolve o número da busca, e os achados vêm por `acervoAchados`, até a marca de "procurando" sair. */
+export const acervoBuscar = (caminho: string, texto: string) => soNoApp<number>("acervo_buscar", { caminho, texto });
+export const acervoAchados = (id: number, ordem: string, desce: boolean, espera: boolean) => soNoApp<ArrayBuffer>("acervo_achados", { id, ordem, desce, espera });
+export const acervoPararBusca = () => mandar("acervo_parar_busca");
+export interface Soma { tam: number; arquivos: number; pastas: number; /** Pastas que não deixaram ler. */ negadas: number }
+/** Soma tudo que tem dentro. Nulo quando `acervoPararDeMedir` chegou antes. */
+export const acervoMedir = (caminho: string) => soNoApp<Soma | null>("acervo_medir", { caminho });
+export const acervoPararDeMedir = () => mandar("acervo_parar_de_medir");
+/** Guarda a senha do compactado, só na memória e só até o Vitral fechar. */
+export const acervoSenha = (caminho: string, senha: string) => mandar("acervo_senha", { caminho, senha });
+/** Sem `quais` sai tudo; sem `destino` vai para o lado do compactado. */
+export const acervoExtrair = (arquivo: string, quais: string[], destino = "") => soNoApp<number>("acervo_extrair", { arquivo, quais, destino });
+export const acervoCompactar = (itens: string[], sete: boolean) => soNoApp<number>("acervo_compactar", { itens, sete });
+export const acervoVisitou = (caminho: string) => mandar("acervo_visitou", { caminho });
+/** Estes devolvem o número da tarefa. O resultado chega depois, em `obra-fim`. */
+export const acervoMexer = (acao: "copiar" | "mover" | "atalho", fontes: string[], destino: string) => soNoApp<number>("acervo_mexer", { acao, fontes, destino });
+export const acervoSoltar = (acao: string, destino: string) => soNoApp<number>("acervo_soltar", { acao, destino });
+export const acervoColar = (destino: string, atalho = false) => soNoApp<number>("acervo_colar", { destino, atalho });
+export const acervoApagar = (itens: string[], deVez: boolean) => soNoApp<number>("acervo_apagar", { itens, deVez });
+export const acervoDesfazer = (refazer: boolean) => soNoApp<number>("acervo_desfazer", { refazer });
+export const acervoCopiar = (caminhos: string[], recortar: boolean) => soNoApp<void>("acervo_copiar", { caminhos, recortar });
+export const acervoObra = (id: number, acao: "parar" | "seguir" | "cancelar") => mandar("acervo_obra", { id, acao });
+export const acervoResponder = (id: number, escolha: "substituir" | "pular" | "ambos" | null) => mandar("acervo_responder", { id, escolha });
+export const acervoInsistir = (id: number) => soNoApp<void>("acervo_insistir", { id });
+export const acervoRenomear = (itens: string[], nome: string) => soNoApp<string[]>("acervo_renomear", { itens, nome });
+export const acervoNovo = (pasta: string, tipo: "pasta" | "texto") => soNoApp<string>("acervo_novo", { pasta, tipo });
+/** Só volta quando o arrasto acaba. */
+export const acervoArrastar = (caminhos: string[]) => soNoApp<void>("acervo_arrastar", { caminhos });
+export const acervoAlvo = (alvo: string | null) => mandar("acervo_alvo", { alvo });
+export const acervoMenu = (alvos: string[], fundo: boolean, mais: boolean) => mandar("acervo_menu", { alvos, fundo, mais });
+export const acervoDisco = (acao: "formatar" | "ejetar", disco: string) => soNoApp<void>("acervo_disco", { acao, disco });
+export const acervoTitulo = (titulo: string) => mandar("acervo_titulo", { titulo });
 export const mostrarJanela = () => mandar("mostrar");
 export const fecharJanela = () => mandar("fechar");
 export function ouvir<E extends keyof Eventos>(evento: E, fn: (v: Eventos[E]) => void) { if (noApp) void listen<Eventos[E]>(evento, (e) => fn(e.payload)); }

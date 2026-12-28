@@ -66,6 +66,7 @@ pub fn sou_guarda() -> bool {
     let Some((pid, antes)) = std::env::args().find_map(|a| ler(a.strip_prefix(GUARDA)?)) else { return false };
     partida::marcar_guarda();
     unsafe { if let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) { WaitForSingleObject(p, INFINITE); let _ = CloseHandle(p); } }
+    crate::acervo::tomar::resgatar();
     // Se o Vitral está se reabrindo, ele esconde de novo em seguida.
     for _ in 0..20 { mostrar(true); mudar_estado(antes); thread::sleep(Duration::from_millis(50)); if todas().iter().all(|h| unsafe { IsWindowVisible(*h) }.as_bool()) && estado() == antes { break } }
     true

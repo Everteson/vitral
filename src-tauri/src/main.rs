@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod acervo;
 mod alternador;
 mod apps;
 mod atalhos;
@@ -11,11 +12,13 @@ mod config;
 mod dock;
 mod local;
 mod iniciar;
+mod listas;
 mod moldura;
 mod musica;
 mod notas;
 mod onda;
 mod partida;
+mod pedido;
 mod queda;
 mod rapido;
 mod sistema;
@@ -55,11 +58,12 @@ fn texto(e: impl std::fmt::Display) -> String { e.to_string() }
 fn vidro(janela: WebviewWindow, cartoes: Vec<Cartao>, forca: f32, ms: u32, com_vidro: bool) -> Resposta<()> {
     let app = janela.app_handle().clone();
     app.clone().run_on_main_thread(move || {
+        if acervo::e_nossa(janela.label()) { if let Err(e) = acervo::vidro(&janela, &cartoes, forca, com_vidro) { eprintln!("vidro: {e}") } return }
         let (Ok(h), Ok(escala)) = (janela.hwnd(), janela.scale_factor()) else { return };
         let (h, escala, nome) = (h.0 as isize, escala as f32, janela.label().to_string());
         let v = app.state::<Vidro>();
         if !v.tem(&nome) {
-            moldura::tirar(HWND(h as _), match Lado::de(&nome) { Some(Lado::Topo) => Modo::NoTopo, Some(Lado::Dock) => Modo::SemFoco, None if nome == alternador::NOME => Modo::SemFoco, None => Modo::Comum });
+            moldura::tirar(HWND(h as _), match Lado::de(&nome) { Some(Lado::Topo) => Modo::NoTopo, Some(_) => Modo::SemFoco, None if nome == alternador::NOME => Modo::SemFoco, None => Modo::Comum });
             if let Err(e) = v.anexar(&nome, h as _) { return eprintln!("vidro: {e}") }
         }
         let pecas: &[Cartao] = if com_vidro { &cartoes } else { &[] };
@@ -156,7 +160,7 @@ fn alternar_ir(app: AppHandle, i: usize) { alternador::ir(&app, i) }
 fn alternar_escolher(app: AppHandle, i: usize) { alternador::escolher(&app, Some(i)) }
 
 #[tauri::command(async)]
-fn iniciar_alternar(app: AppHandle) { iniciar::alternar(&app) }
+fn iniciar_alternar(app: AppHandle, janela: WebviewWindow) { iniciar::alternar(&app, do_dock(&janela)) }
 
 #[tauri::command]
 fn notas_ler(notas: State<notas::Notas>) -> Vec<notas::Nota> { notas.ler() }
@@ -236,7 +240,9 @@ fn temas_pasta(app: AppHandle, id: String) -> Resposta<()> {
 }
 
 #[tauri::command]
-fn dock_ler() -> (Vec<dock::Item>, bool, bool) { dock::ler() }
+fn dock_ler(janela: WebviewWindow) -> (Vec<dock::Item>, bool, bool) { dock::ler(do_dock(&janela)) }
+/// Em qual dock clicaram. Quem não é um deles fala do principal.
+fn do_dock(j: &WebviewWindow) -> Lado { Lado::de(j.label()).filter(|l| *l != Lado::Topo).unwrap_or(Lado::Dock) }
 
 #[tauri::command(async)]
 fn dock_fixados(app: AppHandle) -> Vec<apps::App> { dock::fixados(&app) }
@@ -244,6 +250,11 @@ fn dock_fixados(app: AppHandle) -> Vec<apps::App> { dock::fixados(&app) }
 #[tauri::command(async)]
 fn dock_soltar(caminhos: Vec<std::path::PathBuf>) -> Vec<apps::App> { caminhos.iter().filter_map(|c| apps::do_que_soltaram(c)).collect() }
 
+/// Os recentes e as tarefas de um app do dock.
+#[tauri::command(async)]
+fn dock_lista(id: String) -> Resposta<Vec<listas::Linha>> { listas::ler(&id) }
+#[tauri::command(async)]
+fn dock_da_lista(id: String, qual: usize) -> Resposta<()> { listas::abrir(&id, qual) }
 #[tauri::command(async)]
 fn dock_agir(acao: String, id: String, janela: i64) -> Resposta<()> { dock::agir(&acao, &id, janela) }
 
@@ -254,10 +265,10 @@ fn bandeja_ler() -> Vec<bandeja::Icone> { bandeja::ler() }
 fn bandeja_clicar(id: String, botao: String) -> Resposta<()> { bandeja::clicar(&id, &botao) }
 
 #[tauri::command]
-fn dock_lugares(dock: Option<[f64; 4]>, canto: Option<[f64; 4]>) { dock::lugares(dock, canto) }
+fn dock_lugares(janela: WebviewWindow, dock: Option<[f64; 4]>, canto: Option<[f64; 4]>) { dock::lugares(do_dock(&janela), dock, canto) }
 
 #[tauri::command]
-fn dock_segurar(sim: bool) { dock::segurar(sim) }
+fn dock_segurar(janela: WebviewWindow, sim: bool) { dock::segurar(do_dock(&janela), sim) }
 
 #[tauri::command(async)]
 fn brilho_ler() -> Vec<brilho::Monitor> { brilho::ler() }
@@ -293,7 +304,7 @@ fn aviso_fechar(id: u32) -> Resposta<()> { avisos::fechar(id) }
 fn avisos_limpar() -> Resposta<()> { avisos::limpar() }
 
 #[tauri::command(async)]
-fn aviso_abrir(id: u32) -> Resposta<()> { avisos::abrir(id) }
+fn aviso_abrir(id: u32, qual: Option<usize>) -> Resposta<()> { avisos::abrir(id, qual) }
 
 fn criar_ilha(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     let j = WebviewWindowBuilder::new(app, "ilha", WebviewUrl::App("index.html".into()))
@@ -396,14 +407,15 @@ fn criar_bandeja(app: &tauri::App) -> tauri::Result<()> {
     let escala = app.primary_monitor()?.map_or(1.0, |m| m.scale_factor());
     let dash = MenuItem::with_id(app, "dash", "Dashboard", true, None::<&str>)?;
     let agenda = MenuItem::with_id(app, "agenda", "Agenda", true, None::<&str>)?;
+    let arquivos = MenuItem::with_id(app, "acervo", "Acervo (arquivos)", true, None::<&str>)?;
     let abrir = MenuItem::with_id(app, "config", "Configurações", true, None::<&str>)?;
     let sair = MenuItem::with_id(app, "sair", "Sair do Vitral", true, None::<&str>)?;
     TrayIconBuilder::new()
         .icon(icone_bandeja(escala))
         .tooltip("Vitral")
-        .menu(&Menu::with_items(app, &[&dash, &agenda, &abrir, &sair])?)
+        .menu(&Menu::with_items(app, &[&arquivos, &dash, &agenda, &abrir, &sair])?)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, e| match e.id().as_ref() { "dash" => alternar(app, Painel::Dash, false), "agenda" => alternar(app, Painel::Agenda, true), "config" => abrir_config(app), "sair" => app.exit(0), _ => {} })
+        .on_menu_event(|app, e| match e.id().as_ref() { "acervo" => acervo::abrir_inicio(), "dash" => alternar(app, Painel::Dash, false), "agenda" => alternar(app, Painel::Agenda, true), "config" => abrir_config(app), "sair" => app.exit(0), _ => {} })
         .on_tray_icon_event(|bandeja, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { abrir_config(bandeja.app_handle()) })
         .build(app)?;
     Ok(())
@@ -431,9 +443,16 @@ fn main() {
         // Sem isto, com uma janela nossa em foco o Tauri pega o teclado para si, e o gancho da tecla Win não recebe nada.
         .device_event_filter(tauri::DeviceEventFilter::Always)
         .manage(musica::Agora::default())
-        .invoke_handler(tauri::generate_handler![vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lugares, dock_segurar, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
+        .register_asynchronous_uri_scheme_protocol("acervo", |c, pedido, volta| {
+            // Só as janelas do Acervo pedem arquivos, e só os que elas acabaram de abrir.
+            let nossa = acervo::e_nossa(c.webview_label());
+            thread::spawn(move || volta.respond(if nossa { acervo::visto::atender(&pedido) } else { acervo::visto::nada() }));
+        })
+        .invoke_handler(tauri::generate_handler![acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
         .on_window_event(|j, e| match e {
-            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } }
+            WindowEvent::Resized(_) if acervo::e_nossa(j.label()) => acervo::mudou_tamanho(j),
+            WindowEvent::CloseRequested { .. } if acervo::e_nossa(j.label()) => acervo::fechando(j),
+            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
             WindowEvent::Focused(false) if matches!(j.label(), "agenda" | "rapido" | "dash" | "avisos" | "notas" | iniciar::NOME) => fechar_se_saiu(j),
             _ => {}
         })
@@ -442,6 +461,7 @@ fn main() {
             app.manage(config::Guardada::abrir(pasta.join("config.json")));
             app.manage(notas::Notas::abrir(pasta.join("notas.json")));
             app.manage(Vidro::novo()?);
+            acervo::iniciar(app.handle().clone());
             let ilha = criar_ilha(app)?;
             let h = ilha.hwnd()?.0;
             app.state::<Vidro>().anexar("ilha", h)?;
@@ -471,5 +491,5 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("o Vitral não abriu")
         // Saiu, os balões do Windows voltam o espaço reservado é devolvido e a barra de tarefas reaparece.
-        .run(|app, e| if let RunEvent::Exit = e { beirada::devolver(); tarefas::devolver(app); avisos::acertar_baloes(app, true) });
+        .run(|app, e| if let RunEvent::Exit = e { acervo::tomar::parar(); acervo::mexer::parar(); beirada::devolver(); tarefas::devolver(app); avisos::acertar_baloes(app, true) });
 }

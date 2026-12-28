@@ -1,4 +1,4 @@
-//! Win + A abre o nosso painel rápido, Win + N a agenda, Win + W o dashboard, e Win sozinho, Win + S e Win + Q o Iniciar. E o Alt + Tab.
+//! Win + A abre o nosso painel rápido, Win + N a agenda, Win + W o dashboard, Win + E o Acervo, e Win sozinho, Win + S e Win + Q o Iniciar. E o Alt + Tab, e o Ctrl + G nas janelas de abrir e salvar.
 //! O Windows já é dono delas, e o `Win + A` fica preso no ShellHost, que nem reiniciando o Explorer solta.
 //! Por isso um gancho de teclado: ele olha só estas combinações, não guarda tecla nenhuma, e sai de cena
 //! em tela cheia, para não dividir o teclado com jogo.
@@ -10,13 +10,14 @@ use crate::{alternador, config::Guardada, iniciar as menu, vigia, Painel};
 /// Tecla sem uso, apertada por nós: sem ela, soltar o Win sozinho abriria o menu Iniciar.
 const NADA: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 #[derive(Clone, Copy)]
-enum Pedido { Abrir(Painel), Menu, Buscar, Janela { volta: bool }, Seta(i32, i32), Escolher, Desistir }
+enum Pedido { Abrir(Painel), Arquivos, Saltar, Menu, Buscar, Janela { volta: bool }, Seta(i32, i32), Escolher, Desistir }
 /// O que a letra faz junto com o Win, se a pessoa ligou.
-fn da_letra(vk: u32, letras: bool, menu: bool) -> Option<Pedido> {
+fn da_letra(vk: u32, letras: bool, menu: bool, arquivos: bool) -> Option<Pedido> {
     match char::from_u32(vk)? {
         'A' if letras => Some(Pedido::Abrir(Painel::Rapido)),
         'N' if letras => Some(Pedido::Abrir(Painel::Agenda)),
         'W' if letras => Some(Pedido::Abrir(Painel::Dash)),
+        'E' if arquivos => Some(Pedido::Arquivos),
         // As duas abrem a pesquisa do Windows, e no nosso a busca fica no Iniciar.
         'S' | 'Q' if menu => Some(Pedido::Buscar),
         _ => None,
@@ -26,6 +27,8 @@ static FILA: OnceLock<mpsc::Sender<Pedido>> = OnceLock::new();
 static LETRAS: AtomicBool = AtomicBool::new(false);
 static MENU: AtomicBool = AtomicBool::new(false);
 static ALT_TAB: AtomicBool = AtomicBool::new(false);
+static ARQUIVOS: AtomicBool = AtomicBool::new(false);
+static SALTAR: AtomicBool = AtomicBool::new(false);
 /// Alt apertado e o nosso Alt + Tab em andamento.
 static TROCANDO: AtomicBool = AtomicBool::new(false);
 /// O Win desceu e nenhuma outra tecla veio depois.
@@ -44,14 +47,16 @@ pub fn iniciar(app: AppHandle) {
     thread::spawn(move || for pedido in rx {
         match pedido {
             Pedido::Abrir(painel) => { apertar(NADA); unsafe { fechar_o_do_windows(); } crate::alternar(&app2, painel, true) }
+            Pedido::Arquivos => { apertar(NADA); crate::acervo::abrir_inicio() }
+            Pedido::Saltar => crate::acervo::saltar::saltar(),
             Pedido::Janela { volta } => alternador::andar(&app2, volta),
             Pedido::Seta(x, y) => { let _ = app2.emit_to(alternador::NOME, "alternar-seta", (x, y)); }
             Pedido::Escolher => alternador::escolher(&app2, None),
             Pedido::Desistir => alternador::cancelar(&app2),
-            Pedido::Buscar => { apertar(NADA); unsafe { fechar_o_do_windows(); } menu::alternar(&app2) }
+            Pedido::Buscar => { apertar(NADA); unsafe { fechar_o_do_windows(); } menu::alternar(&app2, crate::beirada::Lado::Dock) }
             // O gancho segurou a subida do Win. Ela vai agora, depois de uma tecla sem uso, e assim o Iniciar do Windows não abre.
             // Com o Iniciar do Windows aberto, o Win só fecha ele.
-            Pedido::Menu => { mandar(&[(NADA, true), (NADA, false), (VK_LWIN, false)]); if unsafe { !fechar_o_do_windows() } { menu::alternar(&app2) } }
+            Pedido::Menu => { mandar(&[(NADA, true), (NADA, false), (VK_LWIN, false)]); if unsafe { !fechar_o_do_windows() } { menu::alternar(&app2, crate::beirada::Lado::Dock) } }
         }
     });
     thread::spawn(move || unsafe {
@@ -65,7 +70,10 @@ pub fn iniciar(app: AppHandle) {
             LETRAS.store(c.windows.atalhos, Relaxed);
             MENU.store(c.iniciar.ligado && c.iniciar.tecla, Relaxed);
             ALT_TAB.store(c.windows.alt_tab, Relaxed);
-            let quer = (c.windows.atalhos || c.windows.alt_tab || c.iniciar.ligado && c.iniciar.tecla) && !vigia::coberta();
+            ARQUIVOS.store(c.acervo.no_lugar, Relaxed);
+            SALTAR.store(c.acervo.no_lugar && c.acervo.saltar, Relaxed);
+            crate::acervo::tomar::ligar(c.acervo.no_lugar && c.acervo.tomar);
+            let quer = (c.acervo.no_lugar || c.windows.atalhos || c.windows.alt_tab || c.iniciar.ligado && c.iniciar.tecla) && !vigia::coberta();
             // Refaz de minuto em minuto, para o caso de o Windows ter desligado numa hora de PC travado.
             if let Some((g, desde)) = gancho {
                 if !quer || (desde.elapsed() > Duration::from_secs(60) && ENGOLIDA.load(Relaxed) == 0) { let _ = UnhookWindowsHookEx(g); gancho = None; ENGOLIDA.store(0, Relaxed) }
@@ -111,7 +119,15 @@ unsafe extern "system" fn tecla(codigo: i32, wp: WPARAM, lp: LPARAM) -> LRESULT 
             if descendo { if GetAsyncKeyState(VK_LWIN.0 as i32) >= 0 { SOZINHO.store(!com_outra(), Relaxed) } }
             else if SOZINHO.swap(false, Relaxed) && MENU.load(Relaxed) { if let Some(f) = FILA.get() { if f.send(Pedido::Menu).is_ok() { return LRESULT(1) } } }
         } else if descendo { SOZINHO.store(false, Relaxed) }
-        if let Some(pedido) = da_letra(vk, LETRAS.load(Relaxed), MENU.load(Relaxed)) {
+        // Ctrl + G, e só com uma janela de abrir ou salvar na frente. Em qualquer outra, a tecla segue para o programa.
+        if vk == 'G' as u32 && SALTAR.load(Relaxed) {
+            if descendo && apertada(VK_CONTROL) && !apertada(VK_MENU) && !apertada(VK_SHIFT) && !apertada(VK_LWIN) && crate::acervo::saltar::na_frente() {
+                if ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(Pedido::Saltar); } }
+                return LRESULT(1);
+            }
+            if !descendo && ENGOLIDA.load(Relaxed) == vk { ENGOLIDA.store(0, Relaxed); return LRESULT(1) }
+        }
+        if let Some(pedido) = da_letra(vk, LETRAS.load(Relaxed), MENU.load(Relaxed), ARQUIVOS.load(Relaxed)) {
             if descendo && so_win() {
                 // Segurar a tecla repete; só a primeira vez conta.
                 if ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(pedido); } }
@@ -176,7 +192,8 @@ mod testes {
     #[test]
     fn cada_letra_segue_a_sua_opcao() {
         use super::{da_letra, Pedido};
-        let l = |c: char, a, b| da_letra(c as u32, a, b);
+        let l = |c: char, a, b| da_letra(c as u32, a, b, false);
+        assert!(l('E', true, true).is_none() && matches!(da_letra('E' as u32, false, false, true), Some(Pedido::Arquivos)));
         assert!(matches!(l('S', false, true), Some(Pedido::Buscar)) && matches!(l('Q', false, true), Some(Pedido::Buscar)) && l('S', true, false).is_none());
         assert!(matches!(l('A', true, false), Some(Pedido::Abrir(_))) && l('A', false, true).is_none() && l('R', true, true).is_none());
     }

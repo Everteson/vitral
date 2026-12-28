@@ -32,7 +32,7 @@ usarPainel(raiz);
 .config { position: absolute; inset: 0; display: flex; overflow: hidden; border-radius: var(--raio-painel); --placa: var(--placa-cheia); font-size: var(--letra) }
 .config nav { display: flex; flex-direction: column; flex: none; width: 172px; padding: 12px 10px; border-right: 1px solid var(--separador) }
 .config nav header { display: flex; align-items: center; gap: 8px; height: 34px; margin-bottom: 6px; padding: 0 8px; font: var(--peso-titulo) var(--letra-titulo) var(--fonte-titulo) }
-.config nav button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 36px; margin-top: 2px; padding: 0 10px; border-radius: var(--raio-campo); background: none; color: var(--texto-2); box-shadow: none }
+.config nav button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 34px; margin-top: 2px; padding: 0 10px; border-radius: var(--raio-campo); background: none; color: var(--texto-2); box-shadow: none }
 .config nav .sair { margin-top: auto }
 .config nav button:hover { background: var(--campo) }
 .config nav button.atual { background: var(--botao); color: var(--texto) }

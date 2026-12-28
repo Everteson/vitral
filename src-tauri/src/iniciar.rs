@@ -1,7 +1,7 @@
 //! O nosso menu Iniciar. A janela nasce escondida e fica pronta, porque menu que demora a abrir irrita; os outros painéis nascem na hora.
-use std::{fs, os::windows::process::CommandExt, path::{Path, PathBuf}, process::Command, sync::{atomic::{AtomicBool, Ordering::Relaxed}, OnceLock}, time::{Duration, SystemTime}};
+use std::{fs, os::windows::process::CommandExt, path::{Path, PathBuf}, process::Command, sync::{atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed}, OnceLock}, time::{Duration, SystemTime}};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::{core::*, Win32::{Foundation::*, Globalization::LOCALE_USER_DEFAULT, System::{Com::*, Variant::VARIANT}, UI::{Shell::*, WindowsAndMessaging::*}}};
 use crate::{apps::{self, App}, beirada::{self, Beira, Lado}, config::Guardada, dock, vigia};
 
@@ -14,6 +14,9 @@ static ABERTO: AtomicBool = AtomicBool::new(false);
 static PEDIDO: AtomicBool = AtomicBool::new(false);
 static PRONTA: AtomicBool = AtomicBool::new(false);
 pub fn aberto() -> bool { ABERTO.load(Relaxed) }
+/// Abre na tela do dock em que clicaram. Pela tecla, na principal.
+static ONDE: AtomicUsize = AtomicUsize::new(0);
+pub fn aberto_em(l: Lado) -> bool { aberto() && ONDE.load(Relaxed) == l.qual() }
 
 /// Cria ou fecha a janela de acordo com as configurações. Pode ser chamada à vontade.
 pub fn acertar(app: &AppHandle) {
@@ -29,10 +32,11 @@ pub fn pronta(app: &AppHandle) { PRONTA.store(true, Relaxed); if PEDIDO.swap(fal
 /// A janela deixou de existir.
 pub fn fechou() { PRONTA.store(false, Relaxed); ABERTO.store(false, Relaxed) }
 
-pub fn alternar(app: &AppHandle) {
+pub fn alternar(app: &AppHandle, onde: Lado) {
     // O clique veio do dock, e o vigia já ia devolver o teclado para a janela de antes, o que fecharia o menu.
     vigia::adiar_foco(900);
-    if aberto() { esconder(app, true) } else if !crate::acabou_de_sair(NOME) { abrir(app) }
+    let mesma = ONDE.swap(onde.qual(), Relaxed) == onde.qual();
+    if aberto() && mesma { esconder(app, true) } else if !mesma || !crate::acabou_de_sair(NOME) { abrir(app) }
 }
 fn abrir(app: &AppHandle) {
     let Some(j) = app.get_webview_window(NOME).filter(|_| PRONTA.load(Relaxed)) else { PEDIDO.store(true, Relaxed); return acertar(app) };
@@ -54,12 +58,14 @@ pub fn esconder(app: &AppHandle, devolver: bool) {
 
 /// Encostado no dock, do lado de dentro da tela. Sem dock, no meio da beirada de baixo.
 fn colocar(app: &AppHandle, j: &WebviewWindow) -> tauri::Result<()> {
-    let Some(m) = app.primary_monitor()? else { return Ok(()) };
-    let (c, e, w) = (app.state::<Guardada>().ler(), m.scale_factor(), *m.work_area());
-    let area = RECT { left: w.position.x, top: m.position().y + ((if c.topo.ligada { beirada::TOPO } else { 12.0 }) * e) as i32, right: w.position.x + w.size.width as i32, bottom: w.position.y + w.size.height as i32 };
-    let (x, y, alto) = lugar(area, dock::area_do_dock(), beirada::beira(Lado::Dock, &c), &c.dock.alinhar, e);
-    j.set_size(LogicalSize::new(LARGURA, alto as f64 / e))?;
-    j.set_position(PhysicalPosition::new(x, y))
+    let l = Lado::DOCKS[ONDE.load(Relaxed)];
+    let (l, Some(m)) = (if beirada::tela(l).is_some() { l } else { Lado::Dock }, beirada::tela(l).or_else(|| beirada::tela(Lado::Dock))) else { return Ok(()) };
+    let (c, e) = (app.state::<Guardada>().ler(), m.escala());
+    let area = RECT { top: m.toda.top + ((if c.topo.ligada && l == Lado::Dock { beirada::TOPO } else { 12.0 }) * e) as i32, ..m.util };
+    let (x, y, alto) = lugar(area, dock::area_do_dock(l), beirada::beira(l, &c), &c.dock.alinhar, e);
+    // Primeiro o lugar: numa tela de outra escala, o Windows refaz o tamanho quando ela chega lá.
+    j.set_position(PhysicalPosition::new(x, y))?;
+    j.set_size(PhysicalSize::new((LARGURA * e).round() as u32, alto as u32))
 }
 /// Em pixels da tela: esquerda, topo e altura.
 fn lugar(area: RECT, dock: Option<RECT>, beira: Beira, alinhar: &str, e: f64) -> (i32, i32, i32) {
@@ -105,7 +111,7 @@ fn ler_exportado(t: &str) -> Vec<Fixado> {
     }).collect()
 }
 /// `%APPDATA%\x` vira o caminho inteiro.
-fn sem_variaveis(p: &str) -> String {
+pub fn sem_variaveis(p: &str) -> String {
     p.split('%').enumerate().map(|(n, s)| if n % 2 == 1 { std::env::var(s).unwrap_or_default() } else { s.into() }).collect()
 }
 
@@ -137,7 +143,7 @@ fn novos() -> Vec<Recente> {
     }
     v
 }
-fn atalhos(pasta: &Path, fundo: u32) -> Vec<PathBuf> {
+pub fn atalhos(pasta: &Path, fundo: u32) -> Vec<PathBuf> {
     let mut v = vec![];
     for f in fs::read_dir(pasta).into_iter().flatten().flatten() {
         let p = f.path();
@@ -213,9 +219,10 @@ pub fn agir(acao: &str, alvo: &str) -> std::result::Result<(), String> {
     match acao {
         "abrir" => apps::abrir(alvo),
         "admin" => abrir(w!("runas"), &apps::arquivo_de(alvo).ok_or("Esse app não abre como administrador.")?, None),
+        "local" if apps::arquivo_de(alvo).is_some_and(|a| crate::acervo::mostrar(&a)) => {}
         "local" => abrir(w!("open"), "explorer.exe", Some(&format!("/select,\"{}\"", apps::arquivo_de(alvo).ok_or("Não achei o arquivo desse app.")?))),
         "pagina" if pagina_do_windows(alvo) => abrir(w!("open"), alvo, None),
-        "arquivos" => abrir(w!("open"), &format!("search-ms:query={}", url(alvo)), None),
+        "arquivos" => { crate::acervo::tomar::deixar(); abrir(w!("open"), &format!("search-ms:query={}", url(alvo)), None) }
         "web" => abrir(w!("open"), &format!("https://www.google.com/search?q={}", url(alvo)), None),
         _ => return Err(format!("ação desconhecida: {acao}")),
     }

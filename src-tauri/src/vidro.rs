@@ -46,6 +46,23 @@ impl Vidro {
         Ok(())
     }
 
+    /// Para janela comum, que a pessoa estica: uma peça só, do tamanho dela, que acompanha sem a tela pedir. Sem `forca`, fica sem vidro.
+    pub fn cobrir(&self, nome: &str, forca: Option<f32>) -> Result<()> {
+        let mut janelas = self.janelas.lock().unwrap();
+        let Some(j) = janelas.get_mut(nome) else { return Ok(()) };
+        let toda = Vector2 { X: 1.0, Y: 1.0 };
+        j.raiz.SetRelativeSizeAdjustment(toda)?;
+        let Some(forca) = forca else { j.raiz.Children()?.RemoveAll()?; j.pecas.clear(); return Ok(()) };
+        if j.pecas.is_empty() {
+            let visual = self.comp.CreateSpriteVisual()?;
+            visual.SetBrush(&self.comp.CreateHostBackdropBrush()?)?;
+            visual.SetRelativeSizeAdjustment(toda)?;
+            j.raiz.Children()?.InsertAtTop(&visual)?;
+            j.pecas.push(Peca { visual, forma: self.comp.CreateRoundedRectangleGeometry()? });
+        }
+        j.pecas[0].visual.SetOpacity(forca.clamp(0.0, 1.0))
+    }
+
     /// Leva o vidro até os cartões em `ms`. `forca` vai de 0 (só transparente) a 1 (borrão cheio).
     /// Devolve a geração, para `recortar` ignorar um pedido que já ficou velho.
     pub fn mover(&self, nome: &str, escala: f32, cartoes: &[Cartao], forca: f32, ms: u32) -> Result<u64> {

@@ -14,74 +14,88 @@ pub struct Janela { pub h: i64, pub titulo: String, pub ativa: bool }
 pub struct Item { pub id: String, pub nome: String, pub fixo: bool, pub janelas: Vec<Janela> }
 
 static ITENS: Mutex<Vec<Item>> = Mutex::new(vec![]);
-/// O menu está aberto: não some debaixo do mouse.
-static SEGURO: AtomicBool = AtomicBool::new(false);
-static VISIVEL: AtomicBool = AtomicBool::new(false);
+const N: usize = Lado::DOCKS.len();
+/// O menu está aberto: não some debaixo do mouse. Um por tela, como os outros dois.
+static SEGURO: [AtomicBool; N] = [const { AtomicBool::new(false) }; N];
+static VISIVEL: [AtomicBool; N] = [const { AtomicBool::new(false) }; N];
 /// Os ícones da bandeja ficam no canto, e só se escondem se uma janela passar por cima deles.
 static CANTO: AtomicBool = AtomicBool::new(false);
 pub fn bandeja_visivel() -> bool { CANTO.load(Relaxed) }
-pub fn segurar(v: bool) { SEGURO.store(v, Relaxed) }
-pub fn ler() -> (Vec<Item>, bool, bool) { (ITENS.lock().unwrap().clone(), VISIVEL.load(Relaxed), CANTO.load(Relaxed)) }
+pub fn segurar(l: Lado, v: bool) { SEGURO[l.qual()].store(v, Relaxed) }
+pub fn ler(l: Lado) -> (Vec<Item>, bool, bool) { (ITENS.lock().unwrap().clone(), VISIVEL[l.qual()].load(Relaxed), l == Lado::Dock && CANTO.load(Relaxed)) }
 
 /// Onde o dock e a bandeja ficam quando estão à vista, em pixels do CSS dentro da janela. Quem desenha é que sabe (`Dock.vue`).
 type Area = Option<[f64; 4]>;
-static AREAS: Mutex<[Area; 2]> = Mutex::new([None, None]);
-pub fn lugares(dock: Area, canto: Area) { *AREAS.lock().unwrap() = [dock, canto] }
-unsafe fn na_tela(h: HWND) -> [Option<RECT>; 2] {
+static AREAS: Mutex<[[Area; 2]; N]> = Mutex::new([[None, None]; N]);
+pub fn lugares(l: Lado, dock: Area, canto: Area) { AREAS.lock().unwrap()[l.qual()] = [dock, canto] }
+unsafe fn na_tela(l: Lado, h: HWND) -> [Option<RECT>; 2] {
     let (e, mut r) = (GetDpiForWindow(h) as f64 / 96.0, RECT::default());
     let _ = GetWindowRect(h, &mut r);
-    AREAS.lock().unwrap().map(|a| a.map(|[x, y, w, a]| RECT { left: r.left + (x * e) as i32, top: r.top + (y * e) as i32, right: r.left + ((x + w) * e) as i32, bottom: r.top + ((y + a) * e) as i32 }))
+    AREAS.lock().unwrap()[l.qual()].map(|a| a.map(|[x, y, w, a]| RECT { left: r.left + (x * e) as i32, top: r.top + (y * e) as i32, right: r.left + ((x + w) * e) as i32, bottom: r.top + ((y + a) * e) as i32 }))
 }
 
-pub fn area_do_dock() -> Option<RECT> { let h = beirada::janela(Lado::Dock)?; let [dock, _] = unsafe { na_tela(h) }; dock }
+pub fn area_do_dock(l: Lado) -> Option<RECT> { let h = beirada::janela(l)?; let [dock, _] = unsafe { na_tela(l, h) }; dock }
 /// Um painel que nasce embaixo, entre `e` e `d`, precisa parar em cima da bandeja. Em pixels da tela.
 pub fn topo_da_bandeja(e: i32, d: i32) -> Option<i32> {
-    let area = unsafe { na_tela(beirada::janela(Lado::Dock)?) }[1]?;
+    let area = unsafe { na_tela(Lado::Dock, beirada::janela(Lado::Dock)?) }[1]?;
     (bandeja_visivel() && area.left < d && e < area.right).then_some(area.top)
 }
 
 const PASSO: Duration = Duration::from_millis(80);
 
+/// O que o vigia sabe do dock de uma tela.
+#[derive(Clone, Copy, Default)]
+struct Olho { seguidas: u32, longe: u32, perto: bool, livre: bool, livre_canto: bool }
+
 pub fn iniciar(app: AppHandle) {
     thread::spawn(move || {
         unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); }
-        let (mut volta, mut seguidas, mut longe, mut perto, mut livre, mut livre_canto, mut fixo) = (0u32, 0u32, 0u32, false, false, false, false);
-        let mut beira = Beira::Baixo;
+        let (mut volta, mut olhos, mut fixo, mut beira) = (0u32, [Olho::default(); N], false, Beira::Baixo);
+        let dizer = |l: Lado, v: bool, vc: bool| {
+            let q = l.qual();
+            if VISIVEL[q].swap(v, Relaxed) != v | (l == Lado::Dock && CANTO.swap(vc, Relaxed) != vc) { let _ = app.emit_to(l.nome(), "dock-visivel", (v, vc)); }
+        };
         loop {
             thread::sleep(PASSO);
-            let Some(h) = beirada::janela(Lado::Dock) else { volta = 0; VISIVEL.store(false, Relaxed); CANTO.store(false, Relaxed); thread::sleep(PASSO * 5); continue };
             // Em tela cheia a janela dele nem aparece: descansa, e a tela para de ler também.
-            if vigia::coberta() { perto = false; if VISIVEL.swap(false, Relaxed) | CANTO.swap(false, Relaxed) { let _ = app.emit_to("dock", "dock-visivel", (false, false)); } continue }
-            let areas = unsafe { na_tela(h) };
+            for l in Lado::DOCKS { if beirada::janela(l).is_none() || vigia::tapada(l) { olhos[l.qual()] = Olho::default(); dizer(l, false, false); } }
+            let vivos: Vec<(Lado, HWND, RECT)> = Lado::DOCKS.into_iter().filter(|l| !vigia::tapada(*l)).filter_map(|l| Some((l, beirada::janela(l)?, beirada::tela(l)?.toda))).collect();
+            if vivos.is_empty() { volta = 0; thread::sleep(PASSO * 5); continue }
             if volta % 4 == 0 {
                 let brutas = unsafe { abertas() };
                 let c = app.state::<Guardada>().ler();
-                let sobra = |a: Option<RECT>| c.dock.modo != "ocultar" && a.is_none_or(|a| !brutas.iter().any(|b| !b.minimizada && cruzam(b.area, a)));
-                (livre, livre_canto) = (sobra(areas[0]), sobra(areas[1]));
+                for (l, h, _) in &vivos {
+                    let areas = unsafe { na_tela(*l, *h) };
+                    let sobra = |a: Option<RECT>| c.dock.modo != "ocultar" && a.is_none_or(|a| !brutas.iter().any(|b| !b.minimizada && cruzam(b.area, a)));
+                    let o = &mut olhos[l.qual()];
+                    (o.livre, o.livre_canto) = (sobra(areas[0]), sobra(areas[1]));
+                }
                 fixo = c.dock.modo == "fixo";
                 beira = beirada::beira(Lado::Dock, &c);
                 let novos = montar(&fixados(&app), &CONHECIDAS.lock().unwrap().reconhecer(brutas), vigia::ultimo());
                 let mudou = { let mut i = ITENS.lock().unwrap(); let m = *i != novos; if m { *i = novos.clone() } m };
-                if mudou { let _ = app.emit_to("dock", "dock-itens", novos); }
+                // Todos, mesmo o que está escondido: quando ele voltar já mostra o certo.
+                if mudou { for l in Lado::DOCKS { if beirada::janela(l).is_some() { let _ = app.emit_to(l.nome(), "dock-itens", novos.clone()); } } }
             }
             volta = volta.wrapping_add(1);
-            let dentro = unsafe { mouse(h, beira, areas, perto) } || perto && crate::painel_de_baixo(&app);
-            seguidas = if dentro { seguidas + 1 } else { 0 };
-            longe = if dentro { 0 } else { longe + 1 };
-            perto = if perto { longe < 8 } else { seguidas >= 3 };
-            let seguro = SEGURO.load(Relaxed) || crate::iniciar::aberto();
-            let v = fixo || livre || perto || seguro;
-            let vc = fixo || livre_canto || perto || seguro;
-            if VISIVEL.swap(v, Relaxed) != v || CANTO.swap(vc, Relaxed) != vc { CANTO.store(vc, Relaxed); let _ = app.emit_to("dock", "dock-visivel", (v, vc)); }
+            for (l, h, t) in vivos {
+                let o = &mut olhos[l.qual()];
+                let dentro = unsafe { mouse(t, beira, na_tela(l, h), o.perto) } || o.perto && l == Lado::Dock && crate::painel_de_baixo(&app);
+                o.seguidas = if dentro { o.seguidas + 1 } else { 0 };
+                o.longe = if dentro { 0 } else { o.longe + 1 };
+                o.perto = if o.perto { o.longe < 8 } else { o.seguidas >= 3 };
+                let fica = fixo || o.perto || SEGURO[l.qual()].load(Relaxed) || crate::iniciar::aberto_em(l);
+                dizer(l, fica || o.livre, fica || o.livre_canto);
+            }
         }
     });
 }
 
 fn cruzam(a: RECT, b: RECT) -> bool { a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
 
-unsafe fn mouse(h: HWND, beira: Beira, areas: [Option<RECT>; 2], perto: bool) -> bool {
+unsafe fn mouse(t: RECT, beira: Beira, areas: [Option<RECT>; 2], perto: bool) -> bool {
     let mut p = POINT::default();
-    GetCursorPos(&mut p).is_ok() && chama(p, beirada::tela(h).rcMonitor, beira, areas, perto)
+    GetCursorPos(&mut p).is_ok() && chama(p, t, beira, areas, perto)
 }
 /// Escondido, responde na beirada inteira da tela. À vista, também dele até a beirada, para o mouse poder passar por cima da barra do Windows.
 /// Vale também segurando um ícone, que é como se põe um app novo nele.
@@ -111,7 +125,7 @@ unsafe fn abertas() -> Vec<Bruta> {
         let n = GetWindowTextW(h, &mut t) as usize;
         GetWindowThreadProcessId(h, Some(&mut pid));
         let classe = GetClassNameW(h, &mut c) as usize;
-        if escondida != 0 || n == 0 || pid == GetCurrentProcessId() || matches!(String::from_utf16_lossy(&c[..classe]).as_str(), "Progman" | "WorkerW" | "Windows.UI.Core.CoreWindow") { return TRUE }
+        if escondida != 0 || n == 0 || pid == GetCurrentProcessId() && !crate::acervo::e_janela(h) || matches!(String::from_utf16_lossy(&c[..classe]).as_str(), "Progman" | "WorkerW" | "Windows.UI.Core.CoreWindow") { return TRUE }
         let mut area = RECT::default();
         let _ = GetWindowRect(h, &mut area);
         v.push(Bruta { h: h.0 as isize, pid, titulo: String::from_utf16_lossy(&t[..n]), area, minimizada: IsIconic(h).as_bool() });
@@ -156,6 +170,7 @@ impl Conhecidas {
 const ID_DO_APP: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 
 unsafe fn app_da_janela(h: HWND, pid: u32) -> App {
+    if crate::acervo::e_janela(h) { if let Some(a) = apps::por_id(crate::acervo::EXPLORER) { return a } }
     let da_janela = SHGetPropertyStoreForWindow::<IPropertyStore>(h).and_then(|p| p.GetValue(&ID_DO_APP)).map(|v| v.to_string()).ok().filter(|s| !s.is_empty());
     let (mut pacote, mut exe) = (None, String::new());
     if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {

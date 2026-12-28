@@ -93,22 +93,24 @@ unsafe trait IQuietHoursSettings: windows_core::IUnknown {
     fn mudar_perfil(&self, perfil: PCWSTR) -> HRESULT;
 }
 const FOCO: GUID = GUID::from_u128(0xf53321fa_34f8_4b7f_b9a3_361877cb94cf);
-const LIVRE: PCWSTR = w!("Microsoft.QuietHoursProfile.Unrestricted");
-const PRIORIDADE: PCWSTR = w!("Microsoft.QuietHoursProfile.PriorityOnly");
+pub const LIVRE: &str = "Microsoft.QuietHoursProfile.Unrestricted";
+pub const PRIORIDADE: &str = "Microsoft.QuietHoursProfile.PriorityOnly";
+/// No "só prioridade" o Windows ainda mostra lembretes, avisos urgentes e os apps que ele acha importantes, como a Captura. Aqui nenhum balão passa.
+pub const ALARMES: &str = "Microsoft.QuietHoursProfile.AlarmsOnly";
 
 fn foco() -> Result<IQuietHoursSettings> { unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); CoCreateInstance(&FOCO, None, CLSCTX_LOCAL_SERVER) } }
-/// O Windows está mostrando os balões dele?
-pub fn baloes() -> Result<bool> {
+/// Em que modo os balões do Windows estão.
+pub fn modo_dos_baloes() -> Result<String> {
     unsafe {
         let mut p = PWSTR::null();
         foco()?.ler_perfil(&mut p).ok()?;
         if p.is_null() { return Err(Error::empty()) }
-        let livre = p.to_string().is_ok_and(|s| s == LIVRE.to_string().unwrap_or_default());
+        let t = p.to_string().unwrap_or_default();
         CoTaskMemFree(Some(p.0 as _));
-        Ok(livre)
+        Ok(t)
     }
 }
-pub fn mudar_baloes(mostrar: bool) -> Result<()> { unsafe { foco()?.mudar_perfil(if mostrar { LIVRE } else { PRIORIDADE }).ok() } }
+pub fn mudar_baloes(modo: &str) -> Result<()> { unsafe { foco()?.mudar_perfil(PCWSTR(HSTRING::from(modo).as_ptr())).ok() } }
 
 #[cfg(test)]
 mod testes {

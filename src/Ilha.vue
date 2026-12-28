@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Capa from "./Capa.vue";
 import { animarVidro, estiloDe } from "./cartoes";
 import Icone from "./Icone.vue";
+import ImagemApp from "./ImagemApp.vue";
+import { icones, pedirIcone } from "./icones";
 import { usarMusica } from "./musica";
 import { config } from "./config";
 import { avisoAbrir, avisoFechar, micLer, micMudar, ondaLigar, ouvir, painelAlternar, type Aviso, type Microfone, type Musica } from "./ponte";
@@ -31,7 +33,7 @@ const visivel = computed(() => !config.value.ilha.retratil || barraFixa.value ||
 const modo = computed(() => (fila.value.length ? "recado" : aberta.value ? "aberta" : "mini"));
 const cartao = computed(() => {
   const { raioAberta, raioFechada } = tema.value;
-  const [w, h, r] = { mini: [larguraMini.value, 36, raioFechada], aberta: [440, 138, raioAberta], recado: [400, 72, raioAberta] }[modo.value];
+  const [w, h, r] = { mini: [larguraMini.value, 36, raioFechada], aberta: [440, 138, raioAberta], recado: [400, fila.value[0]?.acoes.length ? 112 : 72, raioAberta] }[modo.value];
   return { x: Math.round((JANELA - w) / 2), y: visivel.value ? TOPO : -h - TOPO, w, h, r };
 });
 /** O microfone acompanha a barra de cima: não vem junto quando a ilha aparece só para avisar algo. */
@@ -68,19 +70,25 @@ const abrir = () => { if (temMusica.value) aberta.value = true; else void painel
 function aproximar(chegou: boolean) {
   clearTimeout(saindo);
   if (chegou) { perto.value = true; clearTimeout(passando); return; }
-  if (fila.value.length) contar(1500);
+  if (fila.value.length && !fila.value[0].espera) contar(1500);
   saindo = window.setTimeout(() => { perto.value = false; aberta.value = false; }, 700);
 }
 
 function contar(ms: number) { clearTimeout(passando); passando = window.setTimeout(() => fila.value.shift(), ms); }
-function chegouRecado(a: Aviso) { fila.value.push(a); }
-function abrirRecado() { const a = fila.value.shift(); if (a) void avisoAbrir(a.id); }
+/** O ícone do menu Iniciar é maior e mais nítido que o que vem no aviso, que fica de reserva. */
+function chegouRecado(a: Aviso) { void pedirIcone(a.appId); fila.value.push(a); }
+function abrirRecado(qual?: number) { const a = fila.value.shift(); if (a) void avisoAbrir(a.id, qual).catch(() => 0); }
+/** O aviso sumiu do Windows. O comum já some sozinho; o que esperava a pessoa não tem mais o que esperar. */
+function saiuRecado(ids: number[]) { fila.value = fila.value.filter((a) => !a.espera || !ids.includes(a.id)); }
 function dispensarRecado() { const a = fila.value.shift(); if (a) void avisoFechar(a.id); }
 // Com gente na fila cada um fica menos tempo. Com o mouse em cima, espera a pessoa ler.
 watch(() => [fila.value[0]?.id, fila.value.length > 1], () => {
   if (!fila.value.length) return clearTimeout(passando);
   recado.value = fila.value[0];
-  if (!perto.value) contar(fila.value.length > 1 ? 3000 : 6000);
+  const a = fila.value[0];
+  // Um minuto é mais do que qualquer ligação toca. Passou disso, o app esqueceu o aviso ali.
+  if (a.espera) return contar(60000);
+  if (!perto.value) contar(fila.value.length > 1 ? 3000 : a.importante || a.acoes.length ? 10000 : 6000);
 }, { flush: "sync" });
 
 const cartoes = computed(() => [cartao.value, cartaoMic.value]);
@@ -92,6 +100,7 @@ onMounted(() => {
   if (mini.value) medida.observe(mini.value);
   ouvir("perto", aproximar);
   ouvir("recado", chegouRecado);
+  ouvir("recado-saiu", saiuRecado);
   relogio = window.setInterval(passarHora, 1000);
   passarHora();
 });
@@ -117,13 +126,14 @@ onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterv
       <Tocador :musica="musica!" :capa="capa" :posicao="posicao" :progresso="progresso" :ativa="aberta" @mover="mover" />
     </section>
 
-    <section class="recado-caixa" :inert="modo !== 'recado'" aria-live="polite">
+    <section class="recado-caixa" :class="{ 'com-botoes': recado?.acoes.length }" :inert="modo !== 'recado'" aria-live="polite">
       <template v-if="recado">
-        <button class="ler" :title="`Abrir ${recado.app}`" @click="abrirRecado">
-          <img v-if="recado.icone" :src="recado.icone" alt="" width="32" height="32" /><Icone v-else nome="aviso" :tamanho="26" />
+        <button class="ler" :title="`Abrir ${recado.app}`" @click="abrirRecado()">
+          <ImagemApp v-if="icones.get(recado.appId) ?? recado.icone" :src="icones.get(recado.appId) ?? recado.icone" :tamanho="32" /><Icone v-else nome="aviso" :tamanho="26" />
           <span><small>{{ recado.app }}<template v-if="fila.length > 1">, mais {{ fila.length - 1 }}</template></small><b>{{ recado.titulo || recado.app }}</b><i>{{ recado.texto }}</i></span>
         </button>
         <button class="tirar" aria-label="Dispensar" @click="dispensarRecado"><Icone nome="fechar" :tamanho="12" /></button>
+        <div v-if="recado.acoes.length" class="botoes-recado"><button v-for="(a, n) in recado.acoes" :key="n" :title="a" @click="abrirRecado(n)">{{ a }}</button></div>
       </template>
     </section>
   </main>
@@ -164,4 +174,9 @@ onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterv
 .recado-caixa b { font-size: var(--letra); font-weight: 600 }
 .recado-caixa i { font-size: var(--letra); color: var(--texto-2) }
 .recado-caixa .tirar { flex: none }
+.recado-caixa.com-botoes { flex-wrap: wrap; height: 112px }
+.recado-caixa.com-botoes .ler { height: 68px }
+.botoes-recado { display: flex; gap: 6px; width: 100%; padding: 0 6px 0 16px }
+.botoes-recado button { flex: 1; min-width: 0; height: 32px; border-radius: var(--raio-campo); background: var(--botao); padding: 0 10px; overflow: hidden; font-size: var(--letra); white-space: nowrap; text-overflow: ellipsis }
+.botoes-recado button:hover { background: var(--botao-foco) }
 </style>

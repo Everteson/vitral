@@ -87,6 +87,8 @@ pub fn para_iniciar(refazer: bool) -> Vec<App> { tabela(refazer).iter().map(|i| 
 /// Todos, em ordem alfabética.
 pub fn listar() -> Result<Vec<App>> { Ok(tabela(true).iter().map(|i| i.app.clone()).collect()) }
 
+#[cfg(test)]
+pub fn instalados_para_teste() -> Vec<App> { tabela(false).iter().map(|i| i.app.clone()).collect() }
 fn todos() -> Result<Vec<Instalado>> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -106,27 +108,28 @@ fn todos() -> Result<Vec<Instalado>> {
     }
 }
 
-/// Para quem ainda não escolheu: os conhecidos que existem neste PC. Procura uma vez só, porque a lista toda demora.
+/// Para quem ainda não escolheu: os conhecidos que existem neste PC. Achou todos os que cabem, não procura mais, porque a lista toda demora.
 pub fn sugerir() -> Result<Vec<App>> {
     static ACHADOS: OnceLock<Vec<App>> = OnceLock::new();
     if let Some(v) = ACHADOS.get() { return Ok(v.clone()) }
     const CONHECIDOS: [&str; 10] = ["explorador de arquivos", "file explorer", "google chrome", "visual studio code", "discord", "spotify", "steam", "microsoft edge", "firefox", "bloco de notas"];
     let todos = listar()?;
     let v: Vec<App> = CONHECIDOS.iter().filter_map(|c| todos.iter().find(|a| a.nome.to_lowercase() == *c).cloned()).take(6).collect();
-    Ok(ACHADOS.get_or_init(|| v).clone())
+    if v.len() == 6 { let _ = ACHADOS.set(v.clone()); }
+    Ok(v)
 }
 
 /// O endereço que o Windows entende, para abrir e para pegar o ícone.
 fn endereco(id: &str) -> HSTRING { HSTRING::from(id.strip_prefix(ARQUIVO).map(String::from).unwrap_or_else(|| format!("shell:AppsFolder\\{id}"))) }
-pub fn abrir(id: &str) { unsafe { ShellExecuteW(None, w!("open"), &endereco(id), None, None, SW_SHOWNORMAL); } }
+pub fn abrir(id: &str) { if crate::acervo::assumir(id) { return } unsafe { ShellExecuteW(None, w!("open"), &endereco(id), None, None, SW_SHOWNORMAL); } }
 
-static ICONES: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
-/// PNG em endereço `data:`. Guardado, porque o Windows demora para montar cada um.
+static ICONES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+/// PNG em endereço `data:`. Guardado, porque o Windows demora para montar cada um. O que falhou não se guarda: na partida do PC ele falha à toa.
 pub fn icone(id: &str) -> Option<String> {
-    if let Some(i) = ICONES.lock().unwrap().get_or_insert_default().get(id) { return i.clone() }
-    let feito = unsafe { desenhar(id) }.ok();
+    if let Some(i) = ICONES.lock().unwrap().get_or_insert_default().get(id) { return Some(i.clone()) }
+    let feito = match id.strip_prefix("tipo:") { Some(t) => crate::acervo::icones::do_tipo(t), None => unsafe { desenhar(id) }.ok() }?;
     ICONES.lock().unwrap().get_or_insert_default().insert(id.into(), feito.clone());
-    feito
+    Some(feito)
 }
 
 unsafe fn desenhar(id: &str) -> Result<String> {
@@ -150,14 +153,19 @@ pub unsafe fn desenho(icone: HICON) -> Option<String> {
     r
 }
 
-unsafe fn em_png(mapa: HBITMAP, lado: i32) -> Result<String> {
-    let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: lado, biHeight: -lado, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
-    let mut px = vec![0u8; (lado * lado * 4) as usize];
+/// As cores de um desenho do Windows, ponto a ponto, em RGBA.
+pub unsafe fn pontos(mapa: HBITMAP, largura: i32, altura: i32) -> Result<Vec<u8>> {
+    let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: largura, biHeight: -altura, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
+    let mut px = vec![0u8; (largura * altura * 4) as usize];
     let dc = CreateCompatibleDC(None);
-    let linhas = GetDIBits(dc, mapa, 0, lado as u32, Some(px.as_mut_ptr() as _), &mut info, DIB_RGB_COLORS);
+    let linhas = GetDIBits(dc, mapa, 0, altura as u32, Some(px.as_mut_ptr() as _), &mut info, DIB_RGB_COLORS);
     let _ = DeleteDC(dc);
     if linhas == 0 { return Err(Error::empty()) }
     ajustar_cores(&mut px);
+    Ok(px)
+}
+unsafe fn em_png(mapa: HBITMAP, lado: i32) -> Result<String> {
+    let px = pontos(mapa, lado, lado)?;
     let mut sai = vec![];
     {
         let mut p = png::Encoder::new(&mut sai, lado as u32, lado as u32);
@@ -187,6 +195,12 @@ mod testes {
         let m = super::mesmo_programa;
         assert!(m(r"c:\d\discord.exe", r"c:\d\app-1.0.9\discord.exe") && m(r"c:\d\x.exe", r"c:\d\x.exe"));
         assert!(!m(r"c:\d\discord.exe", r"c:\d\app-1.0.9\update.exe") && !m(r"c:\d\discord.exe", r"c:\outro\app-1\discord.exe") && !m("", r"c:\d\x.exe"));
+    }
+    #[test]
+    fn icone_que_falhou_pode_ser_pedido_de_novo() {
+        let id = "vitral.app-que-nao-existe";
+        assert!(super::icone(id).is_none());
+        assert!(!super::ICONES.lock().unwrap().get_or_insert_default().contains_key(id));
     }
     #[test]
     fn cores_do_icone() {

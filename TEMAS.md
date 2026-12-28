@@ -197,8 +197,10 @@ Só para o que as variáveis não alcançam. Estes nomes são estáveis:
 | `.dock .placa`, `.pilula button`, `.pilula .ativo`, `.aberta` | dock, app em uso e marca de aberto. Nas laterais da tela a `.pilula` ganha `.em-pe` |
 | `.bandeja button`, `.data-hora` | ícones dos apps e a hora, no canto de baixo |
 | `.iniciar`, `.campo-busca`, `.fixados button`, `.linha-app`, `.menu-iniciar` | menu Iniciar: cartão, busca, fixados, linhas da lista e menu do botão direito |
+| `.acervo`, `.abas-acervo`, `.aba`, `.caminho`, `.ferramentas-acervo`, `.lateral-acervo`, `.ramo`, `.itens`, `.item`, `.marcado`, `.solta`, `.menu-acervo`, `.caixa-acervo`, `.obras-acervo`, `.espiada`, `.detalhes-acervo`, `.painel-acervo`, `.faixa-busca` | Acervo, o explorador de arquivos: janela, abas, caminho, botões, lateral, um lugar dela, lista, um arquivo, o que está marcado, a pasta que vai receber o arrasto, menu do botão direito, perguntas, progresso, a prévia do Espaço, os detalhes à direita, cada um dos dois painéis e a faixa da busca. Na grade a `.itens` ganha `.em-grade` |
 | `.alternar .placa`, `.opcao`, `.opcao.atual`, `.miniatura` | Alt + Tab: painel, cada janela, a escolhida e o lugar da imagem, que o Windows pinta por cima, sempre retangular |
 | `.balao .dica`, `.balao .menu` | nome do app e menu do dock |
+| `.balao .do-app` | os recentes e as tarefas do app, dentro do menu |
 | `.coluna .placa` | cartões da agenda, notas, notificações e painel rápido |
 | `.grade button`, `.grade .atual`, `.grade .escolhido` | calendário |
 | `.dash .placa`, `.cheio`, `.bloco` | dashboard, blocos cheios, e volume e brilho |

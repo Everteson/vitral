@@ -63,5 +63,15 @@ O que já existe e o que vem depois.
 
 Cada parte liga e desliga sozinha.
 
-**9. Explorador de arquivos** (ideia, 2026-12-27)
-- [ ] Explorador próprio, em Rust, seguindo os temas e junto do Vitral
+**9. Acervo**, o explorador de arquivos, no lugar do Explorer. Plano, medições e estudo em [`acervo.md`](acervo.md)
+- [x] Parte 1: janela, abas, lista rápida e abrir arquivos
+- [x] Parte 2: copiar, mover, renomear, Lixeira, desfazer, arrastar, Início com acesso rápido e recentes, formatar e ejetar
+- [ ] Progresso das cópias na ilha
+- [x] Parte 3: Espaço para ver foto, vídeo, música, PDF e texto, compactados, busca, Lixeira, Rede, detalhes e dois painéis
+- [x] Parte 4: pastas e "mostrar na pasta" dos outros programas, `Ctrl + G` nas janelas de abrir e salvar, e os recentes de cada app no dock
+
+**10. Para arrumar depois do Acervo**
+- [x] Um dock em cada tela, com os mesmos apps, para trocar de app pela secundária sem usar o Alt + Tab. Cada um aparece e some sozinho: um jogo em tela cheia na principal esconde só o de lá. O Iniciar abre na tela em que foi clicado. A bandeja e o relógio ficam na principal
+- [x] Clicar numa notificação abre a conversa, e não só o app: o endereço que vem dentro dela é entregue ao ativador do próprio app, como o Windows faz. Os botões do aviso também aparecem na ilha
+- [x] Com os recados na ilha, o balão do Windows não aparece mais junto. Antes, os apps que ele acha importantes (Captura, lembretes do Chrome) furavam o modo de foco
+- [ ] Responder uma mensagem escrevendo na própria ilha, para os apps que aceitam

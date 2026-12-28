@@ -168,12 +168,46 @@ As configurações ficam no ícone do Vitral na bandeja.
 | `Win` `A` | painel rápido |
 | `Win` `N` | agenda |
 | `Win` `W` | dashboard |
+| `Win` `E` | Acervo, se ele estiver no lugar do Explorer |
+| `Ctrl` `G` | numa janela "Abrir" ou "Salvar como", vai para a pasta aberta no Acervo |
 | `Alt` `Tab` | troca de janelas |
 
 `Win` `A`, `Win` `N` e `Win` `W` começam desligados, porque substituem painéis do Windows: ligue em **Configurações → Windows**. As outras combinações com `Win` continuam iguais, como a captura em `Win` `Shift` `S`.
 
 > [!TIP]
+> Com mais de uma tela, cada uma ganha o seu dock, com os mesmos apps. Pra ter só na principal, desligue **Configurações → Dock → Em todas as telas**.
+>
 > Pra usar só o dock, vá em **Configurações → Windows → Barra de tarefas → Esconder**.
+
+## Acervo
+
+O explorador de arquivos do Vitral, com abas e os mesmos temas. Abre pelo ícone na bandeja ou em **Configurações → Acervo**, onde também dá pra colocar ele no lugar do Explorer no dock, no Iniciar e no `Win` `E`.
+
+No lugar do Explorer, ele recebe também as pastas que outros programas abrem e o "mostrar na pasta" do navegador, já com o arquivo marcado. Em qualquer janela "Abrir" ou "Salvar como", `Ctrl` `G` leva ela para a pasta que está aberta no Acervo.
+
+Faz o dia a dia inteiro: copiar, mover, renomear, Lixeira, desfazer, arrastar entre janelas e programas, menu do Windows com os programas instalados, formatar e ejetar. O acesso rápido e os recentes são os do próprio Windows, então os dois mostram sempre a mesma coisa. Uma pasta com 100 mil arquivos abre em cerca de 0,2 segundo.
+
+O `Espaço` mostra o arquivo sem abrir programa nenhum: foto, vídeo, música, PDF, texto e fonte. ZIP, RAR e 7z abrem como pasta, com ou sem senha, e dá pra extrair e criar ZIP e 7z. A busca entra nas pastas de dentro, a Lixeira e a Rede têm a própria página, e a janela divide em dois painéis.
+
+Substituir um arquivo só troca o antigo depois que a cópia nova está inteira, e mover entre discos só apaga a origem depois de conferir. O plano e as regras estão em [`docs/acervo.md`](docs/acervo.md).
+
+| Tecla | O que faz |
+|---|---|
+| `Ctrl` `T`, `Ctrl` `W`, `Ctrl` `Tab` | abre, fecha e troca de aba |
+| `Ctrl` `N` | outra janela |
+| `Alt` `←`, `Alt` `→`, `Alt` `↑` | volta, avança e sobe um nível |
+| `Ctrl` `L` | digita o caminho |
+| `Ctrl` `F` | filtra a pasta, e `Enter` busca também nas de dentro |
+| `Espaço` | mostra o arquivo. As setas passam pro próximo, `F` abre em tela cheia, `K` pausa |
+| `Ctrl` `\`, `F6` | divide em dois painéis, troca de lado |
+| `Alt` `P` | painel de detalhes |
+| `Ctrl` `1`, `Ctrl` `2` | lista e grade |
+| `Ctrl` `H` | mostra os ocultos |
+| `Ctrl` `C`, `Ctrl` `X`, `Ctrl` `V` | copia, recorta e cola, também com o Explorer |
+| `Ctrl` `Z`, `Ctrl` `Y` | desfaz e refaz |
+| `F2` | renomeia, um ou vários |
+| `Delete`, `Shift` `Delete` | manda para a Lixeira, apaga de vez |
+| `Ctrl` `Shift` `N` | nova pasta |
 
 ## Criar um tema
 
@@ -187,15 +221,20 @@ Nada é injetado em outros programas, e tudo volta ao normal.
 
 | Recurso | Como | Volta ao normal |
 |---|---|---|
-| Balões calados | modo de foco "só prioridade", interface interna `IQuietHoursSettings` | ao sair pelo Vitral ou desligar a opção |
+| Balões calados | modo de foco "só alarmes", interface interna `IQuietHoursSettings`. Os que o app marca como urgentes o Windows ainda mostra | ao sair pelo Vitral ou desligar a opção |
+| Clique e botões das notificações | lê o endereço dela no banco de notificações do Windows (`wpndatabase.db`, só leitura) e entrega ao app, como o Windows faria | não muda nada |
 | Win sozinho, Win + S, Win + Q, Win + A, Win + N e Win + W | gancho de teclado só para essas, desligado em tela cheia | ao desligar a opção ou fechar o Vitral |
 | Luz noturna | registro `bluelightreductionstate`, sem API pública | é o mesmo botão do Windows |
 | Topo e base da tela (barra de cima ou dock sempre visíveis) | espaço reservado do mesmo jeito que a barra de tarefas (`SHAppBarMessage`) | ao desligar a opção ou fechar o Vitral |
 | Barra de tarefas (ocultar ou esconder) | `ABM_SETSTATE` e `ShowWindow` | ao trocar a opção ou fechar o Vitral. Se ele travar, uma segunda cópia dele, que só espera por isso, devolve a barra |
 | Ícones da bandeja | janela com o nome da barra (`Shell_TrayWnd`) recebe os pedidos dos apps e repassa todos para a barra de verdade, sem injeção | ao desligar a opção ou fechar o Vitral |
 | Alt + Tab | o mesmo gancho de teclado, desligado em tela cheia. As miniaturas são do Windows (DWM), sem captura de tela | ao desligar a opção ou fechar o Vitral |
+| Pastas de outros programas no Acervo | percebe a janela do Explorer que abriu, lê a pasta e o arquivo marcado, e fecha ela. Nada no registro | ao desligar a opção ou fechar o Vitral |
+| Ctrl + G em Abrir e Salvar como | o mesmo gancho de teclado, só com uma dessas janelas na frente. Escreve a pasta na barra de endereço dela | ao desligar a opção ou fechar o Vitral |
+| Recentes no menu do dock | lê as listas que a barra do Windows já mostra, sem mudar nada | não muda nada |
 | Relógio e volume da barra | janela invisível por cima, sem injeção | ao fechar o Vitral |
 | Iniciar com o Windows | uma linha em `HKCU\...\Run`, só pro seu usuário | ao desligar a opção ou desinstalar |
+| Acesso rápido e recentes | o que é aberto ou fixado no Acervo entra nas listas do Windows | pelo botão direito, no Acervo ou no Explorer |
 
 O navegador embutido é um processo à parte e pode ser derrubado por programa que se injeta nele, como o RivaTuner. O Vitral percebe e se reabre sozinho, até 3 vezes seguidas.
 
@@ -205,6 +244,7 @@ O navegador embutido é um processo à parte e pode ser derrubado por programa q
 
 - O Vitral não tem servidor, conta nem telemetria. Preferências, notas e temas ficam em `%APPDATA%\dev.vitral.app`.
 - Saem do PC só a coordenada arredondada (~1 km) pro **Open-Meteo**, pra previsão, e pro **OpenStreetMap**, pro nome da cidade, se a localização for automática. Também sai o texto digitado na busca de cidade.
+- Um arquivo aberto de dentro de um ZIP, RAR ou 7z vira uma cópia em `%TEMP%\Vitral`, apagada na próxima vez que o Vitral abre. A senha de um compactado fica só na memória.
 - As **notificações** são lidas do Windows só pra mostrar na tela. Não são gravadas nem enviadas.
 - O **gancho de teclado** só age nas combinações da tabela acima. Ele não guarda o que você digita e fica desligado em tela cheia.
 - Roda sem administrador. Com um programa aberto **como administrador** na frente, os atalhos voltam a ser os do Windows, porque ele não deixa outro app ler o teclado ali.
@@ -231,6 +271,8 @@ Windows 11 Pro (build 26300), com dois monitores. **Ainda não testei com jogos 
 - **[Open-Meteo](https://open-meteo.com)** (CC BY 4.0) e **[OpenStreetMap](https://www.openstreetmap.org/copyright)** (ODbL): previsão do tempo e nome das cidades.
 - **[Jersey 10](https://fonts.google.com/specimen/Jersey+10)** e **[VT323](https://fonts.google.com/specimen/VT323)** (SIL OFL 1.1): as fontes do tema Pixel.
 - **[Simple Icons](https://simpleicons.org)** (CC0): os desenhos dos sites nos links.
+- **[RustyFiles](https://github.com/gelenmedya/rustyfiles)**, de Özer Güzel (MIT): as técnicas de velocidade do Acervo, estudadas e reescritas aqui.
+- **[rarchive](https://github.com/gelenmedya/rarchive)** (MIT), **[zip](https://github.com/zip-rs/zip2)** (MIT) e **[sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2)** (Apache 2.0): ler e criar os compactados.
 - **[Drapeo](https://github.com/drapeo-app/Drapeo)**: a inspiração. Nenhum código veio de lá.
 - Código, banner e ícones feitos com o **[Claude Code](https://claude.com/claude-code)**.
 

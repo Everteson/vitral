@@ -1,0 +1,137 @@
+//! O que o clique numa notificação entrega ao app: o endereço da conversa, o link da captura, o "Atender" de uma ligação.
+//! O Windows só conta o texto dela para quem lê pelo caminho oficial. O resto está no banco de notificações da própria pessoa, que aqui é só lido.
+//! A entrega é a mesma que o Windows faz: um link, ou o ativador que o app registrou (`INotificationActivationCallback`).
+use std::{ffi::c_void, path::Path, ptr::{null, null_mut}, sync::Mutex};
+use serde::Serialize;
+use windows::{core::*, ApplicationModel::AppInfo, Data::Xml::Dom::{XmlDocument, XmlElement}, Win32::{Foundation::PROPERTYKEY, System::{Com::*, Registry::*}, UI::{Notifications::INotificationActivationCallback, Shell::*, WindowsAndMessaging::*}}};
+use crate::{acervo, dock, Resposta};
+
+#[derive(Serialize, Clone, PartialEq, Debug, Default)]
+pub struct Acao { pub nome: String, #[serde(skip)] pub pedido: String, #[serde(skip)] pub tipo: String }
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Cru { pub clique: Acao, pub acoes: Vec<Acao>, /** "incomingCall", "alarm", "reminder", "urgent" ou nada. */ pub cena: String }
+
+// ---------- ler ----------
+// O SQLite que vem no Windows.
+type Db = *mut c_void;
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_open_v2(nome: *const u8, db: *mut Db, modo: i32, vfs: *const u8) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_busy_timeout(db: Db, ms: i32) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_prepare_v2(db: Db, sql: *const u8, n: i32, s: *mut Db, resto: *mut *const u8) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_bind_int64(s: Db, i: i32, v: i64) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_step(s: Db) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_column_blob(s: Db, i: i32) -> *const u8);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_column_bytes(s: Db, i: i32) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_finalize(s: Db) -> i32);
+windows_core::link!("winsqlite3.dll" "system" fn sqlite3_close(db: Db) -> i32);
+const SO_LER: i32 = 1;
+const LINHA: i32 = 100;
+
+fn do_banco(id: u32) -> Option<String> {
+    let arquivo = format!("{}\\Microsoft\\Windows\\Notifications\\wpndatabase.db\0", std::env::var("LOCALAPPDATA").ok()?);
+    unsafe {
+        let (mut db, mut s, mut achou): (Db, Db, _) = (null_mut(), null_mut(), None);
+        if sqlite3_open_v2(arquivo.as_ptr(), &mut db, SO_LER, null()) == 0 {
+            sqlite3_busy_timeout(db, 150);
+            if sqlite3_prepare_v2(db, c"SELECT Payload FROM Notification WHERE Id = ?1 AND Type = 'toast' ORDER BY ArrivalTime DESC LIMIT 1".as_ptr() as _, -1, &mut s, null_mut()) == 0 {
+                sqlite3_bind_int64(s, 1, id as i64);
+                if sqlite3_step(s) == LINHA {
+                    let (p, n) = (sqlite3_column_blob(s, 0), sqlite3_column_bytes(s, 0));
+                    if !p.is_null() && n > 0 { achou = Some(String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned()) }
+                }
+            }
+            sqlite3_finalize(s);
+        }
+        sqlite3_close(db);
+        achou
+    }
+}
+pub fn ler(id: u32) -> Option<Cru> { separar(do_banco(id)?.trim_end_matches('\0')).ok() }
+
+fn separar(xml: &str) -> Result<Cru> {
+    let d = XmlDocument::new()?;
+    d.LoadXml(&HSTRING::from(xml))?;
+    let de = |e: &XmlElement, nome: &str| e.GetAttribute(&HSTRING::from(nome)).map(|v| v.to_string()).unwrap_or_default();
+    let r = d.DocumentElement()?;
+    let tem_campo = d.GetElementsByTagName(h!("input"))?.Size()? > 0;
+    let acoes = d.GetElementsByTagName(h!("action"))?.into_iter().filter_map(|n| n.cast::<XmlElement>().ok())
+        // O menu de botão direito e o "Enviar" da resposta escrita não cabem na ilha.
+        .filter(|a| de(a, "placement") != "contextMenu" && de(a, "hint-inputId").is_empty() && !(tem_campo && de(a, "activationType") == "background"))
+        .map(|a| Acao { nome: de(&a, "content"), pedido: de(&a, "arguments"), tipo: de(&a, "activationType") }).filter(|a| !a.nome.trim().is_empty()).take(3).collect();
+    Ok(Cru { clique: Acao { nome: String::new(), pedido: de(&r, "launch"), tipo: de(&r, "activationType") }, acoes, cena: de(&r, "scenario") })
+}
+
+// ---------- entregar ----------
+/// `true` se o app recebeu o pedido. `false` se só dá para abrir o app.
+pub fn entregar(app: &str, a: &Acao) -> Resposta<bool> {
+    // O clique foi na ilha, e quem vai para a frente é o app.
+    dock::teclar(&[windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY(0xE8)]);
+    unsafe { let _ = AllowSetForegroundWindow(ASFW_ANY); }
+    // "Dispensar" e "Adiar" são do Windows: para nós, os dois tiram o aviso da frente.
+    if a.tipo == "system" { return Ok(true) }
+    if a.tipo == "protocol" {
+        if !e_link(&a.pedido) { return Err("Essa notificação não tem um link válido.".into()) }
+        let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(&a.pedido), None, None, SW_SHOWNORMAL) };
+        return if r.0 as isize > 32 { Ok(true) } else { Err("O Windows não conseguiu abrir o link da notificação.".into()) };
+    }
+    let (app, pedido) = (app.to_string(), a.pedido.clone());
+    acervo::numa_sta(move || unsafe {
+        if let Some(c) = ativador(&app) {
+            let quem: INotificationActivationCallback = CoCreateInstance(&c, None, CLSCTX_LOCAL_SERVER)?;
+            let _ = CoAllowSetForegroundWindow(&quem, None);
+            return quem.Activate(&HSTRING::from(&app), &HSTRING::from(&pedido), &[]).map(|_| true)
+        }
+        // App da loja sem ativador recebe o pedido como argumento.
+        if app.contains('!') && !pedido.is_empty() {
+            let m: IApplicationActivationManager = CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)?;
+            return m.ActivateApplication(&HSTRING::from(&app), &HSTRING::from(&pedido), AO_NONE).map(|_| true)
+        }
+        Ok(false)
+    })?.map_err(|e: Error| e.message())
+}
+/// Arquivo e letra de disco não: um aviso nunca pode mandar abrir um programa.
+fn e_link(t: &str) -> bool { t.split_once(':').is_some_and(|(e, _)| e.len() > 1 && !e.eq_ignore_ascii_case("file") && e.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))) }
+
+const NOME: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
+const ATIVADOR: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 26 };
+/// Quem recebe os cliques desse app: está no atalho do menu Iniciar, no registro dele ou no pacote da loja.
+unsafe fn ativador(app: &str) -> Option<GUID> {
+    // Procurar em todos os atalhos leva um instante, e a resposta não muda.
+    static ACHADOS: Mutex<Vec<(String, GUID)>> = Mutex::new(vec![]);
+    if let Some((_, g)) = ACHADOS.lock().unwrap().iter().find(|a| a.0 == app) { return Some(*g) }
+    let g = do_registro(app).or_else(|| if app.contains('!') { do_pacote(app) } else { do_atalho(app) })?;
+    ACHADOS.lock().unwrap().push((app.into(), g));
+    Some(g)
+}
+unsafe fn do_atalho(app: &str) -> Option<GUID> {
+    ["APPDATA", "ProgramData"].into_iter().filter_map(|v| std::env::var(v).ok()).flat_map(|r| crate::iniciar::atalhos(&Path::new(&r).join("Microsoft\\Windows\\Start Menu\\Programs"), 3)).find_map(|p| {
+        let i: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None).ok()?;
+        if !acervo::texto(i.GetString(&NOME))?.eq_ignore_ascii_case(app) { return None }
+        i.GetCLSID(&ATIVADOR).ok().filter(|g| *g != GUID::zeroed())
+    })
+}
+unsafe fn do_registro(app: &str) -> Option<GUID> {
+    let (mut b, mut n) = ([0u16; 64], 128u32);
+    RegGetValueW(HKEY_CURRENT_USER, &HSTRING::from(format!("Software\\Classes\\AppUserModelId\\{app}")), w!("CustomActivator"), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as _), Some(&mut n)).ok().ok()?;
+    guid(&String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))
+}
+fn do_pacote(app: &str) -> Option<GUID> {
+    if !app.contains('!') { return None }
+    let pasta = AppInfo::GetFromAppUserModelId(&HSTRING::from(app)).ok()?.Package().ok()?.InstalledPath().ok()?.to_string();
+    let t = std::fs::read_to_string(Path::new(&pasta).join("AppxManifest.xml")).ok()?;
+    guid(t.split_once("ToastActivatorCLSID=")?.1.get(1..)?.split(['"', '\'']).next()?)
+}
+fn guid(t: &str) -> Option<GUID> { u128::from_str_radix(&t.trim_matches(['{', '}', ' ']).replace('-', ""), 16).ok().filter(|_| t.matches('-').count() == 4).map(GUID::from_u128) }
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    #[test] fn separa_o_aviso() {
+        let c = separar(r#"<toast launch="action=chat&amp;id=7" scenario="incomingCall"><visual/><actions><input id="r" type="text"/><action content="Enviar" arguments="x" activationType="background" hint-inputId="r"/><action content="Atender" arguments="sim" activationType="foreground"/><action content="Calar" placement="contextMenu" arguments="m"/></actions></toast>"#).unwrap();
+        assert_eq!((c.clique.pedido.as_str(), c.cena.as_str(), c.acoes.iter().map(|a| (a.nome.as_str(), a.pedido.as_str())).collect::<Vec<_>>()), ("action=chat&id=7", "incomingCall", vec![("Atender", "sim")]));
+        assert!(separar("<toast").is_err());
+    }
+    #[test] fn so_link_de_verdade() { assert!(e_link("ms-screensketch:edit?a=1") && e_link("https://a.b")); for r in ["file:///C:/x.exe", "FILE:x", "C:\\x.exe", "x.exe", "", ":", "a b:c"] { assert!(!e_link(r), "{r}") } }
+    #[test] fn le_o_guid() { assert_eq!(guid("{A2C6CB58-C076-425C-ACB7-6D19D64428CD}"), Some(GUID::from_u128(0xA2C6CB58_C076_425C_ACB7_6D19D64428CD))); assert_eq!(guid("bebd6a5e-1b14-4a57-a195-c772d28b6d15").map(|g| g.data1), Some(0xbebd6a5e)); assert_eq!(guid("nada"), None); }
+    /// Só lê: quem tem ativador neste PC.
+    #[test] #[ignore] fn quem_recebe() { unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); } for a in ["Chrome", "MSEdge", "com.squirrel.Discord.Discord", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", "Claude_pzs8sxrjxfjjc!Claude"] { eprintln!("{a} -> {:?}", unsafe { ativador(a) }) } }
+}

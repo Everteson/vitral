@@ -9,6 +9,22 @@ static COBERTA: AtomicBool = AtomicBool::new(false);
 /// Tem jogo ou vídeo em tela cheia na tela principal?
 pub fn coberta() -> bool { COBERTA.load(Relaxed) }
 
+/// Em cada tela, quem está em tela cheia nela. Clicar na outra tela não tira o jogo dali: o dock de lá continua escondido.
+static CHEIAS: Mutex<Vec<(isize, isize)>> = Mutex::new(vec![]);
+/// O dock desta tela tem que sumir?
+pub fn tapada(l: Lado) -> bool { if l == Lado::Topo { return coberta() } beirada::tela(l).is_some_and(|t| CHEIAS.lock().unwrap().iter().any(|c| c.0 == t.id)) }
+unsafe fn ver_cheias(ilha: HWND) {
+    let f = GetForegroundWindow();
+    let mut v = CHEIAS.lock().unwrap();
+    let m = MonitorFromWindow(f, MONITOR_DEFAULTTONULL);
+    // Clique no nosso dock, no Iniciar ou na área de trabalho não diz nada sobre quem está na frente.
+    if !f.is_invalid() && !m.is_invalid() && f != ilha && !beirada::janelas().any(|b| b == f) && !sem_opiniao(f) {
+        v.retain(|c| c.0 != m.0 as isize);
+        if ocupa(f, m) { v.push((m.0 as isize, f.0 as isize)) }
+    }
+    v.retain(|(m, h)| a_vista(HWND(*h as _)) && MonitorFromWindow(HWND(*h as _), MONITOR_DEFAULTTONULL).0 as isize == *m && ocupa(HWND(*h as _), HMONITOR(*m as _)));
+}
+
 const FOLGA: i32 = 14;
 const PASSO: Duration = Duration::from_millis(80);
 /// Olhadas seguidas com o mouse na beirada para a ilha aparecer. No canto de uma janela maximizada, onde fica o X dela, o dobro.
@@ -18,6 +34,7 @@ pub fn iniciar(app: AppHandle, ilha: isize) {
     thread::spawn(move || {
         let (mut coberta, mut perto, mut seguidas, mut volta) = (false, false, 0u32, 0u32);
         let mut focos = [HWND::default(); 2];
+        let mut tapadas = Lado::DOCKS.map(|l| (l, false));
         loop {
             thread::sleep(PASSO);
             let h = HWND(ilha as _);
@@ -28,9 +45,14 @@ pub fn iniciar(app: AppHandle, ilha: isize) {
                     COBERTA.store(cheia, Relaxed);
                     if cheia { onda::ligar("ilha", false) }
                     // Voltar com SHOWNOACTIVATE não rouba o foco de ninguém.
-                    for j in std::iter::once(h).chain(beirada::janelas()) { unsafe { let _ = ShowWindowAsync(j, if cheia { SW_HIDE } else { SW_SHOWNOACTIVATE }); } }
+                    for j in std::iter::once(h).chain(beirada::janela(Lado::Topo)) { unsafe { let _ = ShowWindowAsync(j, if cheia { SW_HIDE } else { SW_SHOWNOACTIVATE }); } }
                 }
                 beirada::conferir(&app);
+                unsafe { ver_cheias(h) };
+                for (l, antes) in &mut tapadas {
+                    let agora = tapada(*l);
+                    if agora != *antes { *antes = agora; if let Some(j) = beirada::janela(*l) { unsafe { let _ = ShowWindowAsync(j, if agora { SW_HIDE } else { SW_SHOWNOACTIVATE }); } } }
+                }
             }
             volta = volta.wrapping_add(1);
             unsafe { devolver_foco(h, &mut focos) };
@@ -63,7 +85,7 @@ unsafe fn devolver_foco(ilha: HWND, focos: &mut [HWND; 2]) {
         if focos[0] != f {
             let mut pid = 0;
             GetWindowThreadProcessId(f, Some(&mut pid));
-            if pid != std::process::id() {
+            if pid != std::process::id() || crate::acervo::e_janela(f) {
                 ANTES.store(f.0 as isize, Relaxed);
                 let mut r = RECENTES.lock().unwrap();
                 r.retain(|h| *h != f.0 as isize);
@@ -138,12 +160,17 @@ fn na_zona(x: i32, y: i32, largura: i32, area: Option<[i32; 4]>, arrastando: boo
 /// Alguma janela ocupa o monitor inteiro da ilha (jogo, vídeo)?
 unsafe fn tela_cheia(ilha: HWND) -> bool {
     let f = GetForegroundWindow();
-    if f.is_invalid() || f == ilha { return false }
+    if f.is_invalid() || f == ilha || sem_opiniao(f) { return false }
+    let m = MonitorFromWindow(ilha, MONITOR_DEFAULTTOPRIMARY);
+    MonitorFromWindow(f, MONITOR_DEFAULTTONULL) == m && ocupa(f, m)
+}
+/// Área de trabalho e painéis do Windows ocupam a tela inteira sem ser tela cheia.
+unsafe fn sem_opiniao(f: HWND) -> bool {
     let mut nome = [0u16; 64];
     let n = GetClassNameW(f, &mut nome) as usize;
-    if matches!(String::from_utf16_lossy(&nome[..n]).as_str(), "Progman" | "WorkerW" | "XamlExplorerHostIslandWindow" | "Windows.UI.Core.CoreWindow") { return false }
-    let m = MonitorFromWindow(ilha, MONITOR_DEFAULTTOPRIMARY);
-    if MonitorFromWindow(f, MONITOR_DEFAULTTONULL) != m { return false }
+    matches!(String::from_utf16_lossy(&nome[..n]).as_str(), "Progman" | "WorkerW" | "XamlExplorerHostIslandWindow" | "Windows.UI.Core.CoreWindow")
+}
+unsafe fn ocupa(f: HWND, m: HMONITOR) -> bool {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let mut r = RECT::default();
     if !GetMonitorInfoW(m, &mut info).as_bool() || GetWindowRect(f, &mut r).is_err() { return false }

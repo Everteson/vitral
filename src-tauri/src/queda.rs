@@ -37,6 +37,7 @@ fn reabrir(app: AppHandle) {
     static JA: OnceLock<()> = OnceLock::new();
     if JA.set(()).is_err() { return }
     thread::spawn(move || {
+        crate::acervo::guardar_abertas(&app);
         let n = proxima(tentativa(), COMECO.get().map_or(Duration::ZERO, |c| c.elapsed()));
         if n > LIMITE {
             let texto = HSTRING::from("O navegador embutido caiu várias vezes seguidas, então o Vitral vai fechar.\n\nIsso costuma ser um programa que mostra FPS por cima da tela, como o RivaTuner (MSI Afterburner). Nele, adicione msedgewebview2.exe e escolha None em Application detection level.");

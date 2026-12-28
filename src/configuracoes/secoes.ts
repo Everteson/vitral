@@ -1,6 +1,7 @@
 // Seção nova nas configurações: uma tela nesta pasta e uma linha aqui.
 import type { Component } from "vue";
 import type { NomeIcone } from "../Icone.vue";
+import Acervo from "./Acervo.vue";
 import Aparencia from "./Aparencia.vue";
 import Avisos from "./Avisos.vue";
 import Bandeja from "./Bandeja.vue";
@@ -19,6 +20,7 @@ export const secoes: { id: string; nome: string; icone: NomeIcone; tela: Compone
   { id: "topo", nome: "Barra de cima", icone: "topo", tela: Topo },
   { id: "dock", nome: "Dock", icone: "dock", tela: Dock },
   { id: "iniciar", nome: "Iniciar", icone: "busca", tela: Iniciar },
+  { id: "acervo", nome: "Acervo", icone: "pasta", tela: Acervo },
   { id: "bandeja", nome: "Bandeja", icone: "bandeja", tela: Bandeja },
   { id: "dash", nome: "Dashboard", icone: "painel", tela: Dash },
   { id: "clima", nome: "Clima", icone: "clima", tela: Clima },

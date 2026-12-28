@@ -10,7 +10,7 @@ pub struct Config {
     pub tema: String,
     /// Ícones dos apps: "originais" ou "tema", nas cores dele.
     pub icones: String,
-    pub ilha: Ilha, pub avisos: Avisos, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub windows: Windows, pub dash: Dash,
+    pub ilha: Ilha, pub avisos: Avisos, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub windows: Windows, pub dash: Dash, pub acervo: Acervo,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -51,6 +51,8 @@ pub struct Dock {
     pub modo: String,
     /// Só no modo fixo: as janelas maximizadas param antes dele.
     pub reservar: bool,
+    /// Um dock em cada tela, e não só na principal.
+    pub todas: bool,
     /// Beirada da tela: "baixo", "esquerda" ou "direita".
     pub lado: String,
     /// Em que ponto dessa beirada: "inicio", "centro" ou "fim".
@@ -102,6 +104,30 @@ pub struct Dash {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Link { pub nome: String, pub url: String }
 
+/// O explorador de arquivos.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Acervo {
+    /// Dock, Iniciar e Win + E abrem ele, e não o Explorer.
+    pub no_lugar: bool,
+    /// Com ele no lugar do Explorer, pega também as pastas que outros programas abrem.
+    pub tomar: bool,
+    /// Ctrl + G leva a janela "Abrir" ou "Salvar como" para a pasta aberta no Acervo.
+    pub saltar: bool,
+    pub ocultos: bool,
+    /// Mostra ".txt" e afins no fim do nome.
+    pub finais: bool,
+    /// "lista" ou "grade", para pasta nova.
+    pub vista: String,
+    /// O painel de detalhes, à direita.
+    pub painel: bool,
+    /// Soma o que tem em cada pasta à vista, para a coluna do tamanho.
+    pub tamanhos: bool,
+    /// O tamanho da última janela, em pixels do CSS.
+    pub largura: f64,
+    pub altura: f64,
+}
+
 /// O que o Vitral substitui no Windows.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(default, rename_all = "camelCase")]
@@ -119,21 +145,25 @@ pub struct Windows {
     pub alt_tab: bool,
     /// Letras que uma versão antiga pôs no registro do Windows. Servem só para devolver.
     pub letras: String,
-    /// Fomos nós que silenciamos os balões, então somos nós que devolvemos.
-    pub silenciamos: bool,
+    /// Como os balões do Windows estavam antes de a ilha tomar o lugar deles. Existe só enquanto somos nós que calamos.
+    pub foco_antes: Option<String>,
+    /// De versões antigas, que calavam de outro jeito. Existir já diz que o "não perturbe" que ficou pode ser nosso.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub silenciamos: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Cidade { pub nome: String, pub regiao: String, pub lat: f64, pub lon: f64 }
 
-impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "originais".into(), ilha: Ilha::default(), avisos: Avisos::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), windows: Windows::default(), dash: Dash::default() } } }
+impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "originais".into(), ilha: Ilha::default(), avisos: Avisos::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default() } } }
 impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false } } }
 impl Default for Avisos { fn default() -> Self { Self { agrupar: true } } }
 impl Default for Topo { fn default() -> Self { Self { ligada: true, fixa: false } } }
-impl Default for Dock { fn default() -> Self { Self { ligado: true, modo: "desviar".into(), reservar: false, lado: "baixo".into(), alinhar: "centro".into(), apps: None } } }
+impl Default for Dock { fn default() -> Self { Self { ligado: true, modo: "desviar".into(), reservar: false, todas: true, lado: "baixo".into(), alinhar: "centro".into(), apps: None } } }
 impl Default for Iniciar { fn default() -> Self { Self { ligado: true, tecla: true, recentes: true, arquivos: true, apps: None } } }
 impl Default for Bandeja { fn default() -> Self { Self { ligada: true, hora: true, escondidos: vec![], ordem: vec![] } } }
-impl Default for Windows { fn default() -> Self { Self { barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, atalhos: false, alt_tab: true, letras: String::new(), silenciamos: false } } }
+impl Default for Windows { fn default() -> Self { Self { barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, atalhos: false, alt_tab: true, letras: String::new(), foco_antes: None, silenciamos: None } } }
+impl Default for Acervo { fn default() -> Self { Self { no_lugar: false, tomar: true, saltar: true, ocultos: false, finais: true, vista: "lista".into(), painel: false, tamanhos: false, largura: 1080.0, altura: 680.0 } } }
 impl Default for Clima { fn default() -> Self { Self { usar_windows: true, cidade: None } } }
 
 pub struct Guardada { caminho: PathBuf, atual: Mutex<Config> }

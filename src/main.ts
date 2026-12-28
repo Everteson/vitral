@@ -5,6 +5,7 @@ import "@fontsource/vt323/latin-400.css";
 import "./temas/base.css";
 import "./temas/vidro.css";
 import "./temas/pixel.css";
+import Acervo from "./acervo/Acervo.vue";
 import Alternar from "./alternar/Alternar.vue";
 import Agenda from "./agenda/Agenda.vue";
 import Configuracoes from "./Configuracoes.vue";
@@ -18,5 +19,6 @@ import Topo from "./topo/Topo.vue";
 import { iniciarConfig } from "./config";
 
 await iniciarConfig();
-const telas: Record<string, Component> = { "#config": Configuracoes, "#agenda": Agenda, "#agenda-baixo": Agenda, "#avisos": Agenda, "#rapido": Rapido, "#rapido-baixo": Rapido, "#topo": Topo, "#dock": Dock, "#iniciar": Iniciar, "#alternar": Alternar, "#notas": Notas, "#dash": Dash };
-createApp(telas[location.hash] ?? Ilha).mount("#app");
+const telas: Record<string, Component> = { "#acervo": Acervo, "#config": Configuracoes, "#agenda": Agenda, "#agenda-baixo": Agenda, "#avisos": Agenda, "#rapido": Rapido, "#rapido-baixo": Rapido, "#topo": Topo, "#dock": Dock, "#iniciar": Iniciar, "#alternar": Alternar, "#notas": Notas, "#dash": Dash };
+// "#dock-2" em diante são os das outras telas.
+createApp(telas[location.hash] ?? (location.hash.startsWith("#dock-") ? Dock : Ilha)).mount("#app");
