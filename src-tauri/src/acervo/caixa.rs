@@ -53,8 +53,11 @@ fn nome_de(e: &Entry) -> String {
     if r.is_ascii() || r.is_empty() || e.name.as_bytes() == r.as_slice() { return e.name.clone() }
     if let Ok(t) = std::str::from_utf8(r) { return t.into() }
     if e.dos_time.is_none() { return e.name.clone() }
+    das_letras(r, CP_OEMCP)
+}
+fn das_letras(r: &[u8], quais: u32) -> String {
     let mut v = vec![0u16; r.len()];
-    let n = unsafe { MultiByteToWideChar(CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), r, Some(&mut v)) };
+    let n = unsafe { MultiByteToWideChar(quais, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), r, Some(&mut v)) };
     String::from_utf16_lossy(&v[..n as usize])
 }
 fn limpo(nome: &str) -> Option<String> {
@@ -380,7 +383,9 @@ mod testes {
     #[test] fn a_marca_da_internet_acompanha() { let c = Chao::novo("marca"); let z = c.p("baixado.zip"); cru(&z, &[("p/x.exe", b"MZ")]); let m = b"[ZoneTransfer]\r\nZoneId=3\r\n"; fs::write(format!("{}:Zone.Identifier", z.display()), m).unwrap(); let f = tirar(&z, &[], &c.0, &Controle::default(), nada).unwrap(); assert_eq!(fs::read(format!("{}:Zone.Identifier", f.pasta.join("p\\x.exe").display())).unwrap(), m); }
     #[test] fn acento_de_zip_antigo() {
         let c = Chao::novo("acento"); let z = c.p("velho.zip"); cru(&z, &[("aXYo.txt", b"oi")]); let mut b = fs::read(&z).unwrap(); let onde: Vec<usize> = b.windows(4).enumerate().filter(|(_, w)| *w == b"aXYo").map(|(i, _)| i).collect(); assert_eq!(onde.len(), 2); for i in onde { b[i + 1] = 0x87; b[i + 2] = 0xc6; } fs::write(&z, b).unwrap();
-        assert_eq!(nomes(&listar(&z, "").unwrap()), ["ação.txt"]); let f = tirar(&z, &[], &c.0, &Controle::default(), nada).unwrap(); assert_eq!(arvore(&f.pasta), [("ação.txt".to_string(), b"oi".to_vec())]);
+        // 850 são as letras do Windows em português. Em outro idioma o nome sai diferente, mas tem que sair igual nos dois lugares.
+        let velho = b"a\x87\xc6o.txt"; assert_eq!(das_letras(velho, 850), "ação.txt"); let aqui = das_letras(velho, CP_OEMCP);
+        assert_eq!(nomes(&listar(&z, "").unwrap()), [aqui.clone()]); let f = tirar(&z, &[], &c.0, &Controle::default(), nada).unwrap(); assert_eq!(arvore(&f.pasta), [(aqui, b"oi".to_vec())]);
     }
     #[test] fn arquivo_preso_fica_de_fora_e_avisa() { use std::os::windows::fs::OpenOptionsExt; let c = Chao::novo("preso"); c.poe("de/a.txt", b"a"); let p = c.poe("de/preso.txt", b"p"); let t = fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap(); let (z, f) = criar(&[c.p("de")], false, &Controle::default(), nada).unwrap(); drop(t); assert_eq!((f.len(), f[0].motivo.as_str()), (1, "Está aberto em outro programa.")); assert_eq!(nomes(&listar(&z, "de").unwrap()), ["a.txt"]); }
     #[test] fn caminhos_de_dentro() {
