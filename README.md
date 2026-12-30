@@ -7,7 +7,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=rust&logoColor=FFFFFF">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=tauri&logoColor=FFFFFF">
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=vuedotjs&logoColor=FFFFFF">
-  <img alt="Instalador de 3,1 MB" src="https://img.shields.io/badge/instalador-3%2C1%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
+  <img alt="Instalador de 4,3 MB" src="https://img.shields.io/badge/instalador-4%2C3%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
   <a href="https://github.com/Everteson/vitral/releases/latest"><img alt="Baixar" src="https://img.shields.io/github/v/release/Everteson/vitral?style=for-the-badge&label=baixar&color=FF9F8A&labelColor=2A2140"></a>
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFD98A?style=for-the-badge&labelColor=2A2140"></a>
 </p>
@@ -111,17 +111,17 @@
       <b>Temas que são só uma pasta</b><br>
       Vidro, Pixel, Frieren, Matte, Terminal de campanha e Neon da chuva. Tema novo é um <code>tema.json</code> e um <code>tema.css</code>, sem compilar: salvou, a tela muda. Os ícones dos apps podem seguir as cores, virar pixel art no tema de pixel, ou ser trocados um por um no dock.
     </td>
-    <td valign="top">
-      <img src="docs/icons/leve.svg" width="28" alt=""><br>
-      <b>Leve de propósito</b><br>
-      Instalador de ~3,1 MB e ~190 MB de RAM com tudo ligado. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
-    </td>
   </tr>
   <tr>
-    <td valign="top" colspan="3">
+    <td valign="top" colspan="2">
       <img src="docs/icons/mural.svg" width="28" alt=""><br>
       <b>Mural, o papel de parede vivo</b><br>
       <b>Um vídeo ou uma cena para cada tela</b>, atrás dos ícones. Usa os seus vídeos e o que você já baixou no Wallpaper Engine, sem ele precisar estar aberto. As cenas são desenhadas pelo motor próprio do Vitral, com água, vento, partículas, relógio e o que mais o autor pôs. Para sozinho com jogo ou janela cheia por cima.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/leve.svg" width="28" alt=""><br>
+      <b>Leve de propósito</b><br>
+      Instalador de ~4,3 MB e ~250 MB de RAM com tudo ligado, até o Mural. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
     </td>
   </tr>
 </table>
