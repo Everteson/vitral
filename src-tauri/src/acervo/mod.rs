@@ -1,6 +1,6 @@
 //! Acervo, o nosso explorador de arquivos. Aqui ficam as janelas e o que a tela pede; ler pasta, ícones, lugares e o aviso de mudança ficam ao lado.
 //! O plano está em `docs/acervo.md`.
-mod arrasto;
+pub mod arrasto;
 mod busca;
 mod caixa;
 mod casca;
@@ -10,8 +10,8 @@ mod lugares;
 pub mod mexer;
 mod obra;
 mod olho;
-mod pasta;
-mod prancheta;
+pub mod pasta;
+pub mod prancheta;
 pub mod saltar;
 pub mod tomar;
 mod virtuais;
@@ -30,7 +30,7 @@ pub const EXPLORER: &str = "Microsoft.Windows.Explorer";
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// `abas` só vem quando a janela está voltando de uma queda, com `atual` sendo a da frente.
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
-pub struct Comeco { caminho: String, marcar: Option<String>, /** Quando são vários. */ #[serde(default)] marcados: Vec<String>, abas: Vec<String>, atual: usize, /** Algo que a pessoa precisa saber ao abrir. */ #[serde(default)] aviso: String }
+pub struct Comeco { caminho: String, marcar: Option<String>, /** Quando são vários. */ #[serde(default)] marcados: Vec<String>, abas: Vec<String>, atual: usize, /** Algo que a pessoa precisa saber ao abrir. */ #[serde(default)] aviso: String, /** Já abre procurando isto. */ #[serde(default)] busca: String }
 #[derive(Default)]
 struct Janela { h: isize, comeco: Comeco, agora: Comeco, maximizada: bool }
 static JANELAS: Mutex<Option<HashMap<String, Janela>>> = Mutex::new(None);
@@ -62,6 +62,8 @@ fn pastas_abertas() -> Vec<String> {
     v.dedup();
     v
 }
+/// A pasta que a pessoa está vendo agora, ou viu por último.
+pub fn pasta_da_vez() -> Option<String> { pastas_abertas().into_iter().next() }
 static ULTIMA: Mutex<Option<String>> = Mutex::new(None);
 pub fn e_nossa(nome: &str) -> bool { nome.starts_with(PREFIXO) }
 /// Janela comum do Vitral, que aparece no dock e no Alt + Tab.
@@ -90,6 +92,8 @@ pub fn mostrar(arquivo: &str) -> bool {
     true
 }
 pub fn abrir_inicio() { abrir(Comeco::default()); }
+/// O PC inteiro, já com o resultado na tela.
+pub fn abrir_busca(texto: &str) { abrir(Comeco { busca: texto.into(), ..Default::default() }); }
 
 // ---------- janelas ----------
 /// A pasta que outro programa pediu. Se ela já está na frente de uma janela nossa, é essa que vem.

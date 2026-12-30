@@ -52,6 +52,15 @@ fn varrer_ate(pasta: &str, quer: impl Fn(u32) -> bool, mut chega: impl FnMut() -
     }
     Ok(v)
 }
+/// Um só, pelo caminho.
+pub fn um(caminho: &str) -> Option<Item> {
+    unsafe {
+        let mut d = WIN32_FIND_DATAW::default();
+        let h = FindFirstFileExW(&longo(caminho), FindExInfoBasic, &mut d as *mut _ as _, FindExSearchNameMatch, None, FIND_FIRST_EX_FLAGS(0)).ok()?;
+        let _ = FindClose(h);
+        Some(Item { nome: vec![], tam: (d.nFileSizeHigh as u64) << 32 | d.nFileSizeLow as u64, data: (d.ftLastWriteTime.dwHighDateTime as u64) << 32 | d.ftLastWriteTime.dwLowDateTime as u64, atr: d.dwFileAttributes, tag: d.dwReserved0 })
+    }
+}
 /// Oculto e do sistema ao mesmo tempo é o que o próprio Windows protege, e não aparece nunca.
 pub fn a_mostra(atr: u32, ocultos: bool) -> bool {
     let (o, s) = (atr & FILE_ATTRIBUTE_HIDDEN.0 != 0, atr & FILE_ATTRIBUTE_SYSTEM.0 != 0);

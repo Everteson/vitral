@@ -12,6 +12,11 @@
   --separador: #3a3270;
   --apagado-texto: #6e63b3;
   --alerta: #ff5d73;
+  --cor-cpu: #5cc8ff;
+  --cor-mem: #b79dff;
+  --cor-disco: #ffc35c;
+  --cor-rede: #62e2a4;
+  --cor-gpu: #ff8fb8;
   --ligado: #ffcc4d;
   --no-ligado: #15112e;
   --peso-titulo: 400;

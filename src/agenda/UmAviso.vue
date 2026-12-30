@@ -2,6 +2,7 @@
 import Icone from "../Icone.vue";
 import IconeApp from "../IconeApp.vue";
 import { avisoAbrir, type Aviso } from "../ponte";
+import Responder from "../Responder.vue";
 
 /** `dentro`: está na lista aberta de um grupo, onde o app já foi dito. `rotulo` é o que o botão de dispensar faz. */
 defineProps<{ aviso: Aviso; dentro?: boolean; rotulo: string }>();
@@ -24,5 +25,6 @@ function faz(t: number) {
     </button>
     <button class="tirar" :aria-label="rotulo" :title="rotulo" @click="$emit('tirar')"><Icone nome="fechar" :tamanho="12" /></button>
     <slot />
+    <Responder v-if="aviso.campo != null" :aviso="aviso" @enviada="$emit('tirar')" />
   </div>
 </template>

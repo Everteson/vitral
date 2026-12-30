@@ -5,7 +5,7 @@ import { config } from "../config";
 import Icone from "../Icone.vue";
 import IconeApp from "../IconeApp.vue";
 import { acervoTipos } from "../ponte";
-import { abrirItens, caminhoDe, itemEm, novaAba, ordenarPor, passo, posicaoDe, quantos, semLugar, type Aba, type Ordem } from "./abas";
+import { abrirItens, caminhoDe, itemEm, novaAba, ordenarPor, passo, posicaoDe, quantos, semLugar, semPasta, type Aba, type Ordem } from "./abas";
 import Miniatura from "./Miniatura.vue";
 import { finalDe, icone, juntar, partir, quando, tamanho, temMiniatura } from "./pasta";
 import { medirLista, somaDe } from "./somas";
@@ -26,7 +26,7 @@ const visiveis = computed(() => {
   const a = props.aba, p = a.pasta;
   if (!p || !medida.value.a) return [];
   const de = Math.max(0, Math.floor((topo.value - MARGEM) / passoY.value) - SOBRA) * colunas.value;
-  const ate = Math.min(total.value, (Math.ceil((topo.value + medida.value.a) / passoY.value) + SOBRA) * colunas.value), onde = passo(a).caminho;
+  const ate = Math.min(total.value, (Math.ceil((topo.value + medida.value.a) / passoY.value) + SOBRA) * colunas.value), onde = semPasta(passo(a).caminho) ? "" : passo(a).caminho;
   // Cada lugar da tela é reaproveitado por quem chega: rolar não cria nem apaga nada.
   const lugares = (Math.ceil(medida.value.a / passoY.value) + SOBRA * 2 + 2) * colunas.value, v = [];
   for (let pos = de; pos < ate; pos++) {

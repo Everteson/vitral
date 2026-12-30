@@ -2,11 +2,12 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { esperar } from "../cartoes";
 import Icone, { type NomeIcone } from "../Icone.vue";
-import { brilhoLer, brilhoMudar, somLer, somMudar, type Monitor, type Som } from "../ponte";
+import { painelAlternar, brilhoLer, brilhoMudar, somLer, somMudar, type Monitor, type Som } from "../ponte";
 import { suave } from "../suave";
 import Deslizante from "./Deslizante.vue";
 
 const som = ref<Som | null>(null), monitores = ref<Monitor[]>(JSON.parse(localStorage.getItem("monitores") ?? "[]")), escolhendo = ref(false), erro = ref("");
+const baixo = location.hash.endsWith("-baixo");
 let mexeu = -Infinity;
 async function ler() {
   // Enquanto a pessoa arrasta, quem manda é ela.
@@ -51,6 +52,7 @@ const partes = (nome: string) => /^(.*?)\s*\((.*)\)$/.exec(nome)?.slice(1) ?? [n
       <li v-for="s in som.saidas.filter((s) => !s.atual)" :key="s.id"><button class="saida" @click="usar(s.id)"><Icone :nome="s.tipo as NomeIcone" :tamanho="16" /><span>{{ partes(s.nome)[0] }}<small>{{ partes(s.nome)[1] }}</small></span></button></li>
       <li v-if="som.saidas.length < 2" class="fraco">Só existe esta saída.</li>
     </ul>
+    <button v-if="som" class="saida" @click="painelAlternar('mixer', baixo)"><Icone nome="lista" :tamanho="16" /><span>Volume de cada app</span><Icone nome="direita" :tamanho="14" /></button>
     <div v-for="(m, i) in monitores" :key="m.id" class="faixa">
       <span class="icone" :title="`Brilho do monitor ${i + 1}`"><Icone nome="sol" :tamanho="18" /><sub v-if="monitores.length > 1">{{ i + 1 }}</sub></span>
       <Deslizante :nome="`Brilho do monitor ${i + 1}`" :valor="m.brilho" @mudar="(v) => brilho(i, v)" />

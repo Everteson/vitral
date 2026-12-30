@@ -65,7 +65,7 @@ pub fn pagina(qual: &str) -> std::result::Result<(), String> {
         "downloads" => w!("shell:Downloads"),
         "terminal" => w!("wt.exe"),
         "calculadora" => w!("calculator:"),
-        "tarefas" => w!("taskmgr.exe"),
+        "tarefas" => { if crate::pulso::no_lugar() { crate::pulso::abrir(); return Ok(()) } w!("taskmgr.exe") }
         "lixeira" => w!("shell:RecycleBinFolder"),
         _ => return Err(format!("página desconhecida: {qual}")),
     });

@@ -4,9 +4,9 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { config, mudar } from "../config";
 import Icone, { type NomeIcone } from "../Icone.vue";
 import IconeApp from "../IconeApp.vue";
-import { acervoAbrir, acervoComeco, acervoDisco, acervoEsquecer, acervoMenu, acervoSoltar, acervoExecutar, acervoJanela, acervoTitulo, mostrarJanela, moverVidro, ouvir } from "../ponte";
+import { acervoAbrir, acervoComeco, acervoDisco, acervoEsquecer, acervoMenu, acervoSoltar, acervoExecutar, acervoJanela, acervoTitulo, mostrarJanela, moverVidro, ouvir, pulsoAbrir } from "../ponte";
 import { tema } from "../temas";
-import { abas, abrirItens, acompanhar, atual, atualId, buscar, caminhoDe, dividido, dividir, dizer, eComputador, fecharAba, filtrar, ir, ler, LIXEIRA, mostradas, mudarJeito, novaAba, outroLado, passo, PC, posicaoDe, quantos, recado, REDE, reler, restaurar as reabrir, semLugar, semPasta, subir, trocarAba, voltar, type Aba } from "./abas";
+import { abas, abrirItens, acompanhar, atual, atualId, buscar, caminhoDe, dividido, dividir, dizer, eComputador, fecharAba, filtrar, ir, ler, LIXEIRA, mostradas, mudarJeito, novaAba, outroLado, passo, PC, podeBuscar, posicaoDe, quantos, recado, REDE, reler, restaurar as reabrir, semLugar, semPasta, subir, trocarAba, voltar, type Aba } from "./abas";
 import Caminho from "./Caminho.vue";
 import Detalhes from "./Detalhes.vue";
 import Espiada from "./Espiada.vue";
@@ -41,12 +41,13 @@ onMounted(async () => {
   ouvir("maximizada", (m) => (maximizada.value = m)); ouvir("menu-pediu", doMenuDoWindows);
   // Outro programa pediu para mostrar estes arquivos, e a pasta já está aberta aqui.
   ouvir("marcar", ([pasta, nomes]) => { const a = abas.find((x) => passo(x).caminho.toLowerCase() === pasta.toLowerCase() && !passo(x).busca); if (a) { atualId.value = a.id; a.filtro = ""; void ler(a, true, nomes); } }); cuidarDasTarefas();
-  const comeco = await acervoComeco().catch(() => ({ caminho: "", marcar: null, marcados: [], abas: [], atual: 0, aviso: "" }));
+  const comeco = await acervoComeco().catch(() => ({ caminho: "", marcar: null, marcados: [], abas: [], atual: 0, aviso: "", busca: "" }));
   // Com a pasta e os lugares prontos a janela já nasce cheia. Disco lento não segura ela.
   await Promise.race([Promise.all([comeco.abas.length ? reabrir(comeco.abas, comeco.atual) : novaAba(comeco.caminho, comeco.marcar), cuidarDosLugares()]), new Promise((r) => setTimeout(r, 400))]);
   acompanhar();
   await nextTick(); itens.value?.focar(); await vidro(); await mostrarJanela();
   if (comeco.aviso) dizer(comeco.aviso);
+  if (comeco.busca) { atual.value.filtro = comeco.busca; buscar(atual.value, comeco.busca); }
   if (comeco.marcados.length) void ler(atual.value, true, comeco.marcados);
 });
 
@@ -114,7 +115,7 @@ const daPasta = (c: string): Linha[] => [
   { nome: "Abrir em outra aba", icone: "mais", fazer: () => novaAba(c, null, false) }, { nome: "Abrir em outra janela", icone: "janelas", fazer: () => acervoAbrir(c) },
   { nome: estaFixada(c) ? "Tirar do acesso rápido" : "Fixar no acesso rápido", icone: "fixar", fazer: () => trocarFixada(c), separa: true }, { nome: "Abrir no Terminal", icone: "terminal", fazer: () => executar("terminal", c) },
 ];
-const noFim = (c: string): Linha[] => [{ nome: "Copiar o caminho", icone: "legenda", fazer: () => copiarTexto(c), separa: true }, { nome: "Propriedades", icone: "engrenagem", fazer: () => executar("propriedades", c) }];
+const noFim = (c: string): Linha[] => [{ nome: "Copiar o caminho", icone: "legenda", fazer: () => copiarTexto(c), separa: true }, ...(/^([a-z]:|\\\\)/i.test(c) && c.length > 3 ? [{ nome: "Quem está usando?", icone: "pulso" as const, fazer: () => pulsoAbrir(c) }] : []), { nome: "Propriedades", icone: "engrenagem", fazer: () => executar("propriedades", c) }];
 const maisDoWindows = (v: string[], fundo = false): Linha => ({ nome: "Mais opções do Windows", icone: "reticencias", fazer: () => acervoMenu(v, fundo, false) });
 function abrirMenu(e: { clientX: number; clientY: number }, linhas: Linha[], topo: Linha[] = []) { menu.value = { x: Math.min(e.clientX, innerWidth - 262), y: Math.max(8, Math.min(e.clientY, innerHeight - linhas.length * 34 - (topo.length ? 48 : 0) - 40)), linhas, topo }; }
 const mexer = (tem: boolean): Linha[] => [...(tem ? [{ nome: "Recortar", icone: "recortar", fazer: () => copiar(true) }, { nome: "Copiar", icone: "copiar", fazer: () => copiar(false) }] as Linha[] : []), { nome: "Colar", icone: "colar", fazer: () => colar() }, ...(tem ? [{ nome: "Renomear", icone: "renomear", fazer: comecarNome }, { nome: "Mandar para a Lixeira", icone: "lixeira", fazer: () => apagar(false) }] as Linha[] : [])];
@@ -198,7 +199,7 @@ const livre = computed(() => { const l = lugares.value.find((d) => d.total && ca
       <button aria-label="Avançar" title="Avançar (Alt + →)" :disabled="atual.onde >= atual.passos.length - 1" @click="voltar(atual, 1)"><Icone nome="direita" :tamanho="18" /></button>
       <button aria-label="Subir um nível" title="Subir um nível (Alt + ↑)" :disabled="!caminho" @click="subir(atual)"><Icone nome="subir" /></button>
       <Caminho ref="barraDoCaminho" :aba="atual" />
-      <label class="filtro-acervo"><Icone nome="busca" :tamanho="14" /><input ref="filtro" v-model="atual.filtro" type="text" spellcheck="false" maxlength="120" placeholder="Filtrar ou buscar" aria-label="Filtrar esta pasta, ou buscar com Enter" title="Digitar filtra esta pasta. Enter busca também nas pastas de dentro." :disabled="semPasta(caminho) || (semLugar(caminho) && !atual.pasta)" @keydown="teclaDoFiltro" /><button v-if="atual.filtro" type="button" :aria-label="passo(atual).busca ? 'Sair da busca' : 'Limpar'" @click="buscar(atual, ''); atual.filtro = ''"><Icone nome="fechar" :tamanho="10" /></button></label>
+      <label class="filtro-acervo"><Icone nome="busca" :tamanho="14" /><input ref="filtro" v-model="atual.filtro" type="text" spellcheck="false" maxlength="120" aria-label="Filtrar esta pasta, ou buscar com Enter" title="Digitar filtra esta pasta. Enter busca também nas pastas de dentro." :placeholder="semPasta(caminho) ? 'Buscar no PC inteiro' : 'Filtrar ou buscar'" :disabled="!podeBuscar(caminho) && (semPasta(caminho) || (semLugar(caminho) && !atual.pasta))" @keydown="teclaDoFiltro" /><button v-if="atual.filtro" type="button" :aria-label="passo(atual).busca ? 'Sair da busca' : 'Limpar'" @click="buscar(atual, ''); atual.filtro = ''"><Icone nome="fechar" :tamanho="10" /></button></label>
     </div>
     <Ferramentas @abrir="embaixo" @windows="opcoesDoWindows" />
 

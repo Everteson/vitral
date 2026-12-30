@@ -7,7 +7,7 @@ use crate::{apps, config::Guardada, musica::ler_imagem, pedido, rapido, vigia};
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct Aviso { pub id: u32, pub app: String, pub app_id: String, pub icone: Option<String>, pub titulo: String, pub texto: String, pub quando: i64, /** Os botões dele, na ordem. */ pub acoes: Vec<String>, /** Ligação e despertador esperam a pessoa. */ pub espera: bool, pub importante: bool }
+pub struct Aviso { pub id: u32, pub app: String, pub app_id: String, pub icone: Option<String>, pub titulo: String, pub texto: String, pub quando: i64, /** Os botões dele, na ordem. */ pub acoes: Vec<String>, /** Dá para responder escrevendo, e isto é o que o app sugere no campo. */ pub campo: Option<String>, /** Ligação e despertador esperam a pessoa. */ pub espera: bool, pub importante: bool, /** A imagem pequena, no aviso da nossa captura. */ pub foto: Option<String> }
 /// O pedido de cada aviso, guardado porque o banco do Windows só precisa ser lido uma vez.
 static CRUS: Mutex<Option<HashMap<(u32, i64), pedido::Cru>>> = Mutex::new(None);
 fn cru(id: u32, quando: i64) -> pedido::Cru {
@@ -56,10 +56,12 @@ fn um(n: &UserNotification) -> Result<Aviso> {
     });
     let (id, quando) = (n.Id()?, n.CreationTime()?.UniversalTime / 10_000 - 11_644_473_600_000);
     let c = cru(id, quando);
+    let campo = c.campo.as_ref().map(|c| c.dica.clone());
     Ok(Aviso {
+        campo,
         id, app: info.DisplayName()?.to_string(), app_id, icone,
         titulo: textos.first().cloned().unwrap_or_default(), texto: textos.get(1..).unwrap_or_default().join("\n"),
-        quando, acoes: c.acoes.into_iter().map(|a| a.nome).collect(), espera: matches!(c.cena.as_str(), "incomingCall" | "alarm"), importante: !c.cena.is_empty(),
+        quando, acoes: c.acoes.into_iter().map(|a| a.nome).collect(), espera: matches!(c.cena.as_str(), "incomingCall" | "alarm"), importante: !c.cena.is_empty(), foto: None,
     })
 }
 
@@ -69,7 +71,17 @@ pub fn quantos() -> u32 {
 
 /// Tira também da central do Windows.
 pub fn fechar(id: u32) -> std::result::Result<(), String> { ouvinte()?.RemoveNotification(id).map_err(erro) }
-pub fn limpar() -> std::result::Result<(), String> { ouvinte()?.ClearNotifications().map_err(erro) }
+/// Tira tudo, uma por uma: o "limpar tudo" do Windows só funciona em app da loja, e aqui responde que o elemento não existe.
+pub fn limpar() -> std::result::Result<(), String> {
+    let o = ouvinte()?;
+    let ids = |o: &UserNotificationListener| -> Result<Vec<u32>> { Ok(o.GetNotificationsAsync(NotificationKinds::Toast)?.join()?.into_iter().filter_map(|n| n.Id().ok()).collect()) };
+    // Uma que saiu sozinha no meio do caminho não é problema.
+    for id in ids(&o).map_err(erro)? { let _ = o.RemoveNotification(id); }
+    // O Windows leva um instante para tirar da lista.
+    let mut resta = 0;
+    for _ in 0..10 { resta = ids(&o).map_err(erro)?.len(); if resta == 0 { return Ok(()) } thread::sleep(Duration::from_millis(60)) }
+    Err(if resta == 1 { "O Windows não deixou tirar uma delas.".into() } else { format!("O Windows não deixou tirar {resta} delas.") })
+}
 
 /// Entrega o clique ao app, que abre na conversa. `qual` é um dos botões do aviso. Se o app não recebe cliques, só abre ele.
 pub fn abrir(id: u32, qual: Option<usize>) -> std::result::Result<(), String> {
@@ -82,6 +94,17 @@ pub fn abrir(id: u32, qual: Option<usize>) -> std::result::Result<(), String> {
     // Fora do menu Iniciar o Windows não acha o app, e abriria a pasta Documentos no lugar.
     if qual.is_none() && feito != Ok(true) { if apps::por_id(&a.app_id).is_none() { return feito.and(Err("Esse app não deixa abrir pela notificação.".into())) } unsafe { ShellExecuteW(None, w!("open"), w!("explorer.exe"), &HSTRING::from(format!("shell:AppsFolder\\{}", a.app_id)), None, SW_SHOWNORMAL); } } else { feito?; }
     // Como no Windows: usou, sai da lista.
+    let _ = fechar(id);
+    Ok(())
+}
+
+/// Envia a resposta escrita, sem abrir o app.
+pub fn responder(id: u32, texto: &str) -> std::result::Result<(), String> {
+    let texto = texto.trim();
+    if texto.is_empty() { return Err("A resposta está vazia.".into()) }
+    let a = ler()?.into_iter().find(|a| a.id == id).ok_or("Essa notificação não existe mais.")?;
+    let campo = cru(id, a.quando).campo.ok_or("Esse app não aceita resposta por aqui.")?;
+    pedido::responder(&a.app_id, &campo, texto)?;
     let _ = fechar(id);
     Ok(())
 }

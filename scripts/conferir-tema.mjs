@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { bases, conferirCss, lerFicha, limites } from "../src/temas/ficha.ts";
 
-const raiz = join(import.meta.dirname, ".."), ler = (p) => readFileSync(join(raiz, p), "utf8");
+const raiz = join(import.meta.dirname, ".."), ler = (p) => readFileSync(join(raiz, p), "utf8").replaceAll("\r\n", "\n");
 const variaveis = (css) => [...new Set([...css.matchAll(/(?:^|[\s;{])(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]))];
 const usadas = [...new Set([...variaveis(ler("src/temas/base.css")), ...variaveis(ler("src/temas/vidro.css"))])];
 let falhas = 0;

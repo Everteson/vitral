@@ -1,4 +1,4 @@
-//! Win + A abre o nosso painel rápido, Win + N a agenda, Win + W o dashboard, Win + E o Acervo, e Win sozinho, Win + S e Win + Q o Iniciar. E o Alt + Tab, e o Ctrl + G nas janelas de abrir e salvar.
+//! Win + A abre o nosso painel rápido, Win + N a agenda, Win + W o dashboard, Win + E o Acervo, Win + V os copiados, Win + Z o encaixe, Win + Shift + S a captura, Win + Shift + R a gravação, e Win sozinho, Win + S e Win + Q o Iniciar. E o Alt + Tab, e o Ctrl + G nas janelas de abrir e salvar.
 //! O Windows já é dono delas, e o `Win + A` fica preso no ShellHost, que nem reiniciando o Explorer solta.
 //! Por isso um gancho de teclado: ele olha só estas combinações, não guarda tecla nenhuma, e sai de cena
 //! em tela cheia, para não dividir o teclado com jogo.
@@ -10,14 +10,16 @@ use crate::{alternador, config::Guardada, iniciar as menu, vigia, Painel};
 /// Tecla sem uso, apertada por nós: sem ela, soltar o Win sozinho abriria o menu Iniciar.
 const NADA: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 #[derive(Clone, Copy)]
-enum Pedido { Abrir(Painel), Arquivos, Saltar, Menu, Buscar, Janela { volta: bool }, Seta(i32, i32), Escolher, Desistir }
+enum Pedido { Abrir(Painel), Copiados, Encaixe, Captura, Gravar, Pulso, SairDaCaptura, Arquivos, Saltar, Menu, Buscar, Janela { volta: bool }, Seta(i32, i32), Escolher, Desistir }
 /// O que a letra faz junto com o Win, se a pessoa ligou.
-fn da_letra(vk: u32, letras: bool, menu: bool, arquivos: bool) -> Option<Pedido> {
+fn da_letra(vk: u32, letras: bool, menu: bool, arquivos: bool, copiados: bool, encaixe: bool) -> Option<Pedido> {
     match char::from_u32(vk)? {
         'A' if letras => Some(Pedido::Abrir(Painel::Rapido)),
         'N' if letras => Some(Pedido::Abrir(Painel::Agenda)),
         'W' if letras => Some(Pedido::Abrir(Painel::Dash)),
         'E' if arquivos => Some(Pedido::Arquivos),
+        'V' if copiados => Some(Pedido::Copiados),
+        'Z' if encaixe => Some(Pedido::Encaixe),
         // As duas abrem a pesquisa do Windows, e no nosso a busca fica no Iniciar.
         'S' | 'Q' if menu => Some(Pedido::Buscar),
         _ => None,
@@ -28,6 +30,12 @@ static LETRAS: AtomicBool = AtomicBool::new(false);
 static MENU: AtomicBool = AtomicBool::new(false);
 static ALT_TAB: AtomicBool = AtomicBool::new(false);
 static ARQUIVOS: AtomicBool = AtomicBool::new(false);
+static COPIADOS: AtomicBool = AtomicBool::new(false);
+static ENCAIXE: AtomicBool = AtomicBool::new(false);
+static CAPTURA: AtomicBool = AtomicBool::new(false);
+static GRAVAR: AtomicBool = AtomicBool::new(false);
+static PRINT: AtomicBool = AtomicBool::new(false);
+static PULSO: AtomicBool = AtomicBool::new(false);
 static SALTAR: AtomicBool = AtomicBool::new(false);
 /// Alt apertado e o nosso Alt + Tab em andamento.
 static TROCANDO: AtomicBool = AtomicBool::new(false);
@@ -47,6 +55,12 @@ pub fn iniciar(app: AppHandle) {
     thread::spawn(move || for pedido in rx {
         match pedido {
             Pedido::Abrir(painel) => { apertar(NADA); unsafe { fechar_o_do_windows(); } crate::alternar(&app2, painel, true) }
+            Pedido::Copiados => { apertar(NADA); unsafe { fechar_o_do_windows(); } crate::copiados::alternar(&app2) }
+            Pedido::Encaixe => { apertar(NADA); unsafe { fechar_o_do_windows(); } crate::encaixe::abrir_escolha(&app2) }
+            Pedido::Captura => { apertar(NADA); crate::captura::abrir(&app2) }
+            Pedido::Gravar => { apertar(NADA); crate::captura::gravar_agora(&app2) }
+            Pedido::Pulso => crate::pulso::abrir(),
+            Pedido::SairDaCaptura => crate::captura::sair(&app2, false),
             Pedido::Arquivos => { apertar(NADA); crate::acervo::abrir_inicio() }
             Pedido::Saltar => crate::acervo::saltar::saltar(),
             Pedido::Janela { volta } => alternador::andar(&app2, volta),
@@ -71,9 +85,15 @@ pub fn iniciar(app: AppHandle) {
             MENU.store(c.iniciar.ligado && c.iniciar.tecla, Relaxed);
             ALT_TAB.store(c.windows.alt_tab, Relaxed);
             ARQUIVOS.store(c.acervo.no_lugar, Relaxed);
+            COPIADOS.store(c.copiados.ligado && c.copiados.tecla, Relaxed);
+            ENCAIXE.store(c.encaixe.ligado && c.encaixe.tecla, Relaxed);
+            CAPTURA.store(c.captura.ligada && c.captura.tecla, Relaxed);
+            GRAVAR.store(c.captura.ligada && c.captura.gravar, Relaxed);
+            PRINT.store(c.captura.ligada && c.captura.print, Relaxed);
+            PULSO.store(c.pulso.tecla, Relaxed);
             SALTAR.store(c.acervo.no_lugar && c.acervo.saltar, Relaxed);
             crate::acervo::tomar::ligar(c.acervo.no_lugar && c.acervo.tomar);
-            let quer = (c.acervo.no_lugar || c.windows.atalhos || c.windows.alt_tab || c.iniciar.ligado && c.iniciar.tecla) && !vigia::coberta();
+            let quer = (c.pulso.tecla || c.encaixe.ligado && c.encaixe.tecla || c.captura.ligada && (c.captura.tecla || c.captura.print || c.captura.gravar) || c.copiados.ligado && c.copiados.tecla || c.acervo.no_lugar || c.windows.atalhos || c.windows.alt_tab || c.iniciar.ligado && c.iniciar.tecla) && !vigia::coberta();
             // Refaz de minuto em minuto, para o caso de o Windows ter desligado numa hora de PC travado.
             if let Some((g, desde)) = gancho {
                 if !quer || (desde.elapsed() > Duration::from_secs(60) && ENGOLIDA.load(Relaxed) == 0) { let _ = UnhookWindowsHookEx(g); gancho = None; ENGOLIDA.store(0, Relaxed) }
@@ -83,6 +103,8 @@ pub fn iniciar(app: AppHandle) {
     });
 }
 
+/// Ctrl + V, por nós.
+pub fn colar() { mandar(&[(VK_CONTROL, true), (VIRTUAL_KEY(b'V' as u16), true), (VIRTUAL_KEY(b'V' as u16), false), (VK_CONTROL, false)]) }
 /// Aperta uma tecla que não faz nada.
 pub fn disfarcar() { apertar(NADA) }
 fn apertar(k: VIRTUAL_KEY) { mandar(&[(k, true), (k, false)]) }
@@ -127,7 +149,23 @@ unsafe extern "system" fn tecla(codigo: i32, wp: WPARAM, lp: LPARAM) -> LRESULT 
             }
             if !descendo && ENGOLIDA.load(Relaxed) == vk { ENGOLIDA.store(0, Relaxed); return LRESULT(1) }
         }
-        if let Some(pedido) = da_letra(vk, LETRAS.load(Relaxed), MENU.load(Relaxed), ARQUIVOS.load(Relaxed)) {
+        // Ctrl + Shift + Esc. Com Alt ou Win junto, continua do Windows.
+        if vk == VK_ESCAPE.0 as u32 && (PULSO.load(Relaxed) && descendo && apertada(VK_CONTROL) && apertada(VK_SHIFT) && !apertada(VK_MENU) && !apertada(VK_LWIN) || !descendo && ENGOLIDA.load(Relaxed) == vk) {
+            if !descendo { ENGOLIDA.store(0, Relaxed) } else if ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(Pedido::Pulso); } }
+            return LRESULT(1);
+        }
+        if vk == VK_ESCAPE.0 as u32 && descendo && crate::captura::sem_teclado() { if let Some(f) = FILA.get() { let _ = f.send(Pedido::SairDaCaptura); } return LRESULT(1) }
+        // Win + Shift + S, ou Print Screen sozinho. Com Alt ou Win, o Print Screen continua do Windows.
+        let win = apertada(VK_LWIN) || apertada(VK_RWIN);
+        if vk == 'S' as u32 && CAPTURA.load(Relaxed) && win && apertada(VK_SHIFT) && !apertada(VK_CONTROL) && !apertada(VK_MENU) || vk == VK_SNAPSHOT.0 as u32 && PRINT.load(Relaxed) && !win && !com_outra() || (vk == 'S' as u32 || vk == VK_SNAPSHOT.0 as u32) && !descendo && ENGOLIDA.load(Relaxed) == vk {
+            if !descendo { ENGOLIDA.store(0, Relaxed) } else if ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(Pedido::Captura); } }
+            return LRESULT(1);
+        }
+        if vk == 'R' as u32 && (GRAVAR.load(Relaxed) && win && apertada(VK_SHIFT) && !apertada(VK_CONTROL) && !apertada(VK_MENU) || !descendo && ENGOLIDA.load(Relaxed) == vk) {
+            if !descendo { ENGOLIDA.store(0, Relaxed) } else if ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(Pedido::Gravar); } }
+            return LRESULT(1);
+        }
+        if let Some(pedido) = da_letra(vk, LETRAS.load(Relaxed), MENU.load(Relaxed), ARQUIVOS.load(Relaxed), COPIADOS.load(Relaxed), ENCAIXE.load(Relaxed)) {
             if descendo && so_win() {
                 // Segurar a tecla repete; só a primeira vez conta.
                 if ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(pedido); } }
@@ -192,8 +230,9 @@ mod testes {
     #[test]
     fn cada_letra_segue_a_sua_opcao() {
         use super::{da_letra, Pedido};
-        let l = |c: char, a, b| da_letra(c as u32, a, b, false);
-        assert!(l('E', true, true).is_none() && matches!(da_letra('E' as u32, false, false, true), Some(Pedido::Arquivos)));
+        let l = |c: char, a, b| da_letra(c as u32, a, b, false, false, false);
+        assert!(l('E', true, true).is_none() && matches!(da_letra('E' as u32, false, false, true, false, false), Some(Pedido::Arquivos)));
+        assert!(l('V', true, true).is_none() && matches!(da_letra('V' as u32, false, false, false, true, false), Some(Pedido::Copiados)) && matches!(da_letra('Z' as u32, false, false, false, false, true), Some(Pedido::Encaixe)) && l('Z', true, true).is_none());
         assert!(matches!(l('S', false, true), Some(Pedido::Buscar)) && matches!(l('Q', false, true), Some(Pedido::Buscar)) && l('S', true, false).is_none());
         assert!(matches!(l('A', true, false), Some(Pedido::Abrir(_))) && l('A', false, true).is_none() && l('R', true, true).is_none());
     }

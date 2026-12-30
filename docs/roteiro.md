@@ -22,7 +22,8 @@ O que já existe e o que vem depois.
 - [x] Win + A (painel rápido), Win + N (agenda) e Win + W (dashboard)
 - [x] Dashboard: perfil, atalhos, relógio, clima, volume, brilho, ações rápidas, player, CPU/RAM/disco, links, próximas tarefas
 - [ ] Tarefas e foco
-- [ ] Mixer por app (código de áudio do Mixi), clipboard, energia
+- [x] Mixer por app, com o motor do Mixi: saída por app, microfone, modos e o automático
+- [ ] Energia
 
 **4. Barra de cima**
 - [x] Esquerda: energia e notas. Centro: ilha e microfone
@@ -41,7 +42,8 @@ O que já existe e o que vem depois.
 - [x] Três modos: desvia das janelas, oculta sozinho, ou fixo por cima dos apps (com opção de não cobrir as janelas). Some em tela cheia nos três
 - [x] Embaixo, na esquerda ou na direita da tela, e no começo, centro ou fim desse lado
 - [x] Bandeja com os ícones dos apps: clique, duplo clique, menu, ordem arrastando e escolha de quais aparecem. Rede, som, bateria, data e hora são desenhados por nós
-- [ ] Prévia das janelas em miniatura, e contador de notificação no ícone
+- [x] Prévia das janelas ao vivo
+- [ ] Contador de notificação no ícone
 - [x] Barra do Windows: mostrar, ocultar sozinha ou esconder, e devolver sempre, até se o Vitral travar
 - [ ] Testar com LoL e CoD antes de esconder a barra por padrão
 
@@ -58,7 +60,7 @@ O que já existe e o que vem depois.
 - [x] Pasta de temas, sem compilar, com a tela mudando ao salvar
 - [x] Guia para pessoas e agentes: `TEMAS.md`. `npm run temas` confere os exemplos e o próprio guia
 - [x] Ícones dos apps nas cores do tema, medindo o contraste de cada um
-- [x] Exemplos em `exemplos/temas/`: Matte e Frieren
+- [x] Exemplos em `exemplos/temas/`: Matte, Frieren, Terminal de campanha e Neon da chuva
 - [ ] Material, Windows 11, Neo, Nothing
 
 Cada parte liga e desliga sozinha.
@@ -74,4 +76,19 @@ Cada parte liga e desliga sozinha.
 - [x] Um dock em cada tela, com os mesmos apps, para trocar de app pela secundária sem usar o Alt + Tab. Cada um aparece e some sozinho: um jogo em tela cheia na principal esconde só o de lá. O Iniciar abre na tela em que foi clicado. A bandeja e o relógio ficam na principal
 - [x] Clicar numa notificação abre a conversa, e não só o app: o endereço que vem dentro dela é entregue ao ativador do próprio app, como o Windows faz. Os botões do aviso também aparecem na ilha
 - [x] Com os recados na ilha, o balão do Windows não aparece mais junto. Antes, os apps que ele acha importantes (Captura, lembretes do Chrome) furavam o modo de foco
-- [ ] Responder uma mensagem escrevendo na própria ilha, para os apps que aceitam
+- [x] Responder uma mensagem escrevendo na própria ilha, para os apps que aceitam (o WhatsApp aceita; o Discord não manda o campo)
+
+**11. O que o Windows faz pela metade** (0.7.0)
+- [x] Copiados no `Win + V`: histórico cifrado, com busca, fixados, imagem, arquivo e "colar sem formatação"
+- [x] Captura no `Win + Shift + S` e no `Print Screen`: área, janela ou tela, com editor, borrão e texto da imagem
+- [x] Busca no PC inteiro, no Iniciar e no Acervo, sem administrador. Com ele, uma vez só e se a pessoa quiser, a primeira leitura vem da tabela de nomes do disco
+- [x] Encaixe de janelas: divisões próprias por tela, `Shift` ao arrastar, `Win + Z`, app que volta para onde ficou e arrumação guardada
+- [x] Gravação de tela, no mesmo lugar da captura: `Win + Shift + R`, som do PC, microfone (começa desligado), pausa, 30 ou 60 quadros. A barra e a moldura não saem no vídeo
+- [x] As nossas divisões ao parar o mouse no maximizar, no lugar das do Windows
+- [x] Pulso, o gerenciador de tarefas: processos por app, desempenho, histórico do uso, portas, quem está usando um arquivo, serviços e o que liga com o Windows
+- [x] Pulso com serviço de administrador, opcional: rede e disco por programa, temperatura dos Ryzen e encerrar programas de administrador
+- [x] Mural: papel de parede em vídeo, um por tela, com os vídeos da pessoa e os que ela já baixou no Wallpaper Engine
+- [x] Mural: cenas do Wallpaper Engine, com motor próprio em [`src-tauri/cena`](../src-tauri/cena): camadas, efeitos, partículas, bonecos com ossos, textos e roteiros
+- [x] Menu do Vitral na bandeja com ícones e a cara do tema, ícones dos apps em pixel art no tema de pixel, e trocar o ícone de um app pelo dock
+- [ ] Mural: páginas da web, cenas em 3D, luz e reflexo
+- [ ] Pulso: Intel, ventoinhas, desgaste dos discos e abrir no lugar do `taskmgr`. Regras e partes em [`gerenciador.md`](gerenciador.md)

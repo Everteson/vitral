@@ -3,10 +3,10 @@ use std::{collections::HashMap, sync::{atomic::{AtomicBool, Ordering::Relaxed}, 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use windows::{core::*, Win32::{
-    Foundation::*, Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}, Storage::Packaging::Appx::GetApplicationUserModelId, System::{Com::*, Threading::*},
+    Foundation::*, Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS}, Storage::Packaging::Appx::GetApplicationUserModelId, System::{Com::*, Threading::*},
     UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::*, Shell::{PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow}}, WindowsAndMessaging::*},
 }};
-use crate::{apps::{self, App}, barra, beirada::{self, Beira, Lado}, config::Guardada, vigia};
+use crate::{alternador, apps::{self, App}, barra, beirada::{self, Beira, Lado}, config::Guardada, vigia};
 
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct Janela { pub h: i64, pub titulo: String, pub ativa: bool }
@@ -39,6 +39,20 @@ pub fn area_do_dock(l: Lado) -> Option<RECT> { let h = beirada::janela(l)?; let 
 pub fn topo_da_bandeja(e: i32, d: i32) -> Option<i32> {
     let area = unsafe { na_tela(Lado::Dock, beirada::janela(Lado::Dock)?) }[1]?;
     (bandeja_visivel() && area.left < d && e < area.right).then_some(area.top)
+}
+
+/// As imagens ao vivo no balão de cada dock.
+static PREVIAS: Mutex<[Vec<isize>; N]> = Mutex::new([const { vec![] }; N]);
+fn nossas(h: i64) -> bool { ITENS.lock().unwrap().iter().any(|i| i.janelas.iter().any(|j| j.h == h)) }
+/// Largura dividida pela altura de cada janela.
+pub fn previa(dona: HWND, janelas: &[i64]) -> Vec<f64> { janelas.iter().map(|h| if nossas(*h) { unsafe { alternador::proporcao(dona, HWND(*h as isize as _)) } } else { 1.6 }).collect() }
+/// Troca as imagens pelas destes lugares. Sem nenhum, só tira as que estavam.
+pub fn miniaturas(l: Lado, dona: HWND, escala: f64, lugares: Vec<alternador::Lugar>) {
+    let mut p = PREVIAS.lock().unwrap();
+    // As novas entram antes de as velhas saírem, para não piscar.
+    let novas = unsafe { alternador::desenhar(dona, escala, lugares.into_iter().filter(|x| nossas(x.h))) };
+    alternador::soltar(&mut p[l.qual()]);
+    p[l.qual()] = novas;
 }
 
 const PASSO: Duration = Duration::from_millis(80);
@@ -125,7 +139,7 @@ unsafe fn abertas() -> Vec<Bruta> {
         let n = GetWindowTextW(h, &mut t) as usize;
         GetWindowThreadProcessId(h, Some(&mut pid));
         let classe = GetClassNameW(h, &mut c) as usize;
-        if escondida != 0 || n == 0 || pid == GetCurrentProcessId() && !crate::acervo::e_janela(h) || matches!(String::from_utf16_lossy(&c[..classe]).as_str(), "Progman" | "WorkerW" | "Windows.UI.Core.CoreWindow") { return TRUE }
+        if escondida != 0 || n == 0 || pid == GetCurrentProcessId() && !crate::acervo::e_janela(h) && !crate::pulso::e_janela(h) || matches!(String::from_utf16_lossy(&c[..classe]).as_str(), "Progman" | "WorkerW" | "Windows.UI.Core.CoreWindow") { return TRUE }
         let mut area = RECT::default();
         let _ = GetWindowRect(h, &mut area);
         v.push(Bruta { h: h.0 as isize, pid, titulo: String::from_utf16_lossy(&t[..n]), area, minimizada: IsIconic(h).as_bool() });
@@ -134,6 +148,14 @@ unsafe fn abertas() -> Vec<Bruta> {
     let mut v = vec![];
     let _ = EnumWindows(Some(uma), LPARAM(&mut v as *mut _ as isize));
     v
+}
+/// De quem é cada uma, para o Pulso.
+pub fn janelas_e_donos() -> Vec<(u32, isize, String)> { unsafe { abertas() }.into_iter().map(|b| (b.pid, b.h, b.titulo)).collect() }
+/// Só os números das janelas.
+pub fn abertas_simples() -> Vec<isize> { unsafe { abertas() }.into_iter().map(|b| b.h).collect() }
+/// Onde estão, da frente para trás, sem a borda invisível que o Windows põe em volta. Para a captura.
+pub fn areas_abertas() -> Vec<RECT> {
+    unsafe { abertas() }.into_iter().filter(|b| !b.minimizada).map(|b| { let mut r = RECT::default(); if unsafe { DwmGetWindowAttribute(HWND(b.h as _), DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32) }.is_ok() { r } else { b.area } }).collect()
 }
 /// Janela que não aceita foco é enfeite (como a nossa ilha), e não um app.
 fn entra(ex: WINDOW_EX_STYLE, tem_dona: bool) -> bool {
@@ -170,6 +192,7 @@ impl Conhecidas {
 const ID_DO_APP: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 
 unsafe fn app_da_janela(h: HWND, pid: u32) -> App {
+    if crate::pulso::e_janela(h) { if let Some(a) = apps::por_id(crate::pulso::APP) { return a } }
     if crate::acervo::e_janela(h) { if let Some(a) = apps::por_id(crate::acervo::EXPLORER) { return a } }
     let da_janela = SHGetPropertyStoreForWindow::<IPropertyStore>(h).and_then(|p| p.GetValue(&ID_DO_APP)).map(|v| v.to_string()).ok().filter(|s| !s.is_empty());
     let (mut pacote, mut exe) = (None, String::new());

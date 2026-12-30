@@ -84,12 +84,15 @@ pub fn comecar(janela: &str, caminho: &str, texto: &str, ocultos: bool) -> Respo
     if termo.0.is_empty() { return Err("Digite o que procurar.".into()) }
     parar(janela);
     let caixa = caixa::separar(caminho);
-    if caixa.is_none() && !Path::new(caminho).is_dir() { return Err("Essa pasta não existe mais.".into()) }
+    // Sem caminho é o PC inteiro, e só a lista pronta dá conta.
+    if caminho.is_empty() { if !crate::indice::pronto() { return Err("A lista do PC inteiro ainda não está pronta. Ligue em Configurações, Iniciar.".into()) } }
+    else if caixa.is_none() && !Path::new(caminho).is_dir() { return Err("Essa pasta não existe mais.".into()) }
     let b = Arc::new(Busca { id: CONTA.fetch_add(1, Relaxed), janela: janela.into(), achados: Mutex::default(), acabou: AtomicBool::new(false), parada: AtomicBool::new(false), de_caixa: caixa.is_some() });
     { let mut v = BUSCAS.lock().unwrap(); let minhas = v.iter().filter(|b| b.janela == janela).count(); if minhas >= 6 { let n = v.iter().position(|b| b.janela == janela).unwrap(); v.remove(n); } v.push(b.clone()); }
     if let Some((a, d)) = caixa { *b.achados.lock().unwrap() = caixa::achar(&a, &d, &|n| termo.serve(n))?; b.acabou.store(true, Relaxed); return Ok(b.id) }
-    let (id, caminho) = (b.id, caminho.to_string());
+    let (id, caminho, texto) = (b.id, caminho.to_string(), texto.to_string());
     thread::spawn(move || {
+        if da_lista(&b, &caminho, &texto, ocultos) { b.acabou.store(true, Relaxed); return }
         andar(&caminho, |a| pasta::a_mostra(a, ocultos), || !b.parada.load(Relaxed), |onde, v| {
             let mut achei: Vec<Item> = v.into_iter().filter(|i| termo.serve(&i.nome)).collect();
             if achei.is_empty() { return }
@@ -101,6 +104,20 @@ pub fn comecar(janela: &str, caminho: &str, texto: &str, ocultos: bool) -> Respo
         b.acabou.store(true, Relaxed);
     });
     Ok(id)
+}
+/// Com a lista do PC pronta, o nome já se sabe; falta só o tamanho e a data de cada achado, que vêm do disco.
+fn da_lista(b: &Busca, caminho: &str, texto: &str, ocultos: bool) -> bool {
+    const BASTA: usize = 10_000;
+    let Some((nomes, _)) = crate::indice::dentro_de(caminho, texto, ocultos, BASTA, &b.parada) else { return false };
+    let (raiz, conta) = (if caminho.is_empty() { String::new() } else { format!("{}\\", caminho.trim_end_matches('\\')) }, AtomicU32::new(0));
+    thread::scope(|s| for _ in 0..8 { s.spawn(|| loop {
+        let n = conta.fetch_add(1, Relaxed) as usize * 64;
+        if n >= nomes.len() || b.parada.load(Relaxed) { return }
+        // Sumiu agora há pouco: a lista ainda não sabe, mas o disco sabe.
+        let v: Vec<Item> = nomes[n..(n + 64).min(nomes.len())].iter().filter_map(|c| pasta::um(&format!("{raiz}{c}")).filter(|i| pasta::a_mostra(i.atr, ocultos)).map(|i| Item { nome: c.encode_utf16().collect(), ..i })).collect();
+        b.achados.lock().unwrap().extend(v);
+    }); });
+    true
 }
 /// O que já foi achado, no mesmo bloco de uma pasta. Espera um pouco se ainda está no começo, para busca rápida aparecer de uma vez só.
 pub fn achados(id: u32, ordem: pasta::Ordem, desce: bool, espera: bool) -> Resposta<Vec<u8>> {

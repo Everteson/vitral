@@ -37,6 +37,8 @@ pub fn iniciar(app: AppHandle, ilha: isize) {
         let mut tapadas = Lado::DOCKS.map(|l| (l, false));
         loop {
             thread::sleep(PASSO);
+            // A tela congelada da captura cobre tudo, mas não é um jogo: ninguém se esconde por causa dela.
+            if crate::captura::aberta() { continue }
             let h = HWND(ilha as _);
             if volta % 12 == 0 {
                 let cheia = unsafe { tela_cheia(h) };
@@ -72,6 +74,8 @@ pub fn iniciar(app: AppHandle, ilha: isize) {
 static ULTIMO: AtomicIsize = AtomicIsize::new(0);
 /// A janela em que a pessoa estava antes de clicar em nós.
 pub fn ultimo() -> isize { ULTIMO.load(Relaxed) }
+/// A pessoa está respondendo um aviso na ilha: o teclado é dela até terminar.
+pub static ESCREVENDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static ADIADO: AtomicU64 = AtomicU64::new(0);
 /// Por um instante o foco não volta sozinho: o clique foi justamente para trocar de janela.
 pub fn adiar_foco(ms: u64) { ADIADO.store(unsafe { GetTickCount64() } + ms, Relaxed) }
@@ -85,7 +89,7 @@ unsafe fn devolver_foco(ilha: HWND, focos: &mut [HWND; 2]) {
         if focos[0] != f {
             let mut pid = 0;
             GetWindowThreadProcessId(f, Some(&mut pid));
-            if pid != std::process::id() || crate::acervo::e_janela(f) {
+            if pid != std::process::id() || crate::acervo::e_janela(f) || crate::pulso::e_janela(f) {
                 ANTES.store(f.0 as isize, Relaxed);
                 let mut r = RECENTES.lock().unwrap();
                 r.retain(|h| *h != f.0 as isize);
@@ -96,6 +100,7 @@ unsafe fn devolver_foco(ilha: HWND, focos: &mut [HWND; 2]) {
         }
         return;
     }
+    if f == ilha && ESCREVENDO.load(Relaxed) { return }
     if GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetTickCount64() < ADIADO.load(Relaxed) { return }
     if let Some(a) = focos.iter().find(|a| a_vista(**a)) { let _ = SetForegroundWindow(*a); }
 }

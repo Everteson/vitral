@@ -3,13 +3,17 @@
 //! A entrega é a mesma que o Windows faz: um link, ou o ativador que o app registrou (`INotificationActivationCallback`).
 use std::{ffi::c_void, path::Path, ptr::{null, null_mut}, sync::Mutex};
 use serde::Serialize;
-use windows::{core::*, ApplicationModel::AppInfo, Data::Xml::Dom::{XmlDocument, XmlElement}, Win32::{Foundation::PROPERTYKEY, System::{Com::*, Registry::*}, UI::{Notifications::INotificationActivationCallback, Shell::*, WindowsAndMessaging::*}}};
+use windows::{core::*, ApplicationModel::AppInfo, Data::Xml::Dom::{XmlDocument, XmlElement}, Win32::{Foundation::PROPERTYKEY, System::{Com::*, Registry::*}, UI::{Notifications::{INotificationActivationCallback, NOTIFICATION_USER_INPUT_DATA}, Shell::*, WindowsAndMessaging::*}}};
 use crate::{acervo, dock, Resposta};
 
 #[derive(Serialize, Clone, PartialEq, Debug, Default)]
 pub struct Acao { pub nome: String, #[serde(skip)] pub pedido: String, #[serde(skip)] pub tipo: String }
 #[derive(Clone, PartialEq, Debug, Default)]
-pub struct Cru { pub clique: Acao, pub acoes: Vec<Acao>, /** "incomingCall", "alarm", "reminder", "urgent" ou nada. */ pub cena: String }
+pub struct Cru { pub clique: Acao, pub acoes: Vec<Acao>, /** Dá para responder escrevendo. */ pub campo: Option<Campo>, /** "incomingCall", "alarm", "reminder", "urgent" ou nada. */ pub cena: String }
+
+/// O lugar de escrever a resposta: o nome que o app deu a ele, o que sugere, e o botão que envia.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Campo { pub id: String, pub dica: String, pub enviar: Acao }
 
 // ---------- ler ----------
 // O SQLite que vem no Windows.
@@ -53,11 +57,17 @@ fn separar(xml: &str) -> Result<Cru> {
     let de = |e: &XmlElement, nome: &str| e.GetAttribute(&HSTRING::from(nome)).map(|v| v.to_string()).unwrap_or_default();
     let r = d.DocumentElement()?;
     let tem_campo = d.GetElementsByTagName(h!("input"))?.Size()? > 0;
+    // Só com um botão ligado ao campo se sabe para onde vai o texto.
+    let campo = d.GetElementsByTagName(h!("input"))?.into_iter().filter_map(|n| n.cast::<XmlElement>().ok()).filter(|c| de(c, "type") == "text").find_map(|c| {
+        let id = de(&c, "id");
+        let b = d.GetElementsByTagName(h!("action")).ok()?.into_iter().filter_map(|n| n.cast::<XmlElement>().ok()).find(|a| !id.is_empty() && de(a, "hint-inputId") == id)?;
+        Some(Campo { dica: de(&c, "placeHolderContent"), enviar: Acao { nome: de(&b, "content"), pedido: de(&b, "arguments"), tipo: de(&b, "activationType") }, id })
+    });
     let acoes = d.GetElementsByTagName(h!("action"))?.into_iter().filter_map(|n| n.cast::<XmlElement>().ok())
         // O menu de botão direito e o "Enviar" da resposta escrita não cabem na ilha.
         .filter(|a| de(a, "placement") != "contextMenu" && de(a, "hint-inputId").is_empty() && !(tem_campo && de(a, "activationType") == "background"))
         .map(|a| Acao { nome: de(&a, "content"), pedido: de(&a, "arguments"), tipo: de(&a, "activationType") }).filter(|a| !a.nome.trim().is_empty()).take(3).collect();
-    Ok(Cru { clique: Acao { nome: String::new(), pedido: de(&r, "launch"), tipo: de(&r, "activationType") }, acoes, cena: de(&r, "scenario") })
+    Ok(Cru { clique: Acao { nome: String::new(), pedido: de(&r, "launch"), tipo: de(&r, "activationType") }, acoes, campo, cena: de(&r, "scenario") })
 }
 
 // ---------- entregar ----------
@@ -76,9 +86,7 @@ pub fn entregar(app: &str, a: &Acao) -> Resposta<bool> {
     let (app, pedido) = (app.to_string(), a.pedido.clone());
     acervo::numa_sta(move || unsafe {
         if let Some(c) = ativador(&app) {
-            let quem: INotificationActivationCallback = CoCreateInstance(&c, None, CLSCTX_LOCAL_SERVER)?;
-            let _ = CoAllowSetForegroundWindow(&quem, None);
-            return quem.Activate(&HSTRING::from(&app), &HSTRING::from(&pedido), &[]).map(|_| true)
+            return chamar(&c, &app, &pedido, None).map(|_| true)
         }
         // App da loja sem ativador recebe o pedido como argumento.
         if app.contains('!') && !pedido.is_empty() {
@@ -87,6 +95,19 @@ pub fn entregar(app: &str, a: &Acao) -> Resposta<bool> {
         }
         Ok(false)
     })?.map_err(|e: Error| e.message())
+}
+/// Leva a resposta escrita ao app. Ele envia sem vir para a frente.
+pub fn responder(app: &str, c: &Campo, texto: &str) -> Resposta<()> {
+    let (app, id, pedido, texto) = (app.to_string(), c.id.clone(), c.enviar.pedido.clone(), texto.to_string());
+    if c.enviar.tipo == "protocol" { return Err("Esse app não aceita resposta por aqui.".into()) }
+    acervo::numa_sta(move || unsafe { match ativador(&app) { Some(c) => chamar(&c, &app, &pedido, Some((&id, &texto))).map_err(|e| e.message()), None => Err("Esse app não aceita resposta por aqui.".to_string()) } })?
+}
+unsafe fn chamar(c: &GUID, app: &str, pedido: &str, resposta: Option<(&str, &str)>) -> Result<()> {
+    let quem: INotificationActivationCallback = CoCreateInstance(c, None, CLSCTX_LOCAL_SERVER)?;
+    if resposta.is_none() { let _ = CoAllowSetForegroundWindow(&quem, None); }
+    let textos = resposta.map(|(k, v)| (HSTRING::from(k), HSTRING::from(v)));
+    let dados: Vec<NOTIFICATION_USER_INPUT_DATA> = textos.iter().map(|(k, v)| NOTIFICATION_USER_INPUT_DATA { Key: PCWSTR(k.as_ptr()), Value: PCWSTR(v.as_ptr()) }).collect();
+    quem.Activate(&HSTRING::from(app), &HSTRING::from(pedido), &dados)
 }
 /// Arquivo e letra de disco não: um aviso nunca pode mandar abrir um programa.
 fn e_link(t: &str) -> bool { t.split_once(':').is_some_and(|(e, _)| e.len() > 1 && !e.eq_ignore_ascii_case("file") && e.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))) }
@@ -128,7 +149,20 @@ mod testes {
     #[test] fn separa_o_aviso() {
         let c = separar(r#"<toast launch="action=chat&amp;id=7" scenario="incomingCall"><visual/><actions><input id="r" type="text"/><action content="Enviar" arguments="x" activationType="background" hint-inputId="r"/><action content="Atender" arguments="sim" activationType="foreground"/><action content="Calar" placement="contextMenu" arguments="m"/></actions></toast>"#).unwrap();
         assert_eq!((c.clique.pedido.as_str(), c.cena.as_str(), c.acoes.iter().map(|a| (a.nome.as_str(), a.pedido.as_str())).collect::<Vec<_>>()), ("action=chat&id=7", "incomingCall", vec![("Atender", "sim")]));
-        assert!(separar("<toast").is_err());
+        assert!(separar("<toast").is_err()); assert_eq!(c.campo, Some(Campo { id: "r".into(), dica: String::new(), enviar: Acao { nome: "Enviar".into(), pedido: "x".into(), tipo: "background".into() } }));
+        assert_eq!(separar(r#"<toast><actions><input id="r" type="text"/><action content="A" arguments="x"/></actions></toast>"#).unwrap().campo, None, "sem botão ligado ao campo");
+    }
+    /// Um app de mentira recebe a resposta pelo mesmo caminho do de verdade.
+    #[test] fn a_resposta_chega() {
+        use windows::Win32::UI::Notifications::INotificationActivationCallback_Impl;
+        type Chegou = std::sync::mpsc::Sender<(String, String, Vec<(String, String)>)>;
+        #[windows_core::implement(INotificationActivationCallback)] struct Falso(Chegou);
+        impl INotificationActivationCallback_Impl for Falso_Impl { fn Activate(&self, a: &PCWSTR, p: &PCWSTR, d: *const NOTIFICATION_USER_INPUT_DATA, n: u32) -> Result<()> { unsafe { let v = std::slice::from_raw_parts(d, n as usize).iter().map(|x| (x.Key.to_string().unwrap(), x.Value.to_string().unwrap())).collect(); let _ = self.0.send((a.to_string()?, p.to_string()?, v)); } Ok(()) } }
+        #[windows_core::implement(IClassFactory)] struct Fabrica(Chegou);
+        impl IClassFactory_Impl for Fabrica_Impl { fn CreateInstance(&self, _: Ref<IUnknown>, i: *const GUID, o: *mut *mut c_void) -> Result<()> { let f: IUnknown = Falso(self.0.clone()).into(); unsafe { f.query(i, o).ok() } } fn LockServer(&self, _: BOOL) -> Result<()> { Ok(()) } }
+        let (tx, rx) = std::sync::mpsc::channel(); const EU: GUID = GUID::from_u128(0x7d1f5a52_33c4_4c0e_9b7e_61a0c2f4e911);
+        unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); let f: IClassFactory = Fabrica(tx).into(); let n = CoRegisterClassObject(&EU, &f, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE).unwrap(); chamar(&EU, "app.teste", "conversa=7", Some(("campo", "Oi, tô \"chegando\"!"))).unwrap(); let _ = CoRevokeClassObject(n); }
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap(), ("app.teste".into(), "conversa=7".into(), vec![("campo".into(), "Oi, tô \"chegando\"!".into())]));
     }
     #[test] fn so_link_de_verdade() { assert!(e_link("ms-screensketch:edit?a=1") && e_link("https://a.b")); for r in ["file:///C:/x.exe", "FILE:x", "C:\\x.exe", "x.exe", "", ":", "a b:c"] { assert!(!e_link(r), "{r}") } }
     #[test] fn le_o_guid() { assert_eq!(guid("{A2C6CB58-C076-425C-ACB7-6D19D64428CD}"), Some(GUID::from_u128(0xA2C6CB58_C076_425C_ACB7_6D19D64428CD))); assert_eq!(guid("bebd6a5e-1b14-4a57-a195-c772d28b6d15").map(|g| g.data1), Some(0xbebd6a5e)); assert_eq!(guid("nada"), None); }

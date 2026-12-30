@@ -8,17 +8,24 @@ mod bandeja;
 mod barra;
 mod beirada;
 mod brilho;
+mod captura;
 mod config;
+mod copiados;
 mod dock;
 mod local;
+mod encaixe;
+mod indice;
 mod iniciar;
 mod listas;
+mod mixer;
+mod mural;
 mod moldura;
 mod musica;
 mod notas;
 mod onda;
 mod partida;
 mod pedido;
+mod pulso;
 mod queda;
 mod rapido;
 mod sistema;
@@ -30,7 +37,7 @@ mod vigia;
 mod volume;
 
 use std::{sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, thread, time::{Duration, Instant}};
-use tauri::{image::Image, include_image, menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}, AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{image::Image, include_image, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}, AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use beirada::Lado;
 use moldura::Modo;
 use vidro::{unir, Cartao, Vidro};
@@ -39,15 +46,16 @@ use windows::{core::w, Win32::{Foundation::*, System::{Registry::*, Threading::{
 /// Um só renderizador para todas as janelas: medido, 3 painéis caem de 127 MB para 93 MB.
 const NAVEGADOR: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --process-per-site";
 const ILHA: (f64, f64) = (560.0, 170.0);
-const CONFIG: (f64, f64) = (736.0, 506.0);
+/// O menor tamanho das configurações.
+const CONFIG: (f64, f64) = (680.0, 460.0);
 
 /// Painéis que fecham ao clicar fora. O dashboard abre no meio da tela, as notas à esquerda e os outros à direita.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Painel { Agenda, Rapido, Dash, Avisos, Notas }
+pub enum Painel { Agenda, Rapido, Dash, Avisos, Notas, Mixer }
 impl Painel {
     /// Nome da janela, título, largura e altura máxima. A agenda usa a tela toda, para as notificações empilharem até o topo.
     fn dados(self) -> (&'static str, &'static str, f64, f64) {
-        match self { Painel::Agenda => ("agenda", "Agenda do Vitral", 340.0, f64::MAX), Painel::Rapido => ("rapido", "Painel rápido do Vitral", 340.0, 640.0), Painel::Dash => ("dash", "Dashboard do Vitral", 920.0, 520.0), Painel::Avisos => ("avisos", "Notificações do Vitral", 340.0, f64::MAX), Painel::Notas => ("notas", "Notas do Vitral", 340.0, f64::MAX) }
+        match self { Painel::Agenda => ("agenda", "Agenda do Vitral", 340.0, f64::MAX), Painel::Rapido => ("rapido", "Painel rápido do Vitral", 340.0, 640.0), Painel::Dash => ("dash", "Dashboard do Vitral", 920.0, 520.0), Painel::Avisos => ("avisos", "Notificações do Vitral", 340.0, f64::MAX), Painel::Notas => ("notas", "Notas do Vitral", 340.0, f64::MAX), Painel::Mixer => ("mixer", "Volume dos apps do Vitral", 340.0, 720.0) }
     }
 }
 
@@ -58,12 +66,12 @@ fn texto(e: impl std::fmt::Display) -> String { e.to_string() }
 fn vidro(janela: WebviewWindow, cartoes: Vec<Cartao>, forca: f32, ms: u32, com_vidro: bool) -> Resposta<()> {
     let app = janela.app_handle().clone();
     app.clone().run_on_main_thread(move || {
-        if acervo::e_nossa(janela.label()) { if let Err(e) = acervo::vidro(&janela, &cartoes, forca, com_vidro) { eprintln!("vidro: {e}") } return }
+        if acervo::e_nossa(janela.label()) || matches!(janela.label(), captura::EDITOR | pulso::NOME) { if let Err(e) = acervo::vidro(&janela, &cartoes, forca, com_vidro) { eprintln!("vidro: {e}") } return }
         let (Ok(h), Ok(escala)) = (janela.hwnd(), janela.scale_factor()) else { return };
         let (h, escala, nome) = (h.0 as isize, escala as f32, janela.label().to_string());
         let v = app.state::<Vidro>();
         if !v.tem(&nome) {
-            moldura::tirar(HWND(h as _), match Lado::de(&nome) { Some(Lado::Topo) => Modo::NoTopo, Some(_) => Modo::SemFoco, None if nome == alternador::NOME => Modo::SemFoco, None => Modo::Comum });
+            moldura::tirar(HWND(h as _), match Lado::de(&nome) { Some(Lado::Topo) => Modo::NoTopo, Some(_) => Modo::SemFoco, None if nome == alternador::NOME || nome == encaixe::PARTES || nome == captura::gravar::NOME || nome == encaixe::ESCOLHA && encaixe::pelo_mouse() => Modo::SemFoco, None if nome == "config" => Modo::Estica, None => Modo::Comum });
             if let Err(e) = v.anexar(&nome, h as _) { return eprintln!("vidro: {e}") }
         }
         let pecas: &[Cartao] = if com_vidro { &cartoes } else { &[] };
@@ -99,7 +107,7 @@ fn config_ler(cfg: State<config::Guardada>) -> config::Config { cfg.ler() }
 fn config_mudar(app: AppHandle, cfg: State<config::Guardada>, parte: serde_json::Value) -> Resposta<()> {
     let nova = cfg.mudar(parte).map_err(texto)?;
     let app2 = app.clone();
-    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2) });
+    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2) });
     app.emit("config", nova).map_err(texto)
 }
 
@@ -113,14 +121,18 @@ fn local_nome(lat: f64, lon: f64) -> Resposta<Option<String>> { local::nome(lat,
 #[tauri::command]
 fn mostrar(janela: WebviewWindow) -> Resposta<()> {
     if let Some(l) = Lado::de(janela.label()) { return beirada::mostrar(l, &janela).map_err(texto) }
+    if captura::e_nossa(janela.label()) { return captura::mostrar(&janela) }
+    if janela.label() == captura::gravar::NOME { return captura::gravar::mostrar(&janela) }
     // Fechou antes de aparecer: não volta.
-    if janela.label() == iniciar::NOME && !iniciar::aberto() { return Ok(()) }
+    if janela.label() == iniciar::NOME && !iniciar::aberto() || janela.label() == copiados::NOME && !copiados::aberto() { return Ok(()) }
+    if janela.label() == encaixe::ESCOLHA && encaixe::pelo_mouse() { return encaixe::mostrar_escolha(janela.hwnd().map_err(texto)?) }
     janela.show().and_then(|_| janela.set_focus()).map_err(texto)
 }
 
 #[tauri::command]
 fn fechar(janela: WebviewWindow) -> Resposta<()> {
     if janela.label() == iniciar::NOME { iniciar::esconder(janela.app_handle(), true); return Ok(()) }
+    if janela.label() == copiados::NOME { copiados::esconder(janela.app_handle(), true); return Ok(()) }
     janela.close().map_err(texto)
 }
 
@@ -173,7 +185,7 @@ fn nota_apagar(notas: State<notas::Notas>, id: u64) -> Resposta<Vec<notas::Nota>
 
 #[tauri::command]
 fn painel_alternar(app: AppHandle, qual: String, embaixo: bool) -> Resposta<()> {
-    alternar(&app, match qual.as_str() { "agenda" => Painel::Agenda, "rapido" => Painel::Rapido, "dash" => Painel::Dash, "avisos" => Painel::Avisos, "notas" => Painel::Notas, _ => return Err(format!("painel desconhecido: {qual}")) }, embaixo);
+    alternar(&app, match qual.as_str() { "agenda" => Painel::Agenda, "rapido" => Painel::Rapido, "dash" => Painel::Dash, "avisos" => Painel::Avisos, "notas" => Painel::Notas, "mixer" => Painel::Mixer, _ => return Err(format!("painel desconhecido: {qual}")) }, embaixo);
     Ok(())
 }
 
@@ -181,7 +193,7 @@ fn painel_alternar(app: AppHandle, qual: String, embaixo: bool) -> Resposta<()> 
 fn perfil_ler() -> sistema::Perfil { sistema::perfil() }
 
 #[tauri::command(async)]
-fn sistema_ler() -> Vec<sistema::Medida> { sistema::ler() }
+fn sistema_ler(g: tauri::State<config::Guardada>) -> Vec<sistema::Medida> { sistema::ler(if g.ler().pulso.sensores { pulso::servico::sensores(true).0 } else { None }) }
 
 #[tauri::command(async)]
 fn apps_listar() -> Resposta<Vec<apps::App>> { apps::listar().map_err(texto) }
@@ -189,6 +201,10 @@ fn apps_listar() -> Resposta<Vec<apps::App>> { apps::listar().map_err(texto) }
 #[tauri::command(async)]
 fn apps_sugerir() -> Resposta<Vec<apps::App>> { apps::sugerir().map_err(texto) }
 
+#[tauri::command(async)]
+fn icone_trocar(app: AppHandle, id: String) -> Resposta<()> { if apps::trocar_icone(&id)? { let _ = app.emit("icone_mudou", id); } Ok(()) }
+#[tauri::command(async)]
+fn icone_voltar(app: AppHandle, id: String) -> Resposta<()> { apps::voltar_icone(&id)?; let _ = app.emit("icone_mudou", id); Ok(()) }
 #[tauri::command(async)]
 fn app_icone(id: String) -> Option<String> { apps::icone(&id) }
 
@@ -271,6 +287,12 @@ fn dock_lugares(janela: WebviewWindow, dock: Option<[f64; 4]>, canto: Option<[f6
 fn dock_segurar(janela: WebviewWindow, sim: bool) { dock::segurar(do_dock(&janela), sim) }
 
 #[tauri::command(async)]
+fn dock_previa(janela: WebviewWindow, janelas: Vec<i64>) -> Resposta<Vec<f64>> { Ok(dock::previa(janela.hwnd().map_err(texto)?, &janelas)) }
+
+#[tauri::command(async)]
+fn dock_miniaturas(janela: WebviewWindow, lugares: Vec<alternador::Lugar>) -> Resposta<()> { dock::miniaturas(do_dock(&janela), janela.hwnd().map_err(texto)?, janela.scale_factor().map_err(texto)?, lugares); Ok(()) }
+
+#[tauri::command(async)]
 fn brilho_ler() -> Vec<brilho::Monitor> { brilho::ler() }
 
 #[tauri::command(async)]
@@ -298,13 +320,29 @@ fn sair(app: AppHandle) { app.exit(0) }
 fn avisos_ler() -> Resposta<Vec<avisos::Aviso>> { avisos::ler() }
 
 #[tauri::command(async)]
-fn aviso_fechar(id: u32) -> Resposta<()> { avisos::fechar(id) }
+fn aviso_fechar(id: u32) -> Resposta<()> { if captura::e_recado(id) { return Ok(()) } avisos::fechar(id) }
 
 #[tauri::command(async)]
 fn avisos_limpar() -> Resposta<()> { avisos::limpar() }
 
 #[tauri::command(async)]
-fn aviso_abrir(id: u32, qual: Option<usize>) -> Resposta<()> { avisos::abrir(id, qual) }
+fn aviso_abrir(app: AppHandle, id: u32, qual: Option<usize>) -> Resposta<()> { if captura::e_recado(id) { return captura::do_recado(&app, id, qual) } avisos::abrir(id, qual) }
+
+#[tauri::command(async)]
+fn aviso_responder(id: u32, texto: String) -> Resposta<()> { avisos::responder(id, &texto) }
+
+/// A ilha não pega o teclado de ninguém; só enquanto a pessoa escreve nela. Depois ele volta para onde estava.
+#[tauri::command]
+fn ilha_escrever(janela: WebviewWindow, sim: bool) -> Resposta<()> {
+    static ANTES: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+    let (eu, agora) = (janela.hwnd().map_err(texto)?, unsafe { GetForegroundWindow() });
+    vigia::ESCREVENDO.store(sim, Relaxed);
+    if sim { if agora != eu { ANTES.store(agora.0 as isize, Relaxed) } vigia::adiar_foco(900); return janela.set_focus().map_err(texto) }
+    // Se ela já foi para outra janela por conta própria, fica lá.
+    let antes = ANTES.swap(0, Relaxed);
+    if agora == eu && antes != 0 { vigia::adiar_foco(900); unsafe { dock::trazer(HWND(antes as _)) } }
+    Ok(())
+}
 
 fn criar_ilha(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     let j = WebviewWindowBuilder::new(app, "ilha", WebviewUrl::App("index.html".into()))
@@ -337,7 +375,14 @@ fn abrir_painel(app: &AppHandle, nome: &'static str, rota: &'static str, titulo:
 
 fn abrir_config(app: &AppHandle) {
     if let Some(j) = app.get_webview_window("config") { let _ = j.set_focus(); return }
-    abrir_painel(app, "config", "config", "Configurações do Vitral", CONFIG, |j| j.center());
+    let c = app.state::<config::Guardada>().ler().janela;
+    abrir_painel(app, "config", "config", "Configurações do Vitral", (c.largura.clamp(CONFIG.0, 4000.0), c.altura.clamp(CONFIG.1, 3000.0)), |j| j.center().resizable(true).min_inner_size(CONFIG.0, CONFIG.1));
+}
+/// Fechando: a próxima abre do mesmo tamanho.
+fn fechando_config(j: &tauri::Window) {
+    let (Ok(t), Ok(e)) = (j.inner_size(), j.scale_factor()) else { return };
+    let (nova, g) = (config::Janela { largura: (t.width as f64 / e).round(), altura: (t.height as f64 / e).round() }, j.state::<config::Guardada>());
+    if g.ler().janela != nova { let _ = g.mudar(serde_json::json!({ "janela": nova })); }
 }
 
 /// O último painel aberto nasceu em cima?
@@ -349,10 +394,10 @@ static SAIU: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 pub fn acabou_de_sair(nome: &str) -> bool { SAIU.lock().unwrap().take().is_some_and(|(n, t)| n == nome && t.elapsed() < Duration::from_millis(350)) }
 
 /// Tem painel aberto pela ilha ou pela barra de cima? Enquanto tiver, as duas ficam à vista.
-pub fn painel_de_cima(app: &AppHandle) -> bool { EM_CIMA.load(Relaxed) && ["agenda", "rapido", "avisos", "notas"].iter().any(|n| app.get_webview_window(n).is_some()) }
+pub fn painel_de_cima(app: &AppHandle) -> bool { EM_CIMA.load(Relaxed) && ["agenda", "rapido", "avisos", "notas", "mixer"].iter().any(|n| app.get_webview_window(n).is_some()) }
 
 /// Aberto pela bandeja: ela fica à vista até ele fechar.
-pub fn painel_de_baixo(app: &AppHandle) -> bool { !EM_CIMA.load(Relaxed) && ["agenda", "rapido"].iter().any(|n| app.get_webview_window(n).is_some()) }
+pub fn painel_de_baixo(app: &AppHandle) -> bool { !EM_CIMA.load(Relaxed) && ["agenda", "rapido", "mixer"].iter().any(|n| app.get_webview_window(n).is_some()) }
 
 /// Pela barra do Windows o painel nasce embaixo, no lugar do dela; pela ilha e pela barra de cima, em cima.
 pub fn alternar(app: &AppHandle, painel: Painel, embaixo: bool) {
@@ -376,7 +421,7 @@ pub fn alternar(app: &AppHandle, painel: Painel, embaixo: bool) {
         x = area.position.x as f64 / escala + (area.size.width as f64 / escala - largura) / 2.0;
         y = topo + (livre - altura) / 2.0;
     }
-    let rota = match (painel, embaixo) { (Painel::Agenda, false) => "agenda", (Painel::Agenda, true) => "agenda-baixo", (Painel::Rapido, false) => "rapido", (Painel::Rapido, true) => "rapido-baixo", (Painel::Dash, _) => "dash", (Painel::Avisos, _) => "avisos", (Painel::Notas, _) => "notas" };
+    let rota = match (painel, embaixo) { (Painel::Agenda, false) => "agenda", (Painel::Agenda, true) => "agenda-baixo", (Painel::Rapido, false) => "rapido", (Painel::Rapido, true) => "rapido-baixo", (Painel::Dash, _) => "dash", (Painel::Avisos, _) => "avisos", (Painel::Notas, _) => "notas", (Painel::Mixer, false) => "mixer", (Painel::Mixer, true) => "mixer-baixo" };
     abrir_painel(app, nome, rota, titulo, (largura, altura), move |j| j.skip_taskbar(true).always_on_top(true).position(x, y));
 }
 
@@ -387,7 +432,7 @@ fn fechar_se_saiu(j: &tauri::Window) {
     let j = j.clone();
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(150));
-        if let Ok(h) = j.hwnd() { if unsafe { GetForegroundWindow() }.0 != h.0 { *SAIU.lock().unwrap() = Some((j.label().into(), Instant::now())); if j.label() == iniciar::NOME { iniciar::esconder(j.app_handle(), false) } else { let _ = j.close(); } } }
+        if let Ok(h) = j.hwnd() { if unsafe { GetForegroundWindow() }.0 != h.0 { *SAIU.lock().unwrap() = Some((j.label().into(), Instant::now())); if j.label() == iniciar::NOME { iniciar::esconder(j.app_handle(), false) } else if j.label() == copiados::NOME { copiados::esconder(j.app_handle(), false) } else { let _ = j.close(); } } }
     });
 }
 
@@ -403,26 +448,47 @@ fn icone_bandeja(escala: f64) -> Image<'static> {
     }
 }
 
+/// O menu do nosso ícone, com a cara do tema. Nasce com a ponta no mouse e não sai da tela.
+const MENU: &str = "menu-bandeja";
+fn menu_da_bandeja(app: &AppHandle, mouse: PhysicalPosition<f64>) {
+    if let Some(j) = app.get_webview_window(MENU) { let _ = j.close(); return }
+    if acabou_de_sair(MENU) { return }
+    let tela = app.monitor_from_point(mouse.x, mouse.y).ok().flatten().or_else(|| app.primary_monitor().ok().flatten());
+    let Some(m) = tela else { return };
+    let (e, p, t) = (m.scale_factor(), m.position(), m.size());
+    let (x, y) = lugar_do_menu((mouse.x / e, mouse.y / e), (p.x as f64 / e, p.y as f64 / e, t.width as f64 / e, t.height as f64 / e));
+    abrir_painel(app, MENU, "menu", "Menu do Vitral", MENU_TAM, move |j| j.skip_taskbar(true).always_on_top(true).position(x, y));
+}
+/// Seis linhas de 34, dois separadores de 9 e a margem.
+const MENU_TAM: (f64, f64) = (216.0, 234.0);
+/// Para cima e para a esquerda do mouse quando não cabe do outro lado.
+fn lugar_do_menu((x, y): (f64, f64), (tx, ty, tl, ta): (f64, f64, f64, f64)) -> (f64, f64) {
+    const VAO: f64 = 8.0;
+    let cabe = |de: f64, tam: f64, ini: f64, fim: f64| (if de + tam + VAO > fim { de - tam } else { de }).min(fim - tam - VAO).max(ini + VAO);
+    (cabe(x, MENU_TAM.0, tx, tx + tl), cabe(y, MENU_TAM.1, ty, ty + ta))
+}
+#[tauri::command]
+fn bandeja_menu(app: AppHandle, qual: String) {
+    if let Some(j) = app.get_webview_window(MENU) { let _ = j.close(); }
+    match qual.as_str() { "acervo" => acervo::abrir_inicio(), "pulso" => pulso::abrir(), "dash" => alternar(&app, Painel::Dash, false), "agenda" => alternar(&app, Painel::Agenda, true), "config" => abrir_config(&app), "sair" => app.exit(0), _ => {} }
+}
+
 fn criar_bandeja(app: &tauri::App) -> tauri::Result<()> {
     let escala = app.primary_monitor()?.map_or(1.0, |m| m.scale_factor());
-    let dash = MenuItem::with_id(app, "dash", "Dashboard", true, None::<&str>)?;
-    let agenda = MenuItem::with_id(app, "agenda", "Agenda", true, None::<&str>)?;
-    let arquivos = MenuItem::with_id(app, "acervo", "Acervo (arquivos)", true, None::<&str>)?;
-    let abrir = MenuItem::with_id(app, "config", "Configurações", true, None::<&str>)?;
-    let sair = MenuItem::with_id(app, "sair", "Sair do Vitral", true, None::<&str>)?;
     TrayIconBuilder::new()
         .icon(icone_bandeja(escala))
         .tooltip("Vitral")
-        .menu(&Menu::with_items(app, &[&arquivos, &dash, &agenda, &abrir, &sair])?)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, e| match e.id().as_ref() { "acervo" => acervo::abrir_inicio(), "dash" => alternar(app, Painel::Dash, false), "agenda" => alternar(app, Painel::Agenda, true), "config" => abrir_config(app), "sair" => app.exit(0), _ => {} })
-        .on_tray_icon_event(|bandeja, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { abrir_config(bandeja.app_handle()) })
+        .on_tray_icon_event(|bandeja, e| match e {
+            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => abrir_config(bandeja.app_handle()),
+            TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => menu_da_bandeja(bandeja.app_handle(), position),
+            _ => {}
+        })
         .build(app)?;
     Ok(())
 }
 
 fn main() {
-    if tarefas::sou_guarda() || partida::pediram_para_sair() { return }
+    if indice::rapida::sou_ajudante() || pulso::agir::sou_ajudante() || tarefas::sou_guarda() || partida::pediram_para_sair() { return }
     // Uma cópia só: abrir de novo faz a primeira mostrar as configurações.
     let chamado = unsafe {
         let mut e = CreateEventW(None, false, false, partida::ABRIR).expect("evento do Windows");
@@ -448,17 +514,21 @@ fn main() {
             let nossa = acervo::e_nossa(c.webview_label());
             thread::spawn(move || volta.respond(if nossa { acervo::visto::atender(&pedido) } else { acervo::visto::nada() }));
         })
-        .invoke_handler(tauri::generate_handler![acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
+        .invoke_handler(tauri::generate_handler![bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
         .on_window_event(|j, e| match e {
             WindowEvent::Resized(_) if acervo::e_nossa(j.label()) => acervo::mudou_tamanho(j),
+            WindowEvent::Resized(_) if j.label() == pulso::NOME => pulso::mudou_tamanho(j),
+            WindowEvent::CloseRequested { .. } if j.label() == "config" => fechando_config(j),
+            WindowEvent::CloseRequested { .. } if j.label() == pulso::NOME => pulso::fechando(j),
             WindowEvent::CloseRequested { .. } if acervo::e_nossa(j.label()) => acervo::fechando(j),
-            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
-            WindowEvent::Focused(false) if matches!(j.label(), "agenda" | "rapido" | "dash" | "avisos" | "notas" | iniciar::NOME) => fechar_se_saiu(j),
+            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } if j.label() == pulso::NOME { pulso::fechou() } if j.label() == copiados::NOME { copiados::fechou() } if captura::e_nossa(j.label()) { captura::fechou(j.label()) } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
+            WindowEvent::Focused(false) if matches!(j.label(), "agenda" | "rapido" | "dash" | "avisos" | "notas" | "mixer" | MENU | iniciar::NOME | copiados::NOME | encaixe::ESCOLHA) => fechar_se_saiu(j),
             _ => {}
         })
         .setup(move |app| {
             let pasta = app.path().app_config_dir()?;
             app.manage(config::Guardada::abrir(pasta.join("config.json")));
+            apps::guardar_icones_em(pasta.join("icones"));
             app.manage(notas::Notas::abrir(pasta.join("notas.json")));
             app.manage(Vidro::novo()?);
             acervo::iniciar(app.handle().clone());
@@ -478,6 +548,15 @@ fn main() {
             criar_bandeja(app)?;
             beirada::acertar(app.handle());
             iniciar::acertar(app.handle());
+            copiados::faxina();
+            copiados::iniciar(app.handle().clone());
+            copiados::acertar(app.handle());
+            captura::acertar(app.handle());
+            indice::iniciar(app.handle().clone());
+            encaixe::iniciar(app.handle().clone());
+            mixer::iniciar(app.handle().clone());
+            pulso::iniciar(app.handle().clone());
+            mural::iniciar(app.handle().clone());
             alternador::acertar(app.handle());
             dock::iniciar(app.handle().clone());
             temas::vigiar(app.handle().clone());
@@ -491,5 +570,5 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("o Vitral não abriu")
         // Saiu, os balões do Windows voltam o espaço reservado é devolvido e a barra de tarefas reaparece.
-        .run(|app, e| if let RunEvent::Exit = e { acervo::tomar::parar(); acervo::mexer::parar(); beirada::devolver(); tarefas::devolver(app); avisos::acertar_baloes(app, true) });
+        .run(|app, e| if let RunEvent::Exit = e { mural::encerrar(); captura::gravar::encerrar(); pulso::historico::guardar(); acervo::tomar::parar(); acervo::mexer::parar(); beirada::devolver(); tarefas::devolver(app); avisos::acertar_baloes(app, true); mixer::devolver(); });
 }

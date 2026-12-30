@@ -2,7 +2,7 @@
 // O que está andando e as perguntas: nome repetido, apagar de vez e o que não deu certo.
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import Icone from "../Icone.vue";
-import { acervoInsistir, acervoObra, acervoResponder, type Obra } from "../ponte";
+import { acervoInsistir, acervoObra, acervoResponder, type Obra, pulsoAbrir } from "../ponte";
 import { dizer } from "./abas";
 import { amigavel } from "./lugares";
 import { inteiro, quando, tamanho } from "./pasta";
@@ -85,7 +85,7 @@ defineExpose({ tecla });
       <template v-else-if="falhou">
         <h2>{{ falhou.quantasFalhas === 1 ? "Um item ficou de fora" : `${inteiro(falhou.quantasFalhas)} itens ficaram de fora` }}</h2>
         <ul><li v-for="f in falhou.falhas" :key="f.caminho"><b>{{ f.caminho.slice(f.caminho.lastIndexOf("\\") + 1) || f.caminho }}</b><small>{{ f.motivo }}</small></li></ul>
-        <div class="botoes"><button v-if="falhou.negado" @click="insistir">Tentar como administrador</button><button v-if="falhou.semLixeira" @click="deVez">Apagar de vez</button><button class="principal" data-foco @click="falhou = null">Fechar</button></div>
+        <div class="botoes"><button v-if="falhou.falhas.some((f) => /sendo usad|em uso|used by/i.test(f.motivo))" @click="pulsoAbrir(falhou.falhas.find((f) => /sendo usad|em uso|used by/i.test(f.motivo))!.caminho)">Quem está usando?</button><button v-if="falhou.negado" @click="insistir">Tentar como administrador</button><button v-if="falhou.semLixeira" @click="deVez">Apagar de vez</button><button class="principal" data-foco @click="falhou = null">Fechar</button></div>
       </template>
     </div>
   </div>

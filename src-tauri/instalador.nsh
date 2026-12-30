@@ -8,6 +8,8 @@
 Var Junto       ; 1 liga com o Windows, 0 não, vazio é deixar como está
 Var JuntoCaixa
 Var JaTinha
+Var Riva        ; 1 pede ao RivaTuner para ignorar o Vitral. Vazio é não perguntar
+Var RivaCaixa
 
 ; O modelo não tem lugar para página nossa no meio, então ela entra junto da página que copia os arquivos.
 !macroundef MUI_PAGE_INSTFILES
@@ -47,6 +49,20 @@ Var JaTinha
     ${EndIf}
     ${NSD_CreateLabel} 12u 27u 95% 20u "O Vitral abre sozinho quando você entra no PC."
     Pop $0
+    ; Só para quem tem o RivaTuner e ainda não escolheu: ele escreveria os números dele em cima do papel de parede em vídeo.
+    StrCpy $RivaCaixa ""
+    ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\Unwinder\RTSS" "InstallDir"
+    ${If} $0 != ""
+    ${AndIf} ${FileExists} "$0\Profiles\*.*"
+    ${AndIfNot} ${FileExists} "$0\Profiles\vitral.exe.cfg"
+      ${NSD_CreateCheckbox} 0 58u 100% 12u "Pedir ao &RivaTuner para ignorar o Vitral"
+      Pop $RivaCaixa
+      ${If} $Riva != "0"
+        ${NSD_Check} $RivaCaixa
+      ${EndIf}
+      ${NSD_CreateLabel} 12u 73u 95% 30u "Sem isso, ele escreve os números dele em cima do papel de parede em vídeo. A pasta do RivaTuner é de administrador, então o Windows vai pedir a sua aprovação."
+      Pop $0
+    ${EndIf}
     nsDialogs::Show
   FunctionEnd
   Function PaginaOpcoesSair
@@ -55,6 +71,14 @@ Var JaTinha
       StrCpy $Junto 1
     ${Else}
       StrCpy $Junto 0
+    ${EndIf}
+    ${If} $RivaCaixa != ""
+      ${NSD_GetState} $RivaCaixa $0
+      ${If} $0 = ${BST_CHECKED}
+        StrCpy $Riva 1
+      ${Else}
+        StrCpy $Riva 0
+      ${EndIf}
     ${EndIf}
   FunctionEnd
 !macroend
@@ -84,10 +108,22 @@ Var JaTinha
   ${ElseIf} $Junto == "0"
     DeleteRegValue HKCU "${PARTIDA}" "${PRODUCTNAME}"
   ${EndIf}
+  ${If} $Riva == "1"
+    DetailPrint "Pedindo ao RivaTuner para ignorar o Vitral..."
+    ExecShellWait "runas" "$INSTDIR\${MAINBINARYNAME}.exe" "--riva-ignorar"
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro FecharComCalma
+  ; O serviço do Pulso mora em Program Files: tirar pede a aprovação do Windows. Numa atualização ele fica.
+  ${If} $UpdateMode <> 1
+    ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\VitralPulso" "ImagePath"
+    ${If} $0 != ""
+      DetailPrint "Tirando o serviço do Pulso..."
+      ExecShellWait "runas" "$INSTDIR\${MAINBINARYNAME}.exe" "--pulso-servico tirar"
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL

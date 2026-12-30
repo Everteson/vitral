@@ -2,13 +2,18 @@
 import { computed } from "vue";
 import { tema } from "./temas";
 
-export type NomeIcone = "relogio" | "dividir" | "caixa" | "telaCheia" | "detalhes" | "casa" | "recortar" | "copiar" | "colar" | "renomear" | "desfazer" | "refazer" | "ejetar" | "reticencias" | "pasta" | "disco" | "lista" | "grade" | "minimizar" | "maximizar" | "restaurar" | "subir" | "app" | "nota" | "voltar" | "avancar" | "tocar" | "pausar" | "aparencia" | "ilha" | "clima" | "local" | "fechar" | "sol" | "lua" | "parcial" | "chuva" | "tempestade" | "neve" | "neblina" | "gota" | "vento" | "agenda" | "esquerda" | "direita" | "mais" | "aviso" | "janelas" | "volume" | "mudo" | "fone" | "monitor" | "legenda" | "luz" | "transmitir" | "compartilhar" | "acessibilidade" | "energia" | "engrenagem" | "silencio" | "cima" | "baixo" | "sair" | "painel" | "captura" | "baixar" | "terminal" | "calculadora" | "grafico" | "lixeira" | "cadeado" | "reiniciar" | "topo" | "tarefa" | "mic" | "micMudo" | "wifi" | "cabo" | "semRede" | "bluetooth" | "bateria" | "busca" | "fixar" | "dock" | "bandeja";
+export type NomeIcone = "pulso" | "globo" | "filmadora" | "gravar" | "parar" | "relogio" | "dividir" | "caixa" | "telaCheia" | "detalhes" | "casa" | "recortar" | "copiar" | "colar" | "renomear" | "desfazer" | "refazer" | "ejetar" | "reticencias" | "pasta" | "disco" | "lista" | "grade" | "minimizar" | "maximizar" | "restaurar" | "subir" | "app" | "nota" | "voltar" | "avancar" | "tocar" | "pausar" | "aparencia" | "ilha" | "clima" | "local" | "fechar" | "sol" | "lua" | "parcial" | "chuva" | "tempestade" | "neve" | "neblina" | "gota" | "vento" | "agenda" | "esquerda" | "direita" | "mais" | "aviso" | "janelas" | "volume" | "mudo" | "fone" | "monitor" | "legenda" | "luz" | "transmitir" | "compartilhar" | "acessibilidade" | "energia" | "engrenagem" | "silencio" | "cima" | "baixo" | "sair" | "painel" | "captura" | "baixar" | "terminal" | "calculadora" | "grafico" | "lixeira" | "cadeado" | "reiniciar" | "topo" | "tarefa" | "mic" | "micMudo" | "wifi" | "cabo" | "semRede" | "bluetooth" | "bateria" | "busca" | "fixar" | "dock" | "bandeja" | "seta" | "quadrado" | "marcador" | "texto" | "borrar" | "lapis" | "encaixe";
 const props = withDefaults(defineProps<{ nome: NomeIcone; tamanho?: number }>(), { tamanho: 16 });
 
 const desenhos: Record<"liso" | "pixel", { grade: number; formas: Record<NomeIcone, string> }> = {
   liso: {
     grade: 24,
     formas: {
+      pulso: "M2 11h4.300l2.700-7 5.200 13.300L16.800 11H22v2h-3.800l-4 9.300L9 9l-1.400 4H2z",
+      globo: "M12 2.500a9.500 9.500 0 0 1 0 19a9.500 9.500 0 0 1 0-19zM4.800 11h2.800c.1-1.900.5-3.600 1.100-5A7.500 7.500 0 0 0 4.800 11zM9.600 11h4.800c-.2-3.700-1.500-6.200-2.400-6.500-.9.300-2.200 2.800-2.400 6.500zM16.400 11h2.800a7.500 7.500 0 0 0-3.900-5c.6 1.400 1 3.100 1.100 5zM4.800 13a7.500 7.500 0 0 0 3.900 5c-.6-1.400-1-3.100-1.100-5zM9.600 13c.2 3.700 1.500 6.200 2.400 6.500.9-.3 2.200-2.800 2.400-6.500zM16.400 13c-.1 1.900-.5 3.600-1.100 5a7.500 7.500 0 0 0 3.900-5z",
+      filmadora: "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM17.500 10.200 22 7.300v9.400l-4.500-2.900z",
+      gravar: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z",
+      parar: "M7.500 6h9A1.500 1.500 0 0 1 18 7.500v9a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 6 16.500v-9A1.500 1.500 0 0 1 7.500 6z",
       nota: "M9 17.5a3 3 0 1 1-2-2.83V5.6a1 1 0 0 1 .76-.97l9-2.2A1 1 0 0 1 18 3.4v11.1a3 3 0 1 1-2-2.83V7.2l-7 1.7z",
       voltar: "M6 5h2.4v14H6zM19 5.9v12.2a.9.9 0 0 1-1.4.74L9 12.74a.9.9 0 0 1 0-1.48l8.6-6.1A.9.9 0 0 1 19 5.9z",
       avancar: "M15.6 5H18v14h-2.4zM5 5.9v12.2a.9.9 0 0 0 1.4.74l8.6-6.1a.9.9 0 0 0 0-1.48l-8.6-6.1A.9.9 0 0 0 5 5.9z",
@@ -91,6 +96,13 @@ const desenhos: Record<"liso" | "pixel", { grade: number; formas: Record<NomeIco
       restaurar: "M8 4h12v12h-3v-2h1V6h-8v1H8zM4 8h12v12H4zM6 10v8h8v-8z",
       subir: "M12 4l7 7-1.4 1.4-4.6-4.6V20h-2V7.8l-4.6 4.6L5 11z",
       app: "M5.5 3h13A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3zM5 8.5v9.7a.8.8 0 0 0 .8.8h12.4a.8.8 0 0 0 .8-.8V8.5z",
+      seta: "M9 5h10v10h-2.500V9.300L6.800 19 5 17.200 14.700 7.500H9z",
+      quadrado: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM5.200 6.200v11.600h13.600V6.200z",
+      marcador: "M15 3l6 6-8.500 8.500H8L6.500 16v-4.500zM8.500 12.500l3 3L18 9l-3-3zM3 19.500h18V22H3z",
+      texto: "M4 4h16v4.500h-2.300V6.300h-4.500V18H16v2H8v-2h2.800V6.300H6.300v2.200H4z",
+      encaixe: "M3 4h18v16H3zM5 6v12h7V6zM14 6v5h5V6zM14 13v5h5v-5z",
+      lapis: "M4 16.500 15 5.500l3.500 3.500L7.500 20H4zM16.200 4.300l1.500-1.500 3.500 3.500-1.500 1.500z",
+      borrar: "M3 3h6v6H3zM9 9h6v6H9zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z",
       janelas: "M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z",
       mais: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
       fechar: "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z",
@@ -100,6 +112,18 @@ const desenhos: Record<"liso" | "pixel", { grade: number; formas: Record<NomeIco
   pixel: {
     grade: 8,
     formas: {
+      pulso: "M0 4h2V2h1V0h1v4h1v3h1V4h2v1H7v3H4V5H3V3v2H0z",
+      globo: "M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1zM2 1v2H1v2h1v2h1V5h2v2h1V5h1V3H6V1H5v2H3V1z",
+      filmadora: "M0 2h5v4H0zM6 3h1V2h1v4H7V5H6z",
+      gravar: "M3 1h2v1h1v1h1v2H6v1H5v1H3V6H2V5H1V3h1V2h1z",
+      parar: "M2 2h4v4H2z",
+      seta: "M3 0h5v5H7V2H6V3H5V4H4V5H3V6H2V7H1V8H0V7H1V6H2V5H3V4H4V3H5V2H6V1H3z",
+      quadrado: "M0 1h8v6H0zM1 2v4h6V2z",
+      marcador: "M5 0h2v1h1v2H7v1H6v1H5v1H2V3h1V2h1V1h1zM0 7h8v1H0z",
+      texto: "M0 0h8v2H7V1H5v6h1v1H2V7h1V1H1v1H0z",
+      encaixe: "M0 1h8v6H0zM1 2v4h2V2zM4 2v1h3V2zM4 4v2h3V4z",
+      lapis: "M5 0h2v1h1v2H7v1H6v1H5v1H4v1H3v1H0V5h1V4h1V3h1V2h1V1h1z",
+      borrar: "M0 0h2v2H0zM2 2h2v2H2zM4 0h2v2H4zM6 2h2v2H6zM0 4h2v2H0zM2 6h2v2H2zM4 4h2v2H4zM6 6h2v2H6z",
       nota: "M3 0h4v2H4v5H3v1H1V7H0V6h1V5h2z",
       voltar: "M1 0h1v8H1zM7 0H6v1H5v1H4v1H3v2h1v1h1v1h1v1h1z",
       avancar: "M1 0h1v1h1v1h1v1h1v2H4v1H3v1H2v1H1zM6 0h1v8H6z",

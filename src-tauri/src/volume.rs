@@ -41,12 +41,15 @@ fn lista() -> Result<IMMDeviceEnumerator> {
 }
 fn controle() -> Result<IAudioEndpointVolume> { unsafe { lista()?.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None) } }
 
-unsafe fn id_de(d: &IMMDevice) -> Result<String> {
+pub unsafe fn id_de(d: &IMMDevice) -> Result<String> {
     let p = d.GetId()?;
     let s = p.to_string().unwrap_or_default();
     CoTaskMemFree(Some(p.0 as _));
     Ok(s)
 }
+
+/// O nome do ícone.
+pub unsafe fn tipo(dados: &windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore) -> &'static str { match dados.GetValue(&FORMATO).ok().and_then(|v| u32::try_from(&v).ok()) { Some(3 | 5) => "fone", Some(7 | 9) => "monitor", _ => "volume" } }
 
 pub fn ler() -> Result<Som> {
     unsafe {
@@ -57,7 +60,7 @@ pub fn ler() -> Result<Som> {
         for i in 0..todas.GetCount()? {
             let d = todas.Item(i)?;
             let (id, dados) = (id_de(&d)?, d.OpenPropertyStore(STGM_READ)?);
-            let tipo = match dados.GetValue(&FORMATO).ok().and_then(|v| u32::try_from(&v).ok()) { Some(3 | 5) => "fone", Some(7 | 9) => "monitor", _ => "volume" };
+            let tipo = tipo(&dados);
             let nome = dados.GetValue(&PKEY_Device_FriendlyName).map(|v| v.to_string()).unwrap_or_else(|_| "Saída de som".into());
             saidas.push(Saida { atual: id == padrao, id, nome, tipo });
         }

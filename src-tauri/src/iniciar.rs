@@ -159,6 +159,8 @@ fn ha(t: SystemTime) -> String {
 // ---------- busca de arquivos ----------
 /// Pergunta ao índice do Windows, que já sabe onde está cada arquivo. Pasta fora do índice não aparece.
 pub fn arquivos(texto: &str) -> Result<Vec<Recente>> {
+    // Com a nossa lista do PC inteiro pronta, ela responde na hora e conhece todas as pastas.
+    if crate::indice::pronto() { return Ok(crate::indice::procurar(texto, 8).into_iter().filter_map(|c| { let p = Path::new(&c); Some(Recente { nome: p.file_name()?.to_string_lossy().into_owned(), sobre: p.parent()?.to_string_lossy().into_owned(), id: apps::id_do_arquivo(&c) }) }).collect()) }
     let Some(sql) = consulta(texto) else { return Ok(vec![]) };
     let linhas = unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -222,6 +224,7 @@ pub fn agir(acao: &str, alvo: &str) -> std::result::Result<(), String> {
         "local" if apps::arquivo_de(alvo).is_some_and(|a| crate::acervo::mostrar(&a)) => {}
         "local" => abrir(w!("open"), "explorer.exe", Some(&format!("/select,\"{}\"", apps::arquivo_de(alvo).ok_or("Não achei o arquivo desse app.")?))),
         "pagina" if pagina_do_windows(alvo) => abrir(w!("open"), alvo, None),
+        "arquivos" if crate::indice::pronto() => crate::acervo::abrir_busca(alvo),
         "arquivos" => { crate::acervo::tomar::deixar(); abrir(w!("open"), &format!("search-ms:query={}", url(alvo)), None) }
         "web" => abrir(w!("open"), &format!("https://www.google.com/search?q={}", url(alvo)), None),
         _ => return Err(format!("ação desconhecida: {acao}")),

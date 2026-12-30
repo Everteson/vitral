@@ -5,7 +5,7 @@ use windows::{core::*, System::{KnownUserProperties, User, UserPictureSize, User
 use crate::musica::ler_imagem;
 
 #[derive(Serialize, Debug)]
-pub struct Medida { pub nome: String, pub uso: f32 }
+pub struct Medida { pub nome: String, pub uso: f32, /** Só do processador, com o modo administrador do Pulso. */ pub graus: Option<f32> }
 
 /// Ocioso e total acumulados desde que o PC ligou; o uso é a diferença entre duas leituras.
 static ANTES: Mutex<Option<(Instant, u64, u64)>> = Mutex::new(None);
@@ -29,18 +29,18 @@ fn cpu() -> Option<f32> {
     (total > 0).then(|| 1.0 - o.saturating_sub(o0) as f32 / total as f32)
 }
 
-pub fn ler() -> Vec<Medida> {
+pub fn ler(graus: Option<f32>) -> Vec<Medida> {
     let mut v = vec![];
-    if let Some(uso) = cpu() { v.push(Medida { nome: "CPU".into(), uso: uso.clamp(0.0, 1.0) }) }
+    if let Some(uso) = cpu() { v.push(Medida { nome: "CPU".into(), uso: uso.clamp(0.0, 1.0), graus }) }
     let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
-    if unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() { v.push(Medida { nome: "RAM".into(), uso: m.dwMemoryLoad as f32 / 100.0 }) }
+    if unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() { v.push(Medida { nome: "RAM".into(), uso: m.dwMemoryLoad as f32 / 100.0, graus: None }) }
     let letras = unsafe { GetLogicalDrives() };
     for i in (0..26).filter(|i| letras >> i & 1 == 1) {
         let raiz = HSTRING::from(format!("{}:\\", (b'A' + i as u8) as char));
         const FIXO: u32 = 3;
         let (mut livre, mut total) = (0u64, 0u64);
         if unsafe { GetDriveTypeW(&raiz) } == FIXO && unsafe { GetDiskFreeSpaceExW(&raiz, None, Some(&mut total), Some(&mut livre)) }.is_ok() && total > 0 {
-            v.push(Medida { nome: format!("{}:", (b'A' + i as u8) as char), uso: 1.0 - livre as f32 / total as f32 });
+            v.push(Medida { nome: format!("{}:", (b'A' + i as u8) as char), uso: 1.0 - livre as f32 / total as f32, graus: None });
         }
     }
     v
@@ -76,7 +76,7 @@ pub fn energia(acao: &str) -> std::result::Result<(), String> {
 mod testes {
     #[test]
     fn leituras_fazem_sentido() {
-        let v = super::ler();
+        let v = super::ler(None);
         assert!(v.iter().any(|m| m.nome == "RAM") && v.iter().any(|m| m.nome == "C:"));
         assert!(v.iter().all(|m| (0.0..=1.0).contains(&m.uso)), "{v:?}");
         assert!(super::energia("explodir").is_err());

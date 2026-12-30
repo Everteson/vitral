@@ -10,6 +10,8 @@ const N: usize = 2048;
 const PISO: f32 = 0.00005;
 static LIGADA: AtomicBool = AtomicBool::new(false);
 
+/// A última onda, para quem não é tela: o Mural.
+pub static AGORA: Mutex<Vec<f32>> = Mutex::new(vec![]);
 /// Quem está mostrando a onda agora: a ilha, o dashboard ou os dois.
 static QUEM: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
@@ -85,7 +87,9 @@ unsafe fn capturar(app: &AppHandle) -> Result<()> {
         if pico > PISO { ultimo_som = Instant::now() }
         // Acompanha o volume: sobe na hora e desce pela metade em uns 5 s, para a onda aparecer igual com som baixo.
         nivel = pico.max(nivel * 0.995);
-        let _ = app.emit("onda", faixas(&nivelar(&anel, nivel), taxa));
+        let f = faixas(&nivelar(&anel, nivel), taxa);
+        *AGORA.lock().unwrap() = f.iter().map(|v| *v as f32 / 255.0).collect();
+        let _ = app.emit("onda", f);
         // Ficou mudo aqui? O som pode ter mudado de saída (fone, caixa, TV).
         if ultimo_som.elapsed() > Duration::from_millis(800) && confere.elapsed() > Duration::from_millis(800) {
             confere = Instant::now();

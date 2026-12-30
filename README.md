@@ -7,7 +7,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=rust&logoColor=FFFFFF">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=tauri&logoColor=FFFFFF">
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=vuedotjs&logoColor=FFFFFF">
-  <img alt="Instalador de 2,2 MB" src="https://img.shields.io/badge/instalador-2%2C2%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
+  <img alt="Instalador de 3,1 MB" src="https://img.shields.io/badge/instalador-3%2C1%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
   <a href="https://github.com/Everteson/vitral/releases/latest"><img alt="Baixar" src="https://img.shields.io/github/v/release/Everteson/vitral?style=for-the-badge&label=baixar&color=FF9F8A&labelColor=2A2140"></a>
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFD98A?style=for-the-badge&labelColor=2A2140"></a>
 </p>
@@ -41,7 +41,7 @@
     <td width="33%" valign="top">
       <img src="docs/icons/dock.svg" width="28" alt=""><br>
       <b>Dock</b><br>
-      Apps fixados e abertos, <b>embaixo, na esquerda ou na direita</b>. Desvia das janelas, se esconde sozinho ou fica fixo. Arraste um ícone da área de trabalho e ele abre espaço onde o mouse está.
+      Apps fixados e abertos, <b>embaixo, na esquerda ou na direita</b>. Desvia das janelas, se esconde sozinho ou fica fixo. O mouse em cima de um app mostra <b>as janelas dele ao vivo</b>.
     </td>
   </tr>
   <tr>
@@ -53,7 +53,7 @@
     <td valign="top">
       <img src="docs/icons/iniciar.svg" width="28" alt=""><br>
       <b>Menu Iniciar</b><br>
-      Na tecla <code>Win</code>. Fixados, recentes, todos os apps, e uma busca que acha <b>apps, configurações e arquivos</b> enquanto você digita.
+      Na tecla <code>Win</code>. Fixados, recentes, todos os apps, e uma busca que acha <b>apps, configurações e qualquer arquivo do PC</b> enquanto você digita.
     </td>
     <td valign="top">
       <img src="docs/icons/janelas.svg" width="28" alt=""><br>
@@ -65,7 +65,7 @@
     <td valign="top">
       <img src="docs/icons/avisos.svg" width="28" alt=""><br>
       <b>Notificações</b><br>
-      Descem na ilha quando chegam e ficam <b>juntas por app</b>, com a quantidade. O número abre as outras.
+      Descem na ilha quando chegam e ficam <b>juntas por app</b>, com a quantidade. O número abre as outras. Dá pra <b>responder escrevendo na ilha</b>, nos apps que aceitam, como o WhatsApp.
     </td>
     <td valign="top">
       <img src="docs/icons/dashboard.svg" width="28" alt=""><br>
@@ -75,10 +75,32 @@
     <td valign="top">
       <img src="docs/icons/painel.svg" width="28" alt=""><br>
       <b>Painel rápido</b><br>
-      <code>Win</code> + <code>A</code>: volume, saída de som, brilho de cada monitor, luz noturna, legendas e não perturbe.
+      <code>Win</code> + <code>A</code>: volume, saída de som, brilho de cada monitor, luz noturna, legendas e não perturbe. O ícone do som abre <b>o volume de cada app</b>, com modos prontos, saída por app e a música que abaixa quando alguém fala.
     </td>
   </tr>
   <tr>
+    <td valign="top">
+      <img src="docs/icons/copiados.svg" width="28" alt=""><br>
+      <b>Copiados</b><br>
+      <code>Win</code> + <code>V</code>: tudo que você copiou, com busca. Texto, imagem e arquivo, e os fixados não somem. Fica <b>cifrado no seu PC</b>, e senha de gerenciador não entra.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/captura.svg" width="28" alt=""><br>
+      <b>Captura de tela</b><br>
+      <code>Win</code> + <code>Shift</code> + <code>S</code>: a tela congela, você escolhe a área ou a janela, e pode rabiscar, borrar e <b>copiar o texto da imagem</b>. Com <code>R</code> no lugar do <code>S</code>, <b>grava um vídeo</b> com o som do PC.
+    </td>
+    <td valign="top">
+      <img src="docs/icons/encaixe.svg" width="28" alt=""><br>
+      <b>Encaixe de janelas</b><br>
+      Arraste com <code>Shift</code> e as partes da tela aparecem. <b>Divisões feitas por você</b>, uma por tela, também ao parar o mouse no maximizar. Cada app pode abrir onde ficou.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/icons/pulso.svg" width="28" alt=""><br>
+      <b>Pulso, o gerenciador de tarefas</b><br>
+      <code>Ctrl</code> + <code>Shift</code> + <code>Esc</code>: quanto pesa cada app, <b>o que pesava ontem às três</b>, quem está na porta 8080 e <b>quem não deixa apagar aquele arquivo</b>.
+    </td>
     <td valign="top">
       <img src="docs/icons/agenda.svg" width="28" alt=""><br>
       <b>Agenda e notas</b><br>
@@ -87,12 +109,19 @@
     <td valign="top">
       <img src="docs/icons/temas.svg" width="28" alt=""><br>
       <b>Temas que são só uma pasta</b><br>
-      Vidro, Pixel, Frieren e Matte. Tema novo é um <code>tema.json</code> e um <code>tema.css</code>, sem compilar: salvou, a tela muda. Os ícones dos apps podem seguir as cores.
+      Vidro, Pixel, Frieren, Matte, Terminal de campanha e Neon da chuva. Tema novo é um <code>tema.json</code> e um <code>tema.css</code>, sem compilar: salvou, a tela muda. Os ícones dos apps podem seguir as cores, virar pixel art no tema de pixel, ou ser trocados um por um no dock.
     </td>
     <td valign="top">
       <img src="docs/icons/leve.svg" width="28" alt=""><br>
       <b>Leve de propósito</b><br>
-      Instalador de ~2,2 MB e ~155 MB de RAM com tudo ligado. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
+      Instalador de ~3,1 MB e ~190 MB de RAM com tudo ligado. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" colspan="3">
+      <img src="docs/icons/mural.svg" width="28" alt=""><br>
+      <b>Mural, o papel de parede vivo</b><br>
+      <b>Um vídeo ou uma cena para cada tela</b>, atrás dos ícones. Usa os seus vídeos e o que você já baixou no Wallpaper Engine, sem ele precisar estar aberto. As cenas são desenhadas pelo motor próprio do Vitral, com água, vento, partículas, relógio e o que mais o autor pôs. Para sozinho com jogo ou janela cheia por cima.
     </td>
   </tr>
 </table>
@@ -169,10 +198,17 @@ As configurações ficam no ícone do Vitral na bandeja.
 | `Win` `N` | agenda |
 | `Win` `W` | dashboard |
 | `Win` `E` | Acervo, se ele estiver no lugar do Explorer |
+| `Win` `V` | copiados |
+| `Win` `Shift` `S`, `Print Screen` | captura de tela |
+| `Win` `Shift` `R` | gravação de tela. De novo, para e salva |
+| `Ctrl` `Shift` `Esc` | Pulso, o gerenciador de tarefas |
+| `Win` `Z`, ou parar o mouse no maximizar | escolhe o lugar da janela, e guarda a arrumação de todas |
+| `Ctrl` `Alt` `M`, `PgUp`, `PgDn`, `O`, `V` | microfone, volume do app na tela, próxima saída e o painel de volumes (começam desligados) |
+| Arrastar uma janela com `Shift` | mostra as partes da tela e encaixa |
 | `Ctrl` `G` | numa janela "Abrir" ou "Salvar como", vai para a pasta aberta no Acervo |
 | `Alt` `Tab` | troca de janelas |
 
-`Win` `A`, `Win` `N` e `Win` `W` começam desligados, porque substituem painéis do Windows: ligue em **Configurações → Windows**. As outras combinações com `Win` continuam iguais, como a captura em `Win` `Shift` `S`.
+`Win` `A`, `Win` `N` e `Win` `W` começam desligados, porque substituem painéis do Windows: ligue em **Configurações → Windows**. Copiados, captura e encaixe também começam desligados, cada um na sua página. As outras combinações com `Win` continuam iguais, como `Win` com as setas.
 
 > [!TIP]
 > Com mais de uma tela, cada uma ganha o seu dock, com os mesmos apps. Pra ter só na principal, desligue **Configurações → Dock → Em todas as telas**.
@@ -187,7 +223,7 @@ No lugar do Explorer, ele recebe também as pastas que outros programas abrem e 
 
 Faz o dia a dia inteiro: copiar, mover, renomear, Lixeira, desfazer, arrastar entre janelas e programas, menu do Windows com os programas instalados, formatar e ejetar. O acesso rápido e os recentes são os do próprio Windows, então os dois mostram sempre a mesma coisa. Uma pasta com 100 mil arquivos abre em cerca de 0,2 segundo.
 
-O `Espaço` mostra o arquivo sem abrir programa nenhum: foto, vídeo, música, PDF, texto e fonte. ZIP, RAR e 7z abrem como pasta, com ou sem senha, e dá pra extrair e criar ZIP e 7z. A busca entra nas pastas de dentro, a Lixeira e a Rede têm a própria página, e a janela divide em dois painéis.
+O `Espaço` mostra o arquivo sem abrir programa nenhum: foto, vídeo, música, PDF, texto e fonte. ZIP, RAR e 7z abrem como pasta, com ou sem senha, e dá pra extrair e criar ZIP e 7z. A busca entra nas pastas de dentro, ou no PC inteiro a partir do Início, a Lixeira e a Rede têm a própria página, e a janela divide em dois painéis.
 
 Substituir um arquivo só troca o antigo depois que a cópia nova está inteira, e mover entre discos só apaga a origem depois de conferir. O plano e as regras estão em [`docs/acervo.md`](docs/acervo.md).
 
@@ -224,6 +260,15 @@ Nada é injetado em outros programas, e tudo volta ao normal.
 | Balões calados | modo de foco "só alarmes", interface interna `IQuietHoursSettings`. Os que o app marca como urgentes o Windows ainda mostra | ao sair pelo Vitral ou desligar a opção |
 | Clique e botões das notificações | lê o endereço dela no banco de notificações do Windows (`wpndatabase.db`, só leitura) e entrega ao app, como o Windows faria | não muda nada |
 | Win sozinho, Win + S, Win + Q, Win + A, Win + N e Win + W | gancho de teclado só para essas, desligado em tela cheia | ao desligar a opção ou fechar o Vitral |
+| Win + V | o mesmo gancho de teclado. O histórico é nosso, cifrado para o seu usuário (DPAPI), e o do Windows continua como estava. Senha que o gerenciador marca como secreta não entra | ao desligar a opção ou fechar o Vitral |
+| Win + Shift + S e Print Screen | o mesmo gancho de teclado. A foto sai pela GDI, e o texto é lido pelo leitor do próprio Windows, sem internet | ao desligar a opção ou fechar o Vitral |
+| Procurar no PC inteiro | lê os nomes das pastas uma vez e depois acompanha pelo diário do disco (USN), só leitura e sem administrador. O botão "Ler agora", opcional, lê a tabela de nomes do disco (MFT) como administrador, uma vez só, com a sua aprovação | ao desligar a opção, e a lista é apagada |
+| Pulso | lê os processos e os contadores do Windows. Encerrar programa de administrador, mexer em serviço e na inicialização de todas as contas pede a aprovação do Windows a cada vez. O modo administrador, desligado de fábrica, instala um serviço em `Program Files` que só roda com o Pulso aberto | "Desligar" tira o serviço, e a desinstalação também; ao desligar a opção, o `Ctrl + Shift + Esc` volta a ser do Windows. O histórico fica em `%LOCALAPPDATA%` até você apagar |
+| Mural | uma janela dentro da do Windows, abaixo dos ícones, o vídeo decodificado na placa de vídeo pelo Media Foundation e as cenas desenhadas com Direct3D 11, em qualquer placa. Os do Wallpaper Engine são só lidos da pasta da Steam, e as cenas usam também os shaders da instalação dele, que precisa estar no PC: nada disso vem com o Vitral. Os roteiros das cenas rodam num motor de JavaScript isolado, sem disco nem rede. Quem tem o RivaTuner pode pôr o Vitral entre os ignorados dele, com a sua aprovação | ao desligar a opção ou fechar o Vitral, volta o papel de parede do Windows. O arquivo na pasta do RivaTuner fica |
+| Gravação de tela | `Windows.Graphics.Capture` para a imagem, WASAPI para o som, e o codificador da placa de vídeo ou do Windows para o MP4 | não muda nada |
+| Encaixe de janelas | ouve quando uma janela começa a ser arrastada ou aparece, e muda o lugar dela com `SetWindowPos`. Com o mouse no botão de maximizar, esconde o menu de divisões do Windows e mostra o nosso | ao desligar a opção ou fechar o Vitral. As janelas ficam onde estão |
+| Responder pela ilha | entrega o texto ao receptor que o próprio app registrou no Windows, como o balão dele faria | não muda nada |
+| Volume e saída de cada app | Core Audio, o mesmo do mixer do Windows. A saída por app usa a interface interna `AudioPolicyConfig` | a saída por app o Windows guarda: escolha "A mesma do Windows" no painel |
 | Luz noturna | registro `bluelightreductionstate`, sem API pública | é o mesmo botão do Windows |
 | Topo e base da tela (barra de cima ou dock sempre visíveis) | espaço reservado do mesmo jeito que a barra de tarefas (`SHAppBarMessage`) | ao desligar a opção ou fechar o Vitral |
 | Barra de tarefas (ocultar ou esconder) | `ABM_SETSTATE` e `ShowWindow` | ao trocar a opção ou fechar o Vitral. Se ele travar, uma segunda cópia dele, que só espera por isso, devolve a barra |
@@ -245,7 +290,10 @@ O navegador embutido é um processo à parte e pode ser derrubado por programa q
 - O Vitral não tem servidor, conta nem telemetria. Preferências, notas e temas ficam em `%APPDATA%\dev.vitral.app`.
 - Saem do PC só a coordenada arredondada (~1 km) pro **Open-Meteo**, pra previsão, e pro **OpenStreetMap**, pro nome da cidade, se a localização for automática. Também sai o texto digitado na busca de cidade.
 - Um arquivo aberto de dentro de um ZIP, RAR ou 7z vira uma cópia em `%TEMP%\Vitral`, apagada na próxima vez que o Vitral abre. A senha de um compactado fica só na memória.
-- As **notificações** são lidas do Windows só pra mostrar na tela. Não são gravadas nem enviadas.
+- Os **copiados** ficam em `%APPDATA%\dev.vitral.app\copiados`, cifrados para o seu usuário do Windows (DPAPI). Dá pra apagar tudo, dizer por quantos dias guardar e quais apps ignorar.
+- A **lista de arquivos** da busca tem só nomes, fica em `%LOCALAPPDATA%\dev.vitral.app\indice` e não sai do PC.
+- A **arrumação das janelas** guarda o app, o título e o lugar de cada uma em `lugares.json`, na mesma pasta das preferências, só quando você clica em guardar. O lugar de cada app é gravado quando você encaixa uma janela dele.
+- As **notificações** são lidas do Windows só pra mostrar na tela. Não são gravadas nem enviadas. A resposta que você escreve vai direto para o app, e não fica guardada.
 - O **gancho de teclado** só age nas combinações da tabela acima. Ele não guarda o que você digita e fica desligado em tela cheia.
 - Roda sem administrador. Com um programa aberto **como administrador** na frente, os atalhos voltam a ser os do Windows, porque ele não deixa outro app ler o teclado ali.
 - Algumas partes usam interfaces internas do Windows, como o não perturbe, a luz noturna e a bandeja. Se a Microsoft mudar essas interfaces, elas podem parar.
@@ -267,6 +315,7 @@ Windows 11 Pro (build 26300), com dois monitores. **Ainda não testei com jogos 
 <img src="docs/icons/coracao.svg" width="20" alt="">
 
 - **[Tauri](https://tauri.app)** e **[windows-rs](https://github.com/microsoft/windows-rs)** (MIT / Apache 2.0): as janelas e o acesso ao Windows.
+- **[Mixi](https://github.com/Everteson/mixi)** (MIT), do mesmo autor: o motor do volume por app.
 - **[Vue](https://vuejs.org)** e **[Vite](https://vite.dev)** (MIT): as telas.
 - **[Open-Meteo](https://open-meteo.com)** (CC BY 4.0) e **[OpenStreetMap](https://www.openstreetmap.org/copyright)** (ODbL): previsão do tempo e nome das cidades.
 - **[Jersey 10](https://fonts.google.com/specimen/Jersey+10)** e **[VT323](https://fonts.google.com/specimen/VT323)** (SIL OFL 1.1): as fontes do tema Pixel.
@@ -280,4 +329,4 @@ Projeto pessoal, sem venda e sem ligação com a Microsoft. O tema Frieren é um
 
 ## Licença
 
-[MIT](LICENSE). Use, modifique e compartilhe à vontade.
+[MIT](LICENSE). Use, modifique e compartilhe à vontade. A leitura da temperatura do processador usa um módulo do [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules), sem mudança e com licença própria (LGPL 2.1), em [`src-tauri/modulos`](src-tauri/modulos/LEIA-ME.md).

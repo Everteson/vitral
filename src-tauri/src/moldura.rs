@@ -17,6 +17,8 @@ const WM_NCUAHDRAWFRAME: u32 = 0xAF;
 pub enum Modo {
     /// Painel e configurações: recebem o teclado.
     Comum,
+    /// Comum, mas a pessoa puxa a borda para mudar o tamanho.
+    Estica,
     /// Clicar nela não tira o foco do que você está usando.
     SemFoco,
     /// Sem foco, e não sai do topo da tela.
@@ -51,9 +53,9 @@ unsafe extern "system" fn mensagem(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _i
         WM_NCACTIVATE => DefSubclassProc(h, msg, wp, LPARAM(-1)),
         WM_STYLECHANGING => {
             let e = &mut *(lp.0 as *mut STYLESTRUCT);
-            if wp.0 as i32 == GWL_STYLE.0 { e.styleNew = e.styleNew & !MOLDURA | WS_POPUP.0 }
+            if wp.0 as i32 == GWL_STYLE.0 { e.styleNew = e.styleNew & !MOLDURA | WS_POPUP.0 | if modo == Modo::Estica as usize { WS_THICKFRAME.0 } else { 0 } }
             // Ferramenta, e não app: sem isso ela ganha um ícone na barra quando o Explorer reinicia.
-            if modo != Modo::Comum as usize && wp.0 as i32 == GWL_EXSTYLE.0 { e.styleNew = e.styleNew & !WS_EX_APPWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 }
+            if modo != Modo::Comum as usize && modo != Modo::Estica as usize && wp.0 as i32 == GWL_EXSTYLE.0 { e.styleNew = e.styleNew & !WS_EX_APPWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 }
             DefSubclassProc(h, msg, wp, lp)
         }
         // Ao reservar o topo para a barra, o Explorer empurra as outras janelas para baixo. A tela principal começa sempre no zero.

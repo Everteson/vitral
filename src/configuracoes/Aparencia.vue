@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { config, mudar } from "../config";
 import Icone from "../Icone.vue";
 import { temaCriar, temasPasta } from "../ponte";
@@ -19,6 +19,11 @@ async function criar() {
     await carregarTodos(); await mudar({ tema: id }); await temasPasta(id);
   } catch (e) { erro.value = `Não criei: ${e}`; }
 }
+const sobreIcones = computed(() => ({
+  originais: "Como cada app fez o dele.",
+  estilo: "No tema de pixel eles viram pixel art, com as próprias cores. Nos outros ficam como são.",
+  tema: "Todos pintados com as duas cores do tema.",
+})[config.value.icones] + " Para trocar um só, clique nele com o botão direito, no dock.");
 </script>
 
 <template>
@@ -32,7 +37,7 @@ async function criar() {
     </button>
   </div>
 
-  <Escolha class="icones-apps" nome="Ícones dos apps" sobre="No dock, na bandeja, no Iniciar e no dashboard." :valor="config.icones" :opcoes="[{ id: 'originais', nome: 'Originais' }, { id: 'tema', nome: 'Cores do tema' }]" @trocar="(icones) => mudar({ icones })" />
+  <Escolha class="icones-apps" nome="Ícones dos apps" :sobre="sobreIcones" :valor="config.icones" :opcoes="[{ id: 'originais', nome: 'Originais' }, { id: 'estilo', nome: 'Estilo do tema' }, { id: 'tema', nome: 'Cores do tema' }]" @trocar="(icones) => mudar({ icones })" />
 
   <h3>Criar um tema</h3>
   <div class="grupo">

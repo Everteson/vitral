@@ -46,7 +46,7 @@ pub fn beira(l: Lado, c: &Config) -> Beira {
 pub struct Tela { pub id: isize, pub toda: RECT, pub util: RECT, pub dpi: u32 }
 impl Tela { pub fn escala(&self) -> f64 { self.dpi as f64 / 96.0 } }
 static TELAS: Mutex<Vec<Tela>> = Mutex::new(vec![]);
-fn ler_telas() -> Vec<Tela> {
+pub fn ler_telas() -> Vec<Tela> {
     unsafe extern "system" fn uma(m: HMONITOR, _: HDC, _: *mut RECT, l: LPARAM) -> windows::core::BOOL {
         let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         let (mut x, mut y) = (96, 96);
@@ -64,6 +64,8 @@ fn reler_telas() -> bool { let v = ler_telas(); if v.is_empty() { return false }
 /// A tela em que ela mora.
 pub fn tela(l: Lado) -> Option<Tela> { let t = TELAS.lock().unwrap(); t.get(match l { Topo | Dock => 0, Outro(k) => 1 + k as usize }).copied() }
 
+/// A tela em que este ponto está, ou a principal.
+pub fn da_vez(p: POINT) -> Tela { let t = ler_telas(); t.iter().find(|t| p.x >= t.toda.left && p.x < t.toda.right && p.y >= t.toda.top && p.y < t.toda.bottom).or(t.first()).copied().unwrap_or(Tela { id: 0, toda: RECT { left: 0, top: 0, right: 1920, bottom: 1080 }, util: RECT { left: 0, top: 0, right: 1920, bottom: 1040 }, dpi: 96 }) }
 static JANELAS: [AtomicIsize; QUANTOS] = [const { AtomicIsize::new(0) }; QUANTOS];
 pub fn janela(l: Lado) -> Option<HWND> { Some(JANELAS[l.n()].load(Relaxed)).filter(|h| *h != 0).map(|h| HWND(h as _)) }
 pub fn janelas() -> impl Iterator<Item = HWND> { Lado::TODOS.into_iter().filter_map(janela) }

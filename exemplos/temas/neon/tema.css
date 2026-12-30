@@ -1,0 +1,47 @@
+/* Rua molhada de madrugada: vidro quase preto e um tubo de neon na borda, do ciano ao magenta. */
+[data-tema="neon"] {
+  --fonte-titulo: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --peso-titulo: 600;
+  --sombra-texto: 0 1px 3px #02030acc;
+
+  --texto: #f2f7ff;
+  --texto-2: #bccbe8;
+  --apagado-texto: #7f8db080;
+  --ligado: #3df0ff;
+  --no-ligado: #04161c;
+  --alerta: #ff6b9a;
+  --cor-cpu: #3df0ff;
+  --cor-mem: #b48cff;
+  --cor-disco: #ffb454;
+  --cor-rede: #5cf2b0;
+  --cor-gpu: #ff5fd2;
+  --icone-escuro: #3a1a5e;
+  --icone-claro: #7ff5ff;
+  --menu-fundo: #0d1022f7;
+
+  --botao: #7fb4ff1f;
+  --botao-foco: #ff4fd84d;
+  --campo: #7fb4ff14;
+  --apagado: #6f86c44d;
+  --separador: #3df0ff2e;
+
+  --raio-painel: 14px;
+  --raio-campo: 9px;
+  --raio-capa: 10px;
+
+  --placa: linear-gradient(165deg, #0b1024d6, #0c0818e0);
+  --placa-media: linear-gradient(165deg, #0b1024d6, #0c0818e0);
+  --placa-cheia: linear-gradient(165deg, #0b1024eb, #0c0818f0);
+  --placa-fio: linear-gradient(120deg, #3df0ff, #3df0ff66 30%, #ff4fd866 68%, #ff4fd8);
+}
+
+/* O tubo aceso clareia a placa por dentro: ciano de um lado, magenta do outro. */
+[data-tema="neon"] .placa:not(.amostra *)::before { inset: 0; border-radius: inherit; box-shadow: inset 7px 7px 16px -9px #3df0ffa6, inset -7px -7px 16px -9px #ff4fd8a6 }
+
+/* Letreiro. */
+[data-tema="neon"] :is(.coluna, .dash) .placa h1, [data-tema="neon"] .config :is(h2, nav header) { text-shadow: 0 0 9px #3df0ff8c }
+
+[data-tema="neon"] .onda i.passou { background: linear-gradient(#ff4fd8, #3df0ff) }
+[data-tema="neon"] .mini .linha b { background: linear-gradient(90deg, #3df0ff, #ff4fd8) }
+[data-tema="neon"] .cheio { background: linear-gradient(150deg, #7ff5ff, #3dd6ff) }
+[data-tema="neon"] .avisos .quantos { background: #ff8fe4; color: #2a0622 }

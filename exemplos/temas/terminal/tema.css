@@ -1,0 +1,60 @@
+/* Painel de nave em campanha: chapa escura com dois cantos cortados, amarelo de sinalização e listra de perigo só no que pede atenção. */
+[data-tema="terminal"] {
+  --fonte: Bahnschrift, "Segoe UI", sans-serif;
+  --fonte-titulo: Bahnschrift, "Segoe UI", sans-serif;
+  --peso-titulo: 600;
+  --letra: 13px;
+  --letra-2: 12px;
+  --letra-titulo: 14px;
+  --sombra-texto: none;
+
+  --texto: #f1efe4;
+  --texto-2: #b4b8ab;
+  --apagado-texto: #787d72;
+  --ligado: #ffd21f;
+  --no-ligado: #17180f;
+  --alerta: #ff7a4d;
+  --cor-cpu: #ffd21f;
+  --cor-mem: #7fb8d8;
+  --cor-disco: #ff9a4d;
+  --cor-rede: #8fcf7a;
+  --cor-gpu: #e58a8a;
+  --icone-escuro: #2f332c;
+  --icone-claro: #ffe27a;
+  --menu-fundo: #22251f;
+
+  --botao: #30342c;
+  --botao-foco: #4a4e3a;
+  --campo: #252822;
+  --apagado: #4b5046;
+  --separador: #3b3f37;
+
+  --raio-painel: 0px;
+  --raio-campo: 0px;
+  --raio-botao: 0px;
+  --raio-chave: 0px;
+  --raio-dia: 0px;
+  --raio-capa: 0px;
+
+  /* A moldura tem 3px: aço, com a plaquinha amarela no começo do lado de cima. */
+  --placa: linear-gradient(#ffd21f, #ffd21f) 16px 0 / 40px 3px no-repeat, #4d5247;
+  --placa-media: linear-gradient(#ffd21f, #ffd21f) 16px 0 / 40px 3px no-repeat, #4d5247;
+  --placa-cheia: linear-gradient(#ffd21f, #ffd21f) 16px 0 / 40px 3px no-repeat, #4d5247;
+  --placa-dentro: repeating-linear-gradient(#ffffff05 0 1px, transparent 1px 4px), linear-gradient(#1d201a, #161813);
+  --placa-fio: none;
+  --placa-recorte: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --perigo: repeating-linear-gradient(-45deg, #ffd21f 0 6px, #17180f 6px 12px);
+}
+
+/* Títulos de painel, em maiúsculas. */
+[data-tema="terminal"] :is(.coluna, .dash) .placa h1, [data-tema="terminal"] .config :is(h2, nav header) { text-transform: uppercase }
+
+/* A listra de perigo: notificação, recado na ilha e microfone mudo. */
+[data-tema="terminal"] .avisos .aviso { background: var(--perigo) 0 0 / 4px 100% no-repeat, var(--campo) }
+[data-tema="terminal"] .recado-caixa::before { content: ""; position: absolute; left: 20px; right: 20px; bottom: 5px; height: 4px; background: var(--perigo) }
+[data-tema="terminal"] .microfone.mudo::before { background: linear-gradient(#161813, #161813) center / calc(100% - 8px) calc(100% - 8px) no-repeat, var(--perigo) }
+
+/* Barras em blocos, como medidor de painel. */
+[data-tema="terminal"] .onda i { border-radius: 0 }
+[data-tema="terminal"] .onda i.passou { background: #ffd21f }
+[data-tema="terminal"] .mini .linha b { background: #ffd21f }

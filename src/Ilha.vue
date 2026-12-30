@@ -2,12 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Capa from "./Capa.vue";
 import { animarVidro, estiloDe } from "./cartoes";
-import Icone from "./Icone.vue";
+import Icone, { type NomeIcone } from "./Icone.vue";
 import ImagemApp from "./ImagemApp.vue";
 import { icones, pedirIcone } from "./icones";
 import { usarMusica } from "./musica";
 import { config } from "./config";
-import { avisoAbrir, avisoFechar, micLer, micMudar, ondaLigar, ouvir, painelAlternar, type Aviso, type Microfone, type Musica } from "./ponte";
+import Responder from "./Responder.vue";
+import { avisoAbrir, avisoFechar, ilhaEscrever, micLer, micMudar, ondaLigar, ouvir, painelAlternar, type Aviso, type Medidor, type Microfone, type Musica } from "./ponte";
 import { tema } from "./temas";
 import Tocador from "./Tocador.vue";
 
@@ -22,18 +23,22 @@ const aviso = ref(false);
 const fila = ref<Aviso[]>([]);
 /** Fica com o último texto enquanto a ilha encolhe, para não esvaziar no meio da animação. */
 const recado = ref<Aviso>();
-const hora = ref("");
+/** Um atalho mexeu no som: mostra o quanto, por um instante. */
+const medidor = ref<Medidor>(), medindo = ref(false);
+function mediu(m: Medidor) { medidor.value = m; medindo.value = true; clearTimeout(medidaBate); medidaBate = window.setTimeout(() => (medindo.value = false), 1600); }
+const hora = ref(""), escrevendo = ref(false);
 const larguraMini = ref(140);
 const mini = ref<HTMLElement>();
-let micBate = 0, relogio = 0, saindo = 0, avisando = 0, passando = 0, faixa = "";
+let micBate = 0, relogio = 0, saindo = 0, avisando = 0, passando = 0, medidaBate = 0, faixa = "";
 
 const barraFixa = computed(() => config.value.topo.ligada && config.value.topo.fixa);
-const visivel = computed(() => !config.value.ilha.retratil || barraFixa.value || perto.value || aviso.value || aberta.value || fila.value.length > 0);
+const visivel = computed(() => !config.value.ilha.retratil || barraFixa.value || perto.value || aviso.value || aberta.value || medindo.value || fila.value.length > 0);
 /** O recado passa na frente do player, e o player volta depois. */
-const modo = computed(() => (fila.value.length ? "recado" : aberta.value ? "aberta" : "mini"));
+const modo = computed(() => (fila.value.length ? "recado" : medindo.value ? "medidor" : aberta.value ? "aberta" : "mini"));
+const temCampo = computed(() => fila.value[0]?.campo != null);
 const cartao = computed(() => {
   const { raioAberta, raioFechada } = tema.value;
-  const [w, h, r] = { mini: [larguraMini.value, 36, raioFechada], aberta: [440, 138, raioAberta], recado: [400, fila.value[0]?.acoes.length ? 112 : 72, raioAberta] }[modo.value];
+  const [w, h, r] = { mini: [larguraMini.value, 36, raioFechada], medidor: [300, 44, raioFechada], aberta: [440, 138, raioAberta], recado: [400, 72 + (fila.value[0]?.acoes.length ? 40 : 0) + (temCampo.value ? 40 : 0), raioAberta] }[modo.value];
   return { x: Math.round((JANELA - w) / 2), y: visivel.value ? TOPO : -h - TOPO, w, h, r };
 });
 /** O microfone acompanha a barra de cima: não vem junto quando a ilha aparece só para avisar algo. */
@@ -70,13 +75,30 @@ const abrir = () => { if (temMusica.value) aberta.value = true; else void painel
 function aproximar(chegou: boolean) {
   clearTimeout(saindo);
   if (chegou) { perto.value = true; clearTimeout(passando); return; }
-  if (fila.value.length && !fila.value[0].espera) contar(1500);
+  if (fila.value.length && !fila.value[0].espera) contar(resposta.value?.escrito() ? 30000 : 1500);
   saindo = window.setTimeout(() => { perto.value = false; aberta.value = false; }, 700);
 }
 
-function contar(ms: number) { clearTimeout(passando); passando = window.setTimeout(() => fila.value.shift(), ms); }
+/** Enquanto a pessoa escreve, nada passa na frente nem some. */
+const resposta = ref<InstanceType<typeof Responder>>();
+let largou = 0;
+function escrever(tem: boolean) {
+  clearTimeout(largou);
+  if (tem && escrevendo.value) return;
+  // Ao trazer o teclado para a ilha, o campo perde o foco por um instante e recupera.
+  if (!tem) { largou = window.setTimeout(() => { if (!document.hasFocus() || !document.activeElement?.matches(".responder input")) parou(); }, 200); return; }
+  pegou(true);
+}
+const parou = () => pegou(false);
+function pegou(tem: boolean) {
+  escrevendo.value = tem;
+  void ilhaEscrever(tem);
+  if (tem) clearTimeout(passando); else if (fila.value.length) contar(resposta.value?.escrito() ? 30000 : 4000);
+}
+function respondeu() { fila.value.shift(); }
+function contar(ms: number) { if (escrevendo.value) return; clearTimeout(passando); passando = window.setTimeout(() => fila.value.shift(), ms); }
 /** O ícone do menu Iniciar é maior e mais nítido que o que vem no aviso, que fica de reserva. */
-function chegouRecado(a: Aviso) { void pedirIcone(a.appId); fila.value.push(a); }
+function chegouRecado(a: Aviso) { if (a.appId) void pedirIcone(a.appId); fila.value.push(a); }
 function abrirRecado(qual?: number) { const a = fila.value.shift(); if (a) void avisoAbrir(a.id, qual).catch(() => 0); }
 /** O aviso sumiu do Windows. O comum já some sozinho; o que esperava a pessoa não tem mais o que esperar. */
 function saiuRecado(ids: number[]) { fila.value = fila.value.filter((a) => !a.espera || !ids.includes(a.id)); }
@@ -88,7 +110,7 @@ watch(() => [fila.value[0]?.id, fila.value.length > 1], () => {
   const a = fila.value[0];
   // Um minuto é mais do que qualquer ligação toca. Passou disso, o app esqueceu o aviso ali.
   if (a.espera) return contar(60000);
-  if (!perto.value) contar(fila.value.length > 1 ? 3000 : a.importante || a.acoes.length ? 10000 : 6000);
+  if (!perto.value) contar(fila.value.length > 1 ? 3000 : a.importante || a.acoes.length || a.campo != null ? 10000 : 6000);
 }, { flush: "sync" });
 
 const cartoes = computed(() => [cartao.value, cartaoMic.value]);
@@ -99,12 +121,14 @@ const medida = new ResizeObserver(() => { if (mini.value) larguraMini.value = Ma
 onMounted(() => {
   if (mini.value) medida.observe(mini.value);
   ouvir("perto", aproximar);
+  void ilhaEscrever(false);
+  ouvir("medidor", mediu);
   ouvir("recado", chegouRecado);
   ouvir("recado-saiu", saiuRecado);
   relogio = window.setInterval(passarHora, 1000);
   passarHora();
 });
-onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterval(micBate); clearTimeout(saindo); clearTimeout(avisando); clearTimeout(passando); });
+onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterval(micBate); clearTimeout(saindo); clearTimeout(avisando); clearTimeout(passando); clearTimeout(medidaBate); });
 </script>
 
 <template>
@@ -126,14 +150,17 @@ onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterv
       <Tocador :musica="musica!" :capa="capa" :posicao="posicao" :progresso="progresso" :ativa="aberta" @mover="mover" />
     </section>
 
-    <section class="recado-caixa" :class="{ 'com-botoes': recado?.acoes.length }" :inert="modo !== 'recado'" aria-live="polite">
+    <section class="medidor" :inert="modo !== 'medidor'" aria-live="polite"><template v-if="medidor"><Icone :nome="medidor.icone as NomeIcone" :tamanho="18" /><b>{{ medidor.nome }}</b><template v-if="medidor.valor !== null"><span><i :style="{ transform: `scaleX(${medidor.valor})` }" /></span><small>{{ Math.round(medidor.valor * 100) }}</small></template><small v-else>{{ medidor.texto }}</small></template></section>
+
+    <section class="recado-caixa" :class="{ 'com-botoes': recado?.acoes.length || recado?.campo != null }" :style="{ height: `${72 + (recado?.acoes.length ? 40 : 0) + (recado?.campo != null ? 40 : 0)}px` }" :inert="modo !== 'recado'" aria-live="polite">
       <template v-if="recado">
         <button class="ler" :title="`Abrir ${recado.app}`" @click="abrirRecado()">
-          <ImagemApp v-if="icones.get(recado.appId) ?? recado.icone" :src="icones.get(recado.appId) ?? recado.icone" :tamanho="32" /><Icone v-else nome="aviso" :tamanho="26" />
+          <img v-if="recado.foto" class="foto-recado" :src="recado.foto" alt="" /><ImagemApp v-else-if="icones.get(recado.appId) ?? recado.icone" :src="icones.get(recado.appId) ?? recado.icone" :tamanho="32" /><Icone v-else nome="aviso" :tamanho="26" />
           <span><small>{{ recado.app }}<template v-if="fila.length > 1">, mais {{ fila.length - 1 }}</template></small><b>{{ recado.titulo || recado.app }}</b><i>{{ recado.texto }}</i></span>
         </button>
         <button class="tirar" aria-label="Dispensar" @click="dispensarRecado"><Icone nome="fechar" :tamanho="12" /></button>
         <div v-if="recado.acoes.length" class="botoes-recado"><button v-for="(a, n) in recado.acoes" :key="n" :title="a" @click="abrirRecado(n)">{{ a }}</button></div>
+        <div v-if="recado.campo != null" class="botoes-recado"><Responder ref="resposta" :key="recado.id" :aviso="recado" @foco="escrever" @enviada="respondeu" /></div>
       </template>
     </section>
   </main>
@@ -159,24 +186,32 @@ onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterv
 .mini .linha { position: absolute; left: 18px; right: 18px; bottom: 4px; height: 2px; border-radius: 1px; overflow: hidden; background: #ffffff24 }
 .mini .linha b { display: block; height: 100%; background: var(--texto); transform-origin: left }
 .relogio-mini { flex: none; width: auto; margin-right: -8px; padding: 0 8px; height: 24px; font-variant-numeric: tabular-nums; border-radius: var(--raio-chave) }
-:is(.modo-aberta, .modo-recado) .mini { opacity: 0; transition-delay: 0s }
+:is(.modo-aberta, .modo-recado, .modo-medidor) .mini { opacity: 0; transition-delay: 0s }
 
 .player { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 440px; opacity: 0; transition: opacity 0.14s }
 .modo-aberta .player { opacity: 1; transition: opacity 0.28s 0.12s }
+.medidor { position: absolute; top: 0; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px; width: 300px; height: 44px; padding: 0 18px; opacity: 0; transition: opacity 0.14s }
+.modo-medidor .medidor { opacity: 1; transition: opacity 0.2s 0.08s }
+.medidor svg { flex: none }
+.medidor b { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--letra); font-weight: 600 }
+.medidor span { flex: 1 1 0; height: 5px; border-radius: 3px; overflow: hidden; background: var(--apagado) }
+.medidor i { display: block; height: 100%; background: var(--ligado); transform-origin: left; transition: transform 0.12s }
+.medidor small { flex: none; font-size: var(--letra-2); color: var(--texto-2); font-variant-numeric: tabular-nums }
 .recado-caixa { position: absolute; top: 0; left: 50%; translate: -50% 0; display: flex; align-items: center; width: 400px; height: 72px; padding: 0 10px 0 0; opacity: 0; transition: opacity 0.14s }
 .modo-recado .recado-caixa { opacity: 1; transition: opacity 0.28s 0.12s }
 .recado-caixa .ler { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; width: auto; height: 100%; padding: 0 8px 0 16px; background: none; border-radius: 0; box-shadow: none }
 .recado-caixa .ler:active { scale: 1 }
 .recado-caixa .ler > :is(img, svg) { flex: none }
+.recado-caixa .foto-recado { max-width: 84px; max-height: 50px; border-radius: 6px; box-shadow: 0 1px 6px #00000066 }
 .recado-caixa span { flex: 1; min-width: 0; line-height: 1.3 }
 .recado-caixa :is(small, b, i) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-style: normal }
 .recado-caixa small { font-size: var(--letra-2); color: var(--texto-2) }
 .recado-caixa b { font-size: var(--letra); font-weight: 600 }
 .recado-caixa i { font-size: var(--letra); color: var(--texto-2) }
 .recado-caixa .tirar { flex: none }
-.recado-caixa.com-botoes { flex-wrap: wrap; height: 112px }
+.recado-caixa.com-botoes { flex-wrap: wrap; align-content: flex-start }
 .recado-caixa.com-botoes .ler { height: 68px }
 .botoes-recado { display: flex; gap: 6px; width: 100%; padding: 0 6px 0 16px }
-.botoes-recado button { flex: 1; min-width: 0; height: 32px; border-radius: var(--raio-campo); background: var(--botao); padding: 0 10px; overflow: hidden; font-size: var(--letra); white-space: nowrap; text-overflow: ellipsis }
-.botoes-recado button:hover { background: var(--botao-foco) }
+.botoes-recado > button { flex: 1; min-width: 0; height: 32px; border-radius: var(--raio-campo); background: var(--botao); padding: 0 10px; overflow: hidden; font-size: var(--letra); white-space: nowrap; text-overflow: ellipsis }
+.botoes-recado > button:hover { background: var(--botao-foco) }
 </style>

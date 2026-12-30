@@ -1,0 +1,13 @@
+{
+  "nome": "Neon da chuva",
+  "autor": "Vitral",
+  "base": "vidro",
+  "comVidro": true,
+  "forca": 0.9,
+  "raioFechada": 16,
+  "raioAberta": 18,
+  "raioPainel": 14,
+  "icones": "liso",
+  "capaPixel": false,
+  "degraus": 0
+}

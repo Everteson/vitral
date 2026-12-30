@@ -54,7 +54,14 @@ Regras da cópia:
 - [x] Lixeira (ver, espiar, restaurar, apagar e esvaziar) e Rede
 - [x] Dois painéis
 - [x] Histórico da velocidade ao copiar, como no Windows
-- [ ] Índice de nomes do PC todo, usado também pela busca do Iniciar. Sem ele, procurar num HD inteiro ainda demora
+- [x] Índice de nomes do PC todo, usado também pela busca do Iniciar. Com ele, procurar em `F:\PROGRAMAS` caiu de mais de 50 segundos para 0,1
+
+Como a busca no PC inteiro funciona:
+- A primeira leitura passa por todas as pastas. No PC de teste, com 1,7 milhão de arquivos, levou 10 segundos com o disco na memória; um HD frio pode levar alguns minutos.
+- Quem quiser aprova a leitura rápida, em Configurações > Acervo. O Vitral se abre outra vez como administrador, só para ler a tabela de nomes do NTFS (MFT), manda os nomes por um cano e fecha. Esse ajudante não grava nada nem recebe ordens, e o Vitral de sempre continua sem permissão. A lista de antes só sai quando a nova chega inteira. Pasta perto da raiz que a conta não pode abrir continua fechada na lista.
+- Depois, quem avisa o que mudou é o diário do NTFS (USN), lido sem administrador. O aviso não traz o nome, só a pasta, e ela é lida de novo. Se o Vitral ficou fechado, ele recupera o que perdeu ao abrir; se o diário já passou, lê o disco outra vez.
+- A lista fica no disco e é aberta mapeada, então quase não pesa na memória. Ela guarda nomes, e o tamanho e a data vêm do disco na hora de mostrar.
+- Sem a lista ligada, ou num disco sem NTFS, a busca anda pelas pastas como antes.
 
 Regras dos compactados:
 - Nome de dentro que aponta para fora da pasta (`..`, `C:`) não é extraído, e a pessoa é avisada.
@@ -84,7 +91,7 @@ Mapa feito em 2026-12-27, com o Explorer do Windows 11 como gabarito. A coluna d
 | **Discos** | espaço livre, formatar e ejetar | mapear unidade de rede (depois) |
 | **Ver** | lista, grade, ordem por coluna, ocultos, final do nome, painel de detalhes, dois painéis | tamanhos de ícone, agrupar, escolher e esticar colunas (depois) |
 | **Marcar** | teclado, laço, Ctrl e Shift | inverter seleção, caixinhas (depois) |
-| **Procurar** | filtro na pasta, e busca nas pastas de dentro | índice do PC todo (depois) |
+| **Procurar** | filtro na pasta, e busca nas pastas de dentro | no PC inteiro, a partir do Início |
 | **Compactados** | abrir como pasta, extrair, criar ZIP e 7z | |
 | **Lixeira** | ver, restaurar, apagar e esvaziar | |
 | **Rede e celular** | computadores da rede, e caminho `\\servidor\pasta` digitado | celular por cabo continua no Explorer |

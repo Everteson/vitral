@@ -52,15 +52,27 @@ pub fn criar(raiz: &Path, nome: &str, base: &str, ficha: &serde_json::Value) -> 
     fs::write(p.join(FICHA), serde_json::to_string_pretty(ficha)? + "\n")?;
     Ok(id)
 }
-/// Na primeira vez, a pasta já nasce com os exemplos. Apagados depois, não voltam.
-fn primeira_vez(raiz: &Path) -> io::Result<()> {
-    if raiz.exists() { return Ok(()) }
+const EXEMPLOS: [(&str, &str, &str); 4] = [
+    ("frieren", include_str!("../../exemplos/temas/frieren/tema.json"), include_str!("../../exemplos/temas/frieren/tema.css")),
+    ("matte", include_str!("../../exemplos/temas/matte/tema.json"), include_str!("../../exemplos/temas/matte/tema.css")),
+    ("terminal", include_str!("../../exemplos/temas/terminal/tema.json"), include_str!("../../exemplos/temas/terminal/tema.css")),
+    ("neon", include_str!("../../exemplos/temas/neon/tema.json"), include_str!("../../exemplos/temas/neon/tema.css")),
+];
+/// Quais exemplos esta pasta já recebeu, para o apagado não voltar e o novo chegar em quem só atualizou.
+const RECEBIDOS: &str = ".exemplos";
+fn exemplos(raiz: &Path) -> io::Result<()> {
+    // Até a 0.6 não havia a lista: quem já tem a pasta recebeu os dois primeiros.
+    let ja = if raiz.exists() { fs::read_to_string(raiz.join(RECEBIDOS)).unwrap_or_else(|_| "frieren\nmatte".into()) } else { String::new() };
     guia(raiz)?;
-    for (id, ficha, css) in [("frieren", include_str!("../../exemplos/temas/frieren/tema.json"), include_str!("../../exemplos/temas/frieren/tema.css")), ("matte", include_str!("../../exemplos/temas/matte/tema.json"), include_str!("../../exemplos/temas/matte/tema.css"))] {
+    for (id, ficha, css) in EXEMPLOS.iter().filter(|e| !ja.lines().any(|x| x == e.0)) {
+        // Um tema da pessoa com o mesmo nome fica como está.
+        if raiz.join(id).exists() { continue }
         fs::create_dir_all(raiz.join(id))?;
         fs::write(raiz.join(id).join(FICHA), ficha)?;
         fs::write(raiz.join(id).join(ESTILO), css)?;
     }
+    let todos = EXEMPLOS.map(|e| e.0).join("\n");
+    if ja != todos { fs::write(raiz.join(RECEBIDOS), todos)? }
     Ok(())
 }
 /// O guia vai junto na pasta, para quem só tem o app instalado.
@@ -69,7 +81,7 @@ pub fn guia(raiz: &Path) -> io::Result<()> { fs::create_dir_all(raiz)?; fs::writ
 /// Avisa as telas quando um arquivo de tema muda, para quem está criando ver na hora.
 pub fn vigiar(app: AppHandle) {
     let Ok(raiz) = pasta(&app) else { return };
-    if let Err(e) = primeira_vez(&raiz) { eprintln!("temas: {e}") }
+    if let Err(e) = exemplos(&raiz) { eprintln!("temas: {e}") }
     let marca = move || -> Vec<(PathBuf, Option<SystemTime>)> {
         let mut v: Vec<_> = fs::read_dir(&raiz).into_iter().flatten().flatten().filter(|d| d.path().is_dir()).flat_map(|d| [FICHA, ESTILO].map(|n| { let p = d.path().join(n); let quando = fs::metadata(&p).and_then(|m| m.modified()).ok(); (p, quando) })).collect();
         v.sort();
@@ -92,11 +104,19 @@ mod testes {
     fn exemplos_vao_so_na_primeira_vez() {
         let p = std::env::temp_dir().join(format!("vitral-primeira-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
-        super::primeira_vez(&p).unwrap();
-        assert_eq!(super::ler(&p).iter().map(|t| (t.id.as_str(), t.erro.is_none())).collect::<Vec<_>>(), [("frieren", true), ("matte", true)]);
+        let nomes = || super::ler(&p).into_iter().map(|t| { assert!(t.erro.is_none(), "{}", t.id); t.id }).collect::<Vec<_>>();
+        super::exemplos(&p).unwrap();
+        assert_eq!(nomes(), ["frieren", "matte", "neon", "terminal"]);
         fs::remove_dir_all(p.join("frieren")).unwrap();
-        super::primeira_vez(&p).unwrap();
-        assert_eq!(super::ler(&p).len(), 1);
+        super::exemplos(&p).unwrap();
+        assert_eq!(nomes(), ["matte", "neon", "terminal"], "o apagado não volta");
+        // Quem vem da 0.6: sem a lista, com um tema próprio no nome de um exemplo.
+        for x in [".exemplos", "neon/tema.css"] { fs::remove_file(p.join(x)).unwrap() }
+        fs::write(p.join("neon/tema.css"), "[data-tema=\"neon\"] { --texto: #fff }").unwrap();
+        fs::remove_dir_all(p.join("terminal")).unwrap();
+        super::exemplos(&p).unwrap();
+        assert_eq!(nomes(), ["matte", "neon", "terminal"], "só os novos chegam");
+        assert!(fs::read_to_string(p.join("neon/tema.css")).unwrap().len() < 60, "o da pessoa fica");
         fs::remove_dir_all(&p).unwrap();
     }
     #[test]

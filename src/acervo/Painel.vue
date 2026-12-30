@@ -9,16 +9,16 @@ import { inteiro } from "./pasta";
 const props = defineProps<{ aba: Aba; nome: string }>();
 const emit = defineEmits<{ lugar: [e: MouseEvent, caminho: string]; arquivo: [e: MouseEvent, caminho: string]; item: [e: MouseEvent, i: number] }>();
 const itens = ref<InstanceType<typeof Itens>>(), caminho = computed(() => passo(props.aba).caminho), busca = computed(() => passo(props.aba).busca), achou = computed(() => (props.aba.pasta?.achados ? props.aba.pasta.n : 0));
-const vazio = computed(() => busca.value ? `Nada com "${busca.value}" aqui dentro.` : props.aba.filtro ? `Nada com "${props.aba.filtro}" nesta pasta.` : caminho.value === LIXEIRA ? "A Lixeira está vazia." : caminho.value === REDE ? "Nenhum PC apareceu na rede." : "Esta pasta está vazia.");
+const vazio = computed(() => busca.value ? `Nada com "${busca.value}" ${semPasta(caminho.value) ? "no PC inteiro" : "aqui dentro"}.` : props.aba.filtro ? `Nada com "${props.aba.filtro}" nesta pasta.` : caminho.value === LIXEIRA ? "A Lixeira está vazia." : caminho.value === REDE ? "Nenhum PC apareceu na rede." : "Esta pasta está vazia.");
 defineExpose({ tecla: (e: KeyboardEvent) => itens.value?.tecla(e) ?? false, focar: () => itens.value?.focar() });
 </script>
 
 <template>
   <section class="painel-acervo" @pointerdown.capture="atualId = aba.id">
-    <Inicio v-if="semPasta(caminho)" :key="caminho === PC ? 1 : 0" :aba="aba" @menu="(e, c) => emit('lugar', e, c)" @arquivo="(e, c) => emit('arquivo', e, c)" />
+    <Inicio v-if="semPasta(caminho) && !busca" :key="caminho === PC ? 1 : 0" :aba="aba" @menu="(e, c) => emit('lugar', e, c)" @arquivo="(e, c) => emit('arquivo', e, c)" />
     <div v-else-if="aba.erro" class="vazio"><Icone nome="pasta" :tamanho="40" /><p>{{ aba.erro }}</p><button class="principal" @click="ler(aba)">Tentar de novo</button></div>
     <template v-else>
-      <div v-if="busca" class="faixa-busca"><b>{{ inteiro(achou) }} {{ achou === 1 ? "achado" : "achados" }}</b><span>{{ `"${busca}" em ${nome} e nas pastas de dentro` }}</span><template v-if="aba.lendo"><i class="procurando" /><button @click="pararBusca">Parar</button></template></div>
+      <div v-if="busca" class="faixa-busca"><b>{{ inteiro(achou) }} {{ achou === 1 ? "achado" : "achados" }}</b><span>{{ semPasta(caminho) ? `"${busca}" no PC inteiro` : `"${busca}" em ${nome} e nas pastas de dentro` }}</span><template v-if="aba.lendo"><i class="procurando" /><button @click="pararBusca">Parar</button></template></div>
       <Itens ref="itens" :aba="aba" @menu="(e, i) => emit('item', e, i)" />
       <div v-if="aba.lendo && !quantos(aba)" class="vazio sobre"><p>{{ busca ? "Procurando…" : caminho === REDE ? "Procurando os PCs da rede…" : "Lendo a pasta…" }}</p></div>
       <div v-else-if="aba.pasta && !quantos(aba)" class="vazio sobre"><Icone nome="pasta" :tamanho="40" /><p>{{ vazio }}</p><button v-if="aba.filtro && !busca && !semLugar(caminho)" class="principal" @click="buscar(aba, aba.filtro)">Buscar nas pastas de dentro</button></div>

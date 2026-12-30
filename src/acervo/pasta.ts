@@ -30,7 +30,8 @@ export const partir = (inteiro: string) => { const t = inteiro.split("\0", 1)[0]
 export const finalDe = (caminho: string) => { const nome = partir(caminho)[1], p = nome.lastIndexOf("."); return p > 0 ? nome.slice(p).toLowerCase() : ""; };
 /** ZIP, RAR e 7z abrem aqui como se fossem pasta. */
 export const eCaixa = (nome: string) => /[^\\]\.(zip|rar|7z|cbz|cbr|cb7)(\.001)?$/i.test(nome);
-export const juntar = (pasta: string, nome: string) => (pasta.endsWith("\\") ? pasta + nome : `${pasta}\\${nome}`);
+/** Sem pasta, o nome já é o caminho: é o resultado de uma busca no PC inteiro. */
+export const juntar = (pasta: string, nome: string) => (!pasta ? nome : pasta.endsWith("\\") ? pasta + nome : `${pasta}\\${nome}`);
 /** Sem acento e em minúsculas, para o filtro achar "ação" com "acao". */
 export const simples = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 

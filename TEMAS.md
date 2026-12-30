@@ -89,6 +89,11 @@ Isto é tudo o que a base `vidro` define, e o que o seu tema herda se não mudar
   --separador: #ffffff1f;
   --apagado-texto: #ffffff73;
   --alerta: #ff8a7a;
+  --cor-cpu: #5cc8ff;
+  --cor-mem: #b79dff;
+  --cor-disco: #ffc35c;
+  --cor-rede: #62e2a4;
+  --cor-gpu: #ff8fb8;
   --ligado: #fff;
   --no-ligado: #2a2140;
   --raio-botao: 50%;
@@ -198,6 +203,13 @@ Só para o que as variáveis não alcançam. Estes nomes são estáveis:
 | `.bandeja button`, `.data-hora` | ícones dos apps e a hora, no canto de baixo |
 | `.iniciar`, `.campo-busca`, `.fixados button`, `.linha-app`, `.menu-iniciar` | menu Iniciar: cartão, busca, fixados, linhas da lista e menu do botão direito |
 | `.acervo`, `.abas-acervo`, `.aba`, `.caminho`, `.ferramentas-acervo`, `.lateral-acervo`, `.ramo`, `.itens`, `.item`, `.marcado`, `.solta`, `.menu-acervo`, `.caixa-acervo`, `.obras-acervo`, `.espiada`, `.detalhes-acervo`, `.painel-acervo`, `.faixa-busca` | Acervo, o explorador de arquivos: janela, abas, caminho, botões, lateral, um lugar dela, lista, um arquivo, o que está marcado, a pasta que vai receber o arrasto, menu do botão direito, perguntas, progresso, a prévia do Espaço, os detalhes à direita, cada um dos dois painéis e a faixa da busca. Na grade a `.itens` ganha `.em-grade` |
+| `.copiados`, `.copiado` | copiados (Win + V): o cartão e cada item |
+| `.arrumar`, `.partes-da-tela section` | encaixe: o cartão do Win + Z, e as partes que aparecem ao arrastar com Shift |
+| `.mixer`, `.app-som`, `.tocando`, `.modos-som` | volume de cada app: o painel, uma linha, as barrinhas de quem toca e os modos |
+| `.previa`, `.responder`, `.medidor` | janelas ao vivo no dock, campo de resposta dos avisos, e o volume que a ilha mostra |
+| `.tela-captura`, `.lupa`, `.editor-captura`, `.folha` | captura: a tela congelada, a lupa com a cor, o editor e o papel |
+| `.barra-gravacao` | a barra da gravação de tela |
+| `.pulso`, `.topo-pulso`, `.cartoes-pulso`, `.tabela-pulso`, `.lado-pulso`, `.opcoes-pulso` | Pulso, o gerenciador de tarefas: a janela, o topo, os cartões com gráfico, as listas, os detalhes à direita e os botões de escolha. As cores de cada medida são `--cor-cpu`, `--cor-mem`, `--cor-disco`, `--cor-rede` e `--cor-gpu` |
 | `.alternar .placa`, `.opcao`, `.opcao.atual`, `.miniatura` | Alt + Tab: painel, cada janela, a escolhida e o lugar da imagem, que o Windows pinta por cima, sempre retangular |
 | `.balao .dica`, `.balao .menu` | nome do app e menu do dock |
 | `.balao .do-app` | os recentes e as tarefas do app, dentro do menu |
@@ -243,4 +255,4 @@ node scripts/conferir-tema.mjs caminho/da/pasta
 
 ## Mandar um tema para o projeto
 
-Lá já estão `matte` (opaco) e `frieren` (vidro), que servem de exemplo. Coloque a sua pasta em `exemplos/temas/`, confira com o comando acima e abra um pull request com uma imagem da ilha e do dashboard.
+Lá já estão `matte` e `terminal` (opacos), `frieren` e `neon` (vidro), que servem de exemplo. Coloque a sua pasta em `exemplos/temas/`, confira com o comando acima e abra um pull request com uma imagem da ilha e do dashboard.

@@ -61,7 +61,7 @@ export async function ler(a: Aba, manter = false, marcarEstes?: string[]) {
   const nomes = marcarEstes ? new Set(marcarEstes) : manter && eraPasta ? new Set([...a.marcados].slice(0, 20000).map((i) => eraPasta.nome(i))) : new Set<string>();
   const foco = marcarEstes ? marcarEstes[0] : manter && eraPasta && a.foco >= 0 && a.foco < eraPasta.n ? eraPasta.nome(a.foco) : p.foco;
   if (!manter) { a.marcados = markRaw(new Set()); a.foco = a.ancora = -1; a.erro = ""; }
-  if (semPasta(p.caminho)) { a.pasta = null; a.lendo = false; a.erro = ""; return; }
+  if (semPasta(p.caminho) && !p.busca) { a.pasta = null; a.lendo = false; a.erro = ""; return; }
   // Pasta rápida troca direto. Só disco lento ou rede deixa a lista anterior sair antes.
   const demora = window.setTimeout(() => { if (minha()) { a.lendo = true; if (!manter) a.pasta = null; } }, 180);
   try {
@@ -87,7 +87,7 @@ async function procurar(a: Aba, p: Passo, minha: () => boolean, manter: boolean)
   // Já tinha uma lista: ela fica até a nova estar completa, para não encolher na cara da pessoa.
   const calada = manter && !!a.pasta?.achados;
   for (let vez = 0; ; vez++) {
-    p.id ??= await acervoBuscar(p.caminho, p.busca!);
+    p.id ??= await acervoBuscar(semPasta(p.caminho) ? "" : p.caminho, p.busca!);
     let b: ArrayBuffer;
     try { b = await acervoAchados(p.id, a.ordem, a.desce, true); } catch (e) { if (String(e) !== "ACABOU" || vez > 0) throw e; p.id = undefined; continue; }
     if (!minha()) return null;
@@ -102,11 +102,13 @@ async function procurar(a: Aba, p: Passo, minha: () => boolean, manter: boolean)
     if (!minha()) return null;
   }
 }
+/** No Início e em Este PC a busca é no PC inteiro, se a lista dele estiver ligada. */
+export const podeBuscar = (c: string) => !semLugar(c) || (semPasta(c) && config.value.indice.ligado);
 /** Vazio volta para a pasta. */
 export function buscar(a: Aba, texto: string) {
   const p = passo(a), t = texto.trim();
   // Na Lixeira e na Rede o filtro já vê tudo.
-  if (semLugar(p.caminho)) return;
+  if (semLugar(p.caminho) && !podeBuscar(p.caminho)) return;
   guardarFoco(a);
   if (p.busca) { if (!t) { const antes = a.passos[a.onde - 1]; return antes && !antes.busca && antes.caminho === p.caminho ? voltar(a, -1) : void ir(a, p.caminho); } a.passos.splice(a.onde + 1); Object.assign(p, { busca: t, id: undefined, rolagem: 0, foco: null }); }
   else if (t) { a.passos.splice(a.onde + 1); a.passos.push({ caminho: p.caminho, rolagem: 0, foco: null, busca: t }); a.onde = a.passos.length - 1; }
@@ -202,7 +204,7 @@ export const outroLado = () => { const d = dividido.value; if (d) atualId.value 
 watch(atualId, (n, o) => { const d = dividido.value; if (d && !d.includes(n)) dividido.value = d[0] === o ? [n, d[1]] : [d[0], n]; }, { flush: "sync" });
 
 // ---------- abrir ----------
-export function caminhoDe(a: Aba, i: number) { const nome = a.pasta!.nome(i), c = passo(a).caminho; return a.pasta!.lixeira ? nome.slice(nome.indexOf("\0") + 1) : c === REDE ? `\\\\${nome}` : juntar(c, nome); }
+export function caminhoDe(a: Aba, i: number) { const nome = a.pasta!.nome(i), c = passo(a).caminho; return a.pasta!.lixeira ? nome.slice(nome.indexOf("\0") + 1) : c === REDE ? `\\\\${nome}` : juntar(semPasta(c) ? "" : c, nome); }
 export async function abrirItens(a: Aba, itens: number[]) {
   const p = a.pasta;
   if (!p || !itens.length) return;

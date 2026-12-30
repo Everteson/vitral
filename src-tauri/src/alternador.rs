@@ -97,11 +97,18 @@ unsafe fn listar(app: &AppHandle) -> Vec<Opcao> {
 }
 /// O Windows guarda o último quadro da janela minimizada. O tamanho dele, já que a janela em si vira um toco fora da tela.
 unsafe fn guardada(app: &AppHandle, h: HWND) -> Option<(f64, f64)> {
-    let dona = app.get_webview_window(NOME)?.hwnd().ok()?;
+    quadro(app.get_webview_window(NOME)?.hwnd().ok()?, h)
+}
+unsafe fn quadro(dona: HWND, h: HWND) -> Option<(f64, f64)> {
     let t = DwmRegisterThumbnail(dona, h).ok()?;
     let r = DwmQueryThumbnailSourceSize(t);
     let _ = DwmUnregisterThumbnail(t);
     r.ok().filter(|s| s.cx > 200 && s.cy > 60).map(|s| (s.cx as f64, s.cy as f64))
+}
+/// Largura dividida pela altura da imagem de uma janela, para quem vai desenhar em `dona`.
+pub unsafe fn proporcao(dona: HWND, h: HWND) -> f64 {
+    let (l, a) = if IsIconic(h).as_bool() { quadro(dona, h).unwrap_or((16.0, 10.0)) } else { visivel(h).map_or((16.0, 10.0), |r| ((r.right - r.left).max(1) as f64, (r.bottom - r.top).max(1) as f64)) };
+    (l / a).clamp(0.4, 3.0)
 }
 /// A janela sem a borda invisível que o Windows põe em volta para dar onde pegar com o mouse.
 unsafe fn visivel(h: HWND) -> Option<RECT> {
@@ -112,16 +119,24 @@ unsafe fn visivel(h: HWND) -> Option<RECT> {
 
 // ---------- miniaturas ----------
 #[derive(Deserialize, Clone, Copy)]
-pub struct Lugar { h: i64, x: f64, y: f64, w: f64, a: f64 }
-fn soltar_miniaturas() { for t in MINIATURAS.lock().unwrap().drain(..) { unsafe { let _ = DwmUnregisterThumbnail(t); } } }
+pub struct Lugar { pub h: i64, x: f64, y: f64, w: f64, a: f64 }
+fn soltar_miniaturas() { soltar(&mut MINIATURAS.lock().unwrap()) }
+pub fn soltar(v: &mut Vec<isize>) { for t in v.drain(..) { unsafe { let _ = DwmUnregisterThumbnail(t); } } }
 /// A tela arrumou os cartões e diz onde vai cada imagem.
 pub fn miniaturas(j: &WebviewWindow, vez: u32, lugares: Vec<Lugar>) -> std::result::Result<(), String> {
     let (dona, e) = (j.hwnd().map_err(|e| e.to_string())?, j.scale_factor().map_err(|e| e.to_string())?);
     let conhecidas: Vec<i64> = { let s = ESTADO.lock().unwrap(); if !s.aberta || s.vez != vez { return Ok(()) } s.lista.iter().map(|o| o.h).collect() };
     soltar_miniaturas();
+    let v = unsafe { desenhar(dona, e, lugares.into_iter().filter(|l| conhecidas.contains(&l.h))) };
+    MINIATURAS.lock().unwrap().extend(v);
+    ARRUMADA.store(vez as isize, Relaxed);
+    Ok(())
+}
+/// Pede ao Windows a imagem ao vivo de cada janela, por cima da nossa. Quem recebe os números é que solta depois.
+pub unsafe fn desenhar(dona: HWND, e: f64, lugares: impl Iterator<Item = Lugar>) -> Vec<isize> {
     let mut v = vec![];
-    for l in lugares.into_iter().filter(|l| conhecidas.contains(&l.h)) {
-        unsafe {
+    for l in lugares {
+        {
             let fonte = HWND(l.h as isize as _);
             let Ok(t) = DwmRegisterThumbnail(dona, fonte) else { continue };
             let mut p = DWM_THUMBNAIL_PROPERTIES {
@@ -134,9 +149,7 @@ pub fn miniaturas(j: &WebviewWindow, vez: u32, lugares: Vec<Lugar>) -> std::resu
             v.push(t);
         }
     }
-    MINIATURAS.lock().unwrap().extend(v);
-    ARRUMADA.store(vez as isize, Relaxed);
-    Ok(())
+    v
 }
 
 #[cfg(test)]

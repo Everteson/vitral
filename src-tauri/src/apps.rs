@@ -48,6 +48,8 @@ fn mesmo_programa(alvo: &str, exe: &str) -> bool {
     let (Some((pasta, a)), Some((_, e))) = (alvo.rsplit_once('\\'), exe.rsplit_once('\\')) else { return false };
     a == e && exe.strip_prefix(pasta).is_some_and(|r| r.starts_with("\\app-") && r.matches('\\').count() == 2)
 }
+/// Pelo pacote da loja: o primeiro app dele.
+pub fn da_loja(pacote: &str) -> Option<App> { let c = format!("{}!", pacote.to_lowercase()); tabela(false).iter().find(|i| i.app.id.to_lowercase().starts_with(&c)).map(|i| i.app.clone()) }
 /// Pelo texto do botão da barra do Windows, que começa com o nome do app: "Steam fixado".
 pub fn por_comeco(texto: &str) -> Option<App> { tabela(false).iter().filter(|i| texto.starts_with(&i.app.nome)).max_by_key(|i| i.app.nome.len()).map(|i| i.app.clone()) }
 pub fn do_atalho(lnk: &Path) -> Option<App> {
@@ -102,6 +104,7 @@ fn todos() -> Result<Vec<Instalado>> {
             let Some(i) = um[0].take() else { break };
             if let (Ok(nome), Ok(id)) = (texto(&i, SIGDN_NORMALDISPLAY), texto(&i, SIGDN_PARENTRELATIVEPARSING)) { v.push(Instalado { app: App { id, nome }, alvo: propriedade(&i, ALVO).unwrap_or_default().to_lowercase() }) }
         }
+        v.push(Instalado { app: App { id: crate::pulso::APP.into(), nome: "Pulso".into() }, alvo: String::new() });
         v.sort_by_key(|a| a.app.nome.to_lowercase());
         v.dedup_by(|a, b| a.app.id == b.app.id);
         Ok(v)
@@ -121,15 +124,69 @@ pub fn sugerir() -> Result<Vec<App>> {
 
 /// O endereço que o Windows entende, para abrir e para pegar o ícone.
 fn endereco(id: &str) -> HSTRING { HSTRING::from(id.strip_prefix(ARQUIVO).map(String::from).unwrap_or_else(|| format!("shell:AppsFolder\\{id}"))) }
-pub fn abrir(id: &str) { if crate::acervo::assumir(id) { return } unsafe { ShellExecuteW(None, w!("open"), &endereco(id), None, None, SW_SHOWNORMAL); } }
+pub fn abrir(id: &str) { if id == crate::pulso::APP { return crate::pulso::abrir() } if crate::acervo::assumir(id) { return } unsafe { ShellExecuteW(None, w!("open"), &endereco(id), None, None, SW_SHOWNORMAL); } }
 
 static ICONES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 /// PNG em endereço `data:`. Guardado, porque o Windows demora para montar cada um. O que falhou não se guarda: na partida do PC ele falha à toa.
 pub fn icone(id: &str) -> Option<String> {
     if let Some(i) = ICONES.lock().unwrap().get_or_insert_default().get(id) { return Some(i.clone()) }
-    let feito = match id.strip_prefix("tipo:") { Some(t) => crate::acervo::icones::do_tipo(t), None => unsafe { desenhar(id) }.ok() }?;
+    if let Some(i) = proprio(id) { ICONES.lock().unwrap().get_or_insert_default().insert(id.into(), i.clone()); return Some(i) }
+    let feito = match id.strip_prefix("tipo:") { Some(t) => crate::acervo::icones::do_tipo(t), None if id == crate::pulso::APP => Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(include_bytes!("../icons/pulso.png")))), None => unsafe { desenhar(id) }.ok() }?;
     ICONES.lock().unwrap().get_or_insert_default().insert(id.into(), feito.clone());
     Some(feito)
+}
+
+/// Os ícones que a pessoa escolheu, um PNG para cada app.
+static PROPRIOS: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+pub fn guardar_icones_em(p: std::path::PathBuf) { let _ = PROPRIOS.set(p); }
+/// O nome do arquivo sai do endereço do app, que pode ter barra e dois-pontos. A conta é nossa para não mudar entre versões do Rust.
+fn nome_do_proprio(id: &str) -> String { format!("{:016x}.png", id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))) }
+/// O `;proprio` avisa a tela para mostrar como veio, sem pintar nas cores do tema.
+fn proprio(id: &str) -> Option<String> { std::fs::read(PROPRIOS.get()?.join(nome_do_proprio(id))).ok().map(|b| format!("data:image/png;proprio=1;base64,{}", base64::engine::general_purpose::STANDARD.encode(b))) }
+/// Pergunta qual imagem usar. `false` quando a pessoa desiste.
+pub fn trocar_icone(id: &str) -> std::result::Result<bool, String> {
+    let pasta = PROPRIOS.get().ok_or("A pasta dos ícones não abriu.")?;
+    crate::vigia::adiar_foco(900);
+    // A janela de escolher precisa de uma thread só dela.
+    let png = std::thread::spawn(|| unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let r = escolher_imagem();
+        CoUninitialize();
+        r.map_err(|e| format!("Essa imagem não abriu: {}", e.message()))
+    }).join().map_err(|_| "A janela de escolher fechou sozinha.".to_string())??;
+    let Some(png) = png else { return Ok(false) };
+    let a = pasta.join(nome_do_proprio(id));
+    std::fs::create_dir_all(pasta).and_then(|_| std::fs::write(&a, png)).map_err(|e| e.to_string())?;
+    if let Some(v) = ICONES.lock().unwrap().as_mut() { v.remove(id); }
+    Ok(true)
+}
+pub fn voltar_icone(id: &str) -> std::result::Result<(), String> {
+    if let Some(p) = PROPRIOS.get() { match std::fs::remove_file(p.join(nome_do_proprio(id))) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()), _ => {} } }
+    if let Some(v) = ICONES.lock().unwrap().as_mut() { v.remove(id); }
+    Ok(())
+}
+unsafe fn escolher_imagem() -> Result<Option<Vec<u8>>> {
+    use windows::Win32::UI::Shell::{Common::COMDLG_FILTERSPEC, FileOpenDialog, IFileOpenDialog, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM};
+    let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+    d.SetTitle(w!("Escolher o ícone"))?;
+    d.SetClientGuid(&GUID::from_u128(0x7a1f_52c4_9b0e_4d63_a2c8_51e0_6f3b_9d12))?;
+    d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST)?;
+    d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("Imagens, ícones e programas"), pszSpec: w!("*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.exe;*.lnk") }])?;
+    if d.Show(None).is_err() { return Ok(None) }
+    imagem_em_icone(&d.GetResult()?.cast()?).map(Some)
+}
+/// Qualquer figura vira um quadrado de até 96 pontos, sem esticar.
+unsafe fn imagem_em_icone(f: &IShellItemImageFactory) -> Result<Vec<u8>> {
+    let mapa = f.GetImage(SIZE { cx: 96, cy: 96 }, SIIGBF_RESIZETOFIT)?;
+    let mut b = BITMAP::default();
+    let r = if GetObjectW(mapa.into(), size_of::<BITMAP>() as i32, Some(&mut b as *mut _ as _)) == 0 || b.bmWidth <= 0 || b.bmHeight <= 0 { Err(Error::empty()) } else { pontos(mapa, b.bmWidth, b.bmHeight).and_then(|px| { let (q, l) = quadrado(&px, b.bmWidth as usize, b.bmHeight as usize); png_de(&q, l as u32) }) };
+    let _ = DeleteObject(mapa.into());
+    r
+}
+fn quadrado(px: &[u8], l: usize, a: usize) -> (Vec<u8>, usize) {
+    let lado = l.max(a); let (x, y) = ((lado - l) / 2, (lado - a) / 2); let mut q = vec![0u8; lado * lado * 4];
+    for n in 0..a { let de = ((y + n) * lado + x) * 4; q[de..de + l * 4].copy_from_slice(&px[n * l * 4..(n + 1) * l * 4]) }
+    (q, lado)
 }
 
 unsafe fn desenhar(id: &str) -> Result<String> {
@@ -164,16 +221,16 @@ pub unsafe fn pontos(mapa: HBITMAP, largura: i32, altura: i32) -> Result<Vec<u8>
     ajustar_cores(&mut px);
     Ok(px)
 }
-unsafe fn em_png(mapa: HBITMAP, lado: i32) -> Result<String> {
-    let px = pontos(mapa, lado, lado)?;
+unsafe fn em_png(mapa: HBITMAP, lado: i32) -> Result<String> { Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png_de(&pontos(mapa, lado, lado)?, lado as u32)?))) }
+fn png_de(px: &[u8], lado: u32) -> Result<Vec<u8>> {
     let mut sai = vec![];
     {
-        let mut p = png::Encoder::new(&mut sai, lado as u32, lado as u32);
+        let mut p = png::Encoder::new(&mut sai, lado, lado);
         p.set_color(png::ColorType::Rgba);
         p.set_depth(png::BitDepth::Eight);
-        p.write_header().and_then(|mut w| w.write_image_data(&px)).map_err(|_| Error::empty())?;
+        p.write_header().and_then(|mut w| w.write_image_data(px)).map_err(|_| Error::empty())?;
     }
-    Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(sai)))
+    Ok(sai)
 }
 
 /// O Windows entrega BGRA já multiplicado pela transparência; PNG quer RGBA puro.
@@ -190,6 +247,15 @@ fn ajustar_cores(px: &mut [u8]) {
 
 #[cfg(test)]
 mod testes {
+    #[test] fn icone_escolhido_fica_inteiro_no_quadrado() {
+        let (q, l) = super::quadrado(&[9u8; 4 * 2 * 4], 4, 2); assert_eq!(l, 4); assert!(q[..16].iter().all(|x| *x == 0) && q[16..48].iter().all(|x| *x == 9) && q[48..].iter().all(|x| *x == 0));
+        assert_eq!(super::nome_do_proprio("a"), "af63dc4c8601ec8c.png"); assert_ne!(super::nome_do_proprio("a"), super::nome_do_proprio("b"));
+    }
+    #[test] fn programa_e_imagem_viram_icone() { unsafe {
+        use windows::{core::*, Win32::{System::Com::*, UI::Shell::*}}; let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let p = concat!(env!("CARGO_MANIFEST_DIR"), "\\icons\\pulso.png");
+        for x in ["C:\\Windows\\notepad.exe", p] { let f: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(x), None).unwrap(); let b = super::imagem_em_icone(&f).unwrap(); assert!(b.starts_with(b"\x89PNG") && b.len() > 200, "{x}"); }
+    } }
     #[test]
     fn programa_que_roda_da_pasta_da_versao() {
         let m = super::mesmo_programa;

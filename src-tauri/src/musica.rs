@@ -16,6 +16,7 @@ use windows::{
 pub struct Musica {
     pub titulo: String,
     pub artista: String,
+    pub album: String,
     pub app: String,
     pub tocando: bool,
     /// Milissegundos, já corrigidos para o instante do envio.
@@ -25,6 +26,9 @@ pub struct Musica {
     pub pode_avancar: bool,
     pub pode_mover: bool,
 }
+
+/// O mesmo, para quem não tem o app à mão: as cenas do Mural. O número sobe a cada mudança.
+pub static TOCA: Mutex<(u64, Musica, Option<String>)> = Mutex::new((0, Musica { titulo: String::new(), artista: String::new(), album: String::new(), app: String::new(), tocando: false, posicao: 0, duracao: 0, pode_voltar: false, pode_avancar: false, pode_mover: false }, None));
 
 #[derive(Default)]
 pub struct Agora(pub Mutex<(Musica, Option<String>)>);
@@ -81,10 +85,10 @@ fn laco(app: &AppHandle) -> Result<()> {
         if trocou || Instant::now() < capa_ate {
             let capa = sessao.as_ref().and_then(|s| ler_capa(s).ok());
             let mut g = agora.0.lock().unwrap();
-            if g.1 != capa { g.1 = capa.clone(); drop(g); let _ = app.emit("capa", capa); }
+            if g.1 != capa { g.1 = capa.clone(); drop(g); { let mut t = TOCA.lock().unwrap(); t.0 += 1; t.2 = capa.clone(); } let _ = app.emit("capa", capa); }
         }
         let mudou = { let mut g = agora.0.lock().unwrap(); let m = g.0 != nova; g.0 = nova.clone(); m };
-        if mudou { let _ = app.emit("musica", nova); }
+        if mudou { { let mut t = TOCA.lock().unwrap(); t.0 += 1; t.1 = nova.clone(); } let _ = app.emit("musica", nova); }
         let espera = if Instant::now() < capa_ate { 1 } else { 30 };
         let _ = rx.recv_timeout(Duration::from_secs(espera));
         thread::sleep(Duration::from_millis(60));
@@ -113,6 +117,7 @@ fn ler(s: &Sessao) -> Result<Musica> {
     Ok(Musica {
         titulo: p.Title()?.to_string(),
         artista: p.Artist()?.to_string(),
+        album: p.AlbumTitle().map(|x| x.to_string()).unwrap_or_default(),
         app: s.SourceAppUserModelId()?.to_string(),
         tocando,
         posicao: posicao.clamp(0, duracao.max(0)),
@@ -134,6 +139,9 @@ fn atraso_ms(universal: i64, agora: i64) -> i64 {
 }
 
 fn ler_capa(s: &Sessao) -> Result<String> { ler_imagem(&s.TryGetMediaPropertiesAsync()?.join()?.Thumbnail()?) }
+
+/// O caminho de volta: do endereço `data:` para o arquivo.
+pub fn bytes(capa: &str) -> Option<Vec<u8>> { base64::engine::general_purpose::STANDARD.decode(capa.split_once(",")?.1).ok() }
 
 /// Imagem do Windows em endereço `data:`, pronta para a tela.
 pub fn ler_imagem(origem: &IRandomAccessStreamReference) -> Result<String> {

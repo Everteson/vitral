@@ -1,0 +1,12 @@
+{
+  "nome": "Terminal de campanha",
+  "autor": "Vitral",
+  "base": "vidro",
+  "comVidro": false,
+  "raioFechada": 0,
+  "raioAberta": 0,
+  "raioPainel": 0,
+  "icones": "liso",
+  "capaPixel": false,
+  "degraus": 8
+}

@@ -4,19 +4,20 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview, type DragDropEvent } from "@tauri-apps/api/webview";
 import type { NomeIcone } from "./Icone.vue";
 import type { App, Config, Parte } from "./config";
+import type { Copiado } from "./copiados/lista";
 
 export interface Musica {
   titulo: string; artista: string; app: string; tocando: boolean;
   posicao: number; duracao: number; podeVoltar: boolean; podeAvancar: boolean; podeMover: boolean;
 }
 export interface Cartao { x: number; y: number; w: number; h: number; r: number }
-export interface Aviso { id: number; app: string; appId: string; icone: string | null; titulo: string; texto: string; quando: number; /** Os botões dele. */ acoes: string[]; /** Ligação e despertador: fica até a pessoa responder. */ espera: boolean; importante: boolean }
+export interface Aviso { id: number; app: string; appId: string; icone: string | null; titulo: string; texto: string; quando: number; /** Os botões dele. */ /** A imagem pequena da captura. */ foto?: string | null; acoes: string[]; /** Dá para responder escrevendo; o texto é a sugestão do app. */ campo?: string | null; /** Ligação e despertador: fica até a pessoa responder. */ espera: boolean; importante: boolean }
 export interface Nota { id: number; dia: string; hora: string; texto: string }
 export interface Local { lat: number; lon: number; cidade: string | null }
 export interface Som { volume: number; mudo: boolean; saidas: { id: string; nome: string; tipo: string; atual: boolean }[] }
 export interface Monitor { id: number; brilho: number }
 export interface Perfil { nome: string; foto: string | null; ligadoMs: number }
-export interface Medida { nome: string; uso: number }
+export interface Medida { nome: string; uso: number; graus?: number | null }
 export interface Microfone { nome: string; mudo: boolean; emUso: boolean }
 /** O que o PC não tem vem nulo. */
 export interface EstadoTopo { rede: { tipo: "cabo" | "wifi" | "nenhuma"; nome: string }; bluetooth: boolean | null; bateria: { nivel: number; carregando: boolean } | null; volume: number | null; mudo: boolean; avisos: number }
@@ -31,7 +32,7 @@ export interface TemaDaPasta { id: string; ficha: string; css: string; erro: str
 /** `frequente` é a que o Windows pôs sozinho, de tanto ser usada. `solto` é pendrive. */
 export interface Lugar { caminho: string; nome: string; tipo: "fixa" | "frequente" | "nuvem" | "disco" | "solto" | "cd" | "rede"; total: number; livre: number }
 /** `abas` só vem quando a janela está voltando de uma queda. */
-export interface Comeco { caminho: string; marcar: string | null; /** Quando são vários. */ marcados: string[]; abas: string[]; atual: number; aviso: string }
+export interface Comeco { caminho: string; marcar: string | null; /** Quando são vários. */ marcados: string[]; abas: string[]; atual: number; aviso: string; /** Já abre procurando isto. */ busca: string }
 export interface Ramo { caminho: string; nome: string; /** Tem pasta dentro. */ abre: boolean }
 export interface RecenteDoWindows { caminho: string; nome: string; quando: number }
 export interface Obra { id: number; acao: string; nome: string; feitos: number; quantos: number; bytes: number; total: number; parada: boolean; ms: number }
@@ -39,7 +40,7 @@ interface LadoDaPergunta { tam: number; data: number }
 export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
 export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
 export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
-type Eventos = { arrasto: Arrasto; obras: Obra[]; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+type Eventos = { icone_mudou: string; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -61,6 +62,8 @@ export const avisosLer = () => (noApp ? invoke<Aviso[]>("avisos_ler") : Promise.
 export const avisoFechar = (id: number) => mandar("aviso_fechar", { id });
 export const avisosLimpar = () => mandar("avisos_limpar");
 /** Clicar no aviso, ou num botão dele, faz o que faria no Windows. */
+export const avisoResponder = (id: number, texto: string) => mandar("aviso_responder", { id, texto });
+export const ilhaEscrever = (sim: boolean) => mandar("ilha_escrever", { sim });
 export const avisoAbrir = (id: number, qual?: number) => mandar("aviso_abrir", { id, qual });
 export const somLer = () => (noApp ? invoke<Som>("som_ler") : Promise.resolve<Som>({ volume: 0.6, mudo: false, saidas: [{ id: "a", nome: "Alto-falantes (Exemplo)", tipo: "volume", atual: true }] }));
 export const somMudar = (m: { volume?: number; mudo?: boolean; saida?: string }) => mandar("som_mudar", m);
@@ -72,11 +75,14 @@ export const legendasMudar = (ligar: boolean) => mandar("legendas_mudar", { liga
 export const paginaAbrir = (qual: "transmitir" | "proximidade" | "acessibilidade" | "energia" | "som" | "luz" | "configuracoes" | "bluetooth" | "rede" | "hora") => mandar("pagina_abrir", { qual });
 export const configAbrir = () => mandar("config_abrir");
 export const sair = () => mandar("sair");
-export const painelAlternar = (qual: "agenda" | "rapido" | "dash" | "avisos" | "notas", embaixo = false) => mandar("painel_alternar", { qual, embaixo });
+export const painelAlternar = (qual: "agenda" | "rapido" | "dash" | "avisos" | "notas" | "mixer", embaixo = false) => mandar("painel_alternar", { qual, embaixo });
 export const perfilLer = () => (noApp ? invoke<Perfil>("perfil_ler") : Promise.resolve({ nome: "Pessoa", foto: null, ligadoMs: 18000000 }));
 export const sistemaLer = () => (noApp ? invoke<Medida[]>("sistema_ler") : Promise.resolve([{ nome: "CPU", uso: 0.24 }, { nome: "RAM", uso: 0.43 }]));
 export const appsListar = () => (noApp ? invoke<App[]>("apps_listar") : Promise.resolve([]));
 export const appsSugerir = () => (noApp ? invoke<App[]>("apps_sugerir") : Promise.resolve([]));
+export const iconeTrocar = (id: string) => mandar("icone_trocar", { id });
+export const iconeVoltar = (id: string) => mandar("icone_voltar", { id });
+export const bandejaMenu = (qual: string) => mandar("bandeja_menu", { qual });
 export const appIcone = (id: string) => (noApp ? invoke<string | null>("app_icone", { id }) : Promise.resolve(null));
 export const dashAbrir = (tipo: "app" | "link" | "acao" | "energia", alvo: string) => mandar("dash_abrir", { tipo, alvo });
 export const topoLer = (tudo = true) => (noApp ? invoke<EstadoTopo>("topo_ler", { tudo }) : Promise.resolve<EstadoTopo>({ rede: { tipo: "wifi", nome: "Exemplo" }, bluetooth: true, bateria: { nivel: 80, carregando: false }, volume: 0.6, mudo: false, avisos: 2 }));
@@ -106,12 +112,59 @@ export const iniciarApps = (refazer: boolean) => (noApp ? invoke<App[]>("iniciar
 export const iniciarArquivos = (texto: string) => (noApp ? invoke<Recente[]>("iniciar_arquivos", { texto }) : Promise.resolve([]));
 export const iniciarAgir = (acao: "abrir" | "admin" | "local" | "pagina" | "arquivos" | "web", alvo: string) => (noApp ? invoke<void>("iniciar_agir", { acao, alvo }) : Promise.resolve());
 export const iniciarPronto = () => mandar("iniciar_pronto");
+export interface NoEditor { id: number; largura: number; altura: number; arquivo: string | null; para: string | null }
+export type ModoDaCaptura = "imagem" | "video" | "texto";
+export interface Gravacao { fase: "pronta" | "contando" | "gravando" | "salvando"; tempo: number; faltam: number; pausada: boolean; som: boolean; mic: boolean; semMic: boolean; largura: number; altura: number }
+export const gravacaoLer = () => (noApp ? invoke<Gravacao | null>("gravacao_ler") : Promise.resolve<Gravacao | null>({ fase: "gravando", tempo: 83000, faltam: 3, pausada: false, som: true, mic: false, semMic: false, largura: 1280, altura: 720 }));
+export const gravacaoAgir = (acao: "iniciar" | "parar" | "pausar" | "som" | "mic" | "descartar") => mandar("gravacao_agir", { acao });
+export const capturaPronta = () => (noApp ? invoke<boolean>("captura_pronta") : Promise.resolve(false));
+export const capturaComeco = () => invoke<{ largura: number; altura: number; janelas: number[][]; mouse: [number, number] | null; modo: ModoDaCaptura } | null>("captura_comeco");
+export const capturaTela = () => invoke<ArrayBuffer>("captura_tela");
+export const capturaFim = (area: [number, number, number, number], modo: ModoDaCaptura) => invoke<void>("captura_fim", { area, modo });
+export const capturaCor = (cor: string) => mandar("captura_cor", { cor });
+export const capturaModo = (modo: ModoDaCaptura) => mandar("captura_modo", { modo });
+export const capturaSair = () => mandar("captura_sair");
+export const editorLer = () => invoke<NoEditor>("editor_ler");
+export const editorImagem = (id: number) => invoke<ArrayBuffer>("editor_imagem", { id });
+/** Manda a imagem pronta e o que fazer com ela. Devolve o que dizer para a pessoa. */
+export const editorUsar = (id: number, acao: "copiar" | "salvar" | "acervo" | "letras", png: Uint8Array) => invoke<string>("editor_usar", png, { headers: { id: String(id), acao } });
+type Quadro = [x: number, y: number, l: number, a: number];
+export interface EscolhaDeEncaixe { /** Vazio quando não tem janela na frente. */ janela: string; app: string; divisoes: [nome: string, partes: Quadro[]][]; /** A desta tela. */ atual: number; proporcao: number; /** Quantas janelas a arrumação guardada tem. */ guardada: number }
+export const encaixeEscolha = () => (noApp ? invoke<EscolhaDeEncaixe>("encaixe_escolha") : Promise.resolve<EscolhaDeEncaixe>({ janela: "Exemplo", app: "", divisoes: [["Metades", [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]]], atual: 0, proporcao: 1.7, guardada: 0 }));
+export const encaixeUsar = (divisao: number, parte: number | null) => mandar("encaixe_usar", { divisao, parte });
+export const encaixeGuardar = () => (noApp ? invoke<number>("encaixe_guardar") : Promise.resolve(0));
+export const encaixeVoltar = () => (noApp ? invoke<number>("encaixe_voltar") : Promise.resolve(0));
+export interface LinhaDoSom { chave: string; app: string; nome: string; volume: number; mudo: boolean; nivel: number; mandado: string | null }
+export interface SaidaDoSom { id: string; nome: string; tipo: string; atual: boolean; volume: number; mudo: boolean; nivel: number; apps: LinhaDoSom[] }
+export interface EstadoDoMixer { saidas: SaidaDoSom[]; mic: { nome: string; volume: number; mudo: boolean; nivel: number } | null }
+type Mexer = { volume?: number; mudo?: boolean };
+export type OrdemDoMixer = ({ tipo: "app"; chave: string; saida?: string } & Mexer) | ({ tipo: "saida"; id: string } & Mexer) | { tipo: "usar"; id: string } | { tipo: "mandar"; chave: string; saida: string | null } | ({ tipo: "microfone" } & Mexer) | { tipo: "modo"; id: string } | { tipo: "guardar"; nome: string };
+export const mixerLer = () => soNoApp<EstadoDoMixer>("mixer_ler");
+export const mixerMudar = (ordem: OrdemDoMixer) => mandar("mixer_mudar", { ordem });
+export const mixerOcupadas = () => soNoApp<boolean>("mixer_ocupadas");
+export interface Medidor { icone: string; nome: string; valor: number | null; texto: string }
+export interface EstadoDoIndice { ligado: boolean; /** Disco e quantos itens tem. */ prontos: [string, number][]; lendo: string; lidos: number; /** A leitura com permissão de administrador. */ rapida: { andando: boolean; disco: string; lidos: number; recado: string } }
+export const indiceRapido = () => mandar("indice_rapido");
+export const indiceEstado = () => (noApp ? invoke<EstadoDoIndice>("indice_estado") : Promise.resolve<EstadoDoIndice>({ ligado: false, prontos: [], lendo: "", lidos: 0, rapida: { andando: false, disco: "", lidos: 0, recado: "" } }));
+export const copiadosLer = () => (noApp ? invoke<{ itens: Copiado[] }>("copiados_ler") : Promise.resolve({ itens: [] as Copiado[] }));
+export const copiadosPronto = () => mandar("copiados_pronto");
+/** Some, volta para onde a pessoa estava e cola. Sem `colar`, só fica pronto para o Ctrl + V. */
+export const copiadosUsar = (id: number, simples: boolean, colar: boolean) => invoke<void>("copiados_usar", { id, simples, colar });
+export const copiadosImagem = (id: number, inteira: boolean) => invoke<ArrayBuffer>("copiados_imagem", { id, inteira });
+export const copiadosTexto = (id: number) => invoke<string>("copiados_texto", { id });
+export const copiadosFixar = (id: number, sim: boolean) => mandar("copiados_fixar", { id, sim });
+export const copiadosApagar = (id: number) => mandar("copiados_apagar", { id });
+export const copiadosLimpar = () => mandar("copiados_limpar");
+export const copiadosLevar = (id: number) => invoke<void>("copiados_levar", { id });
 export const iniciarAlternar = () => mandar("iniciar_alternar");
 export const partidaLer = () => (noApp ? invoke<boolean>("partida_ler") : Promise.resolve(false));
 export const partidaMudar = (ligar: boolean) => mandar("partida_mudar", { ligar });
 export const alternarMiniaturas = (vez: number, lugares: { h: number; x: number; y: number; w: number; a: number }[]) => mandar("alternar_miniaturas", { vez, lugares });
 export const alternarIr = (i: number) => mandar("alternar_ir", { i });
 export const alternarEscolher = (i: number) => mandar("alternar_escolher", { i });
+/** Largura dividida pela altura de cada janela, para a prévia. */
+export const dockPrevia = (janelas: number[]) => (noApp ? invoke<number[]>("dock_previa", { janelas }) : Promise.resolve(janelas.map(() => 1.6)));
+export const dockMiniaturas = (lugares: { h: number; x: number; y: number; w: number; a: number }[]) => mandar("dock_miniaturas", { lugares });
 export const dockSegurar = (sim: boolean) => mandar("dock_segurar", { sim });
 export const temasLer = () => (noApp ? invoke<TemaDaPasta[]>("temas_ler") : Promise.resolve([]));
 export const temaCriar = (nome: string, base: string, ficha: object) => (noApp ? invoke<string>("tema_criar", { nome, base, ficha }) : Promise.reject("Só no app."));
@@ -180,3 +233,58 @@ export const acervoTitulo = (titulo: string) => mandar("acervo_titulo", { titulo
 export const mostrarJanela = () => mandar("mostrar");
 export const fecharJanela = () => mandar("fechar");
 export function ouvir<E extends keyof Eventos>(evento: E, fn: (v: Eventos[E]) => void) { if (noApp) void listen<Eventos[E]>(evento, (e) => fn(e.payload)); }
+
+// ---------- Mural ----------
+export interface EstadoDoMural { telas: { largura: number; altura: number; estado: "tocando" | "parado" | "abrindo" | ""; erro: string }[]; engine: boolean; riva: boolean }
+export interface Galeria { itens: { arquivo: string; nome: string; mini: string; steam: boolean; cena: boolean }[]; cenas: number; paginas: number }
+export const muralEstado = () => (noApp ? invoke<EstadoDoMural>("mural_estado") : Promise.resolve<EstadoDoMural>({ telas: [{ largura: 1920, altura: 1080, estado: "", erro: "" }], engine: false, riva: false }));
+export const muralGaleria = () => (noApp ? invoke<Galeria>("mural_galeria") : Promise.resolve<Galeria>({ itens: [], cenas: 0, paginas: 0 }));
+/** Mostra a tela de aprovação do Windows. */
+export const muralRiva = () => mandar("mural_riva");
+export const muralEscolher = (pasta: boolean) => invoke<string | null>("mural_escolher", { pasta });
+
+// ---------- Pulso ----------
+/** Criado em milésimos desde 1970: junto com o número, diz que é o mesmo processo. */
+export interface Um { pid: number; pai: number; criado: number; arquivo: string; nome: string; cpu: number; mem: number; es: number; gpu: number; alcas: number; threads: number; suspenso: boolean; grupo: number; /** Só quando não é o do grupo. */ exe?: string; servicos?: string[]; janelas?: string[]; travado?: number }
+export interface GrupoDoPulso { chave: string; nome: string; exe: string; tipo: "app" | "fundo" | "windows" }
+export interface DiscoDoPc { nome: string; uso: number; le: number; grava: number; leituras: number; gravacoes: number; /** Em milésimos. */ esperaLe: number; esperaGrava: number; fila: number; graus: number | null }
+export interface FichaDaPlaca { driver: string; bios: string; nucleos: number | null; barramento: number | null; mhzMax: number | null; mhzMemMax: number | null; pcieMax: [number, number] | null; wattsMax: number | null }
+export interface PlacaDeVideo { nome: string; uso: number; mem: number; memTotal: number; graus: number | null; watts: number | null; mhz: number | null; mhzMem: number | null; ventoinha: number | null; /** Geração e pistas. */ pcie: [number, number] | null; estado: number | null; motores: [string, number][]; ficha: FichaDaPlaca | null }
+export interface Maquina { cpu: number; nucleos: number[]; cpuNome: string; mhz: number; mem: number; memTotal: number; cache: number; confirmada: number; confirmadaMax: number; discos: DiscoDoPc[]; desce: number; sobe: number; gpu: PlacaDeVideo | null; threads: number; alcas: number; ligadoMs: number; nucleo: number; trocas: number; interrupcoes: number; fila: number; detalhe: { modificada: number; espera: number; livre: number; nucleoPag: number; nucleoFixa: number; faltas: number; doDisco: number }; trabalho: { desceu: number; subiu: number; pacDesce: number; pacSobe: number; erros: number; perdidos: number }; cpuGraus: number | null; cpuWatts: number | null }
+export interface Leitura { processos: Um[]; grupos: GrupoDoPulso[]; pc: Maquina; /** Por processo: lê, grava, baixa e envia, em bytes por segundo. Nulo sem o modo administrador. */ trafego: Record<number, [le: number, grava: number, desce: number, sobe: number]> | null; /** "driver", "processador" ou o motivo de não haver temperatura. */ falta: string }
+export interface Pente { lugar: string; canal: string; tamanho: number; tipo: string; marca: string; modelo: string; mts: number; mtsMax: number; barramento: number; volts: number; fileiras: number }
+/** O que o disco conta dele mesmo. Nulo é o que ele não diz, ou diz de um jeito que não dá para ter certeza. */
+export interface SaudeDoDisco { falha: boolean; horas: number | null; ligou: number | null; vida: number | null; gravou: number | null; trocados: number | null; ruins: number | null; perdidas: number | null }
+export interface UnidadeDoPc { nome: string; numero: number; modelo: string; firmware: string; tipo: string; total: number; setor: number; trim: boolean; saude: SaudeDoDisco | null; volumes: { letra: string; nome: string; sistema: string; total: number; livre: number }[] }
+export interface RedeDoPc { nome: string; conexao: string; wifi: boolean; vel: number; ipv4: string[]; ipv6: string[]; mascara: string; roteador: string[]; dns: string[]; dhcp: boolean; mac: string; mtu: number }
+export interface Pecas { nucleos: number; logicos: number; cacheL1: number; cacheL2: number; cacheL3: number; encaixeCpu: string; base: number; virtualLigada: boolean; placaMae: string; bios: string; memoria: string; pentes: Pente[]; encaixes: number; mts: number; canais: number; barramento: number; banda: number; instalada: number; discos: UnidadeDoPc[]; rede: RedeDoPc }
+export interface EstadoAdmin { instalado: boolean; velho: boolean; respondendo: boolean; driver: boolean }
+export interface DetalhesDoProcesso { exe: string; linha: string; empresa: string; versao: string; prioridade: string; eficiente: boolean; posso: boolean; doWindows: boolean }
+export interface FimDeProcesso { feitos: number; negados: [number, number][]; falhas: string[] }
+export interface Servico { id: string; nome: string; sobre: string; pid: number; estado: "rodando" | "parado" | "mudando"; inicio: string; para: boolean }
+export interface ItemAoLigar { id: string; nome: string; comando: string; exe: string; app: string; ligado: boolean; origem: "registro" | "pasta" | "tarefa" | "loja"; doPc: boolean; admin: boolean; sumiu: boolean }
+export interface PortaAberta { tipo: string; local: string; porta: number; remoto: string; estado: string; pid: number }
+export interface QuemUsa { caminho: string; quem: { pid: number; criado: number; nome: string; exe: string; arquivos: string[]; quantos: number }[]; olhados: number; parcial: boolean; /** O que não deu para olhar sem administrador. */ semAcesso: number }
+/** Processador, memória e placa de vídeo de 0 a 100, disco e rede em KB por segundo, o maior uso do processador no trecho, e os graus e watts, quando se sabe. */
+export type PontoDoHistorico = [cpu: number, mem: number, gpu: number, disco: number, rede: number, pico: number, cpuGraus: number | null, gpuGraus: number | null, cpuWatts: number | null];
+export const pulsoLer = () => invoke<Leitura>("pulso_ler");
+export const pulsoAlvo = () => invoke<string | null>("pulso_alvo");
+export const pulsoAbrir = (alvo: string | null = null) => mandar("pulso_abrir", { alvo });
+export const pulsoPecas = () => invoke<Pecas>("pulso_pecas");
+export const pulsoDetalhes = (pid: number, criado: number) => invoke<DetalhesDoProcesso>("pulso_detalhes", { pid, criado });
+export const pulsoEncerrar = (alvos: [number, number][], filhos: boolean, admin: boolean) => invoke<FimDeProcesso>("pulso_encerrar", { alvos, filhos, admin });
+export const pulsoFechar = (pids: number[]) => invoke<number>("pulso_fechar", { pids });
+export const pulsoMexer = (pid: number, criado: number, acao: string, valor: string) => mandar("pulso_mexer", { pid, criado, acao, valor });
+export const pulsoMostrar = (exe: string) => mandar("pulso_mostrar", { exe });
+export const pulsoPreso = (caminho: string) => invoke<QuemUsa>("pulso_preso", { caminho });
+export const pulsoPortas = () => invoke<PortaAberta[]>("pulso_portas");
+export const pulsoServicos = () => invoke<Servico[]>("pulso_servicos");
+export const pulsoServico = (id: string, acao: "iniciar" | "parar" | "reiniciar") => mandar("pulso_servico", { id, acao });
+export const pulsoAoLigar = () => invoke<ItemAoLigar[]>("pulso_ao_ligar");
+export const pulsoAoLigarMudar = (id: string, ligado: boolean) => mandar("pulso_ao_ligar_mudar", { id, ligado });
+export const pulsoAdmin = () => (noApp ? invoke<EstadoAdmin>("pulso_admin") : Promise.resolve({ instalado: false, velho: false, respondendo: false, driver: false }));
+export const pulsoAdminMudar = (ligado: boolean) => mandar("pulso_admin_mudar", { ligado });
+export const pulsoGrafico = (de: number, ate: number, pontos: number) => invoke<(PontoDoHistorico | null)[]>("pulso_grafico", { de, ate, pontos });
+export const pulsoTrecho = (de: number, ate: number) => invoke<{ nome: string; cpu: number; pico: number; mem: number }[]>("pulso_trecho", { de, ate });
+export const pulsoGuardado = () => (noApp ? invoke<{ dias: number; bytes: number; desde: number | null }>("pulso_guardado") : Promise.resolve({ dias: 0, bytes: 0, desde: null }));
+export const pulsoApagar = () => mandar("pulso_apagar");

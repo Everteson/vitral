@@ -13,7 +13,7 @@ onBeforeUnmount(() => clearInterval(bate));
 
 <template>
   <article class="sistema placa" data-cartao>
-    <div v-for="m in medidas" :key="m.nome" role="meter" :aria-label="m.nome" :aria-valuenow="Math.round(m.uso * 100)" aria-valuemin="0" aria-valuemax="100"><span>{{ m.nome }}</span><i :class="{ alto: m.uso >= 0.9 }"><b :style="{ transform: `scaleX(${m.uso.toFixed(3)})` }" /></i><small>{{ Math.round(m.uso * 100) }}%</small></div>
+    <div v-for="m in medidas" :key="m.nome" role="meter" :aria-label="m.nome" :aria-valuenow="Math.round(m.uso * 100)" aria-valuemin="0" aria-valuemax="100"><span>{{ m.nome }}</span><i :class="{ alto: m.uso >= 0.9 }"><b :style="{ transform: `scaleX(${m.uso.toFixed(3)})` }" /></i><small v-if="m.graus" class="graus">{{ Math.round(m.graus) }} °C</small><small>{{ Math.round(m.uso * 100) }}%</small></div>
   </article>
 </template>
 
@@ -24,5 +24,6 @@ onBeforeUnmount(() => clearInterval(bate));
 .sistema i { flex: 1; height: 6px; overflow: hidden; border-radius: var(--raio-chave); background: var(--apagado) }
 .sistema b { display: block; height: 100%; background: var(--ligado); transform-origin: left; transition: transform 0.5s var(--curva) }
 .sistema .alto b { background: var(--alerta) }
-.sistema small { width: 36px; text-align: right; font-size: var(--letra-2); color: var(--texto-2); font-variant-numeric: tabular-nums }
+.sistema .graus { white-space: nowrap }
+.sistema small { min-width: 36px; text-align: right; font-size: var(--letra-2); color: var(--texto-2); font-variant-numeric: tabular-nums }
 </style>

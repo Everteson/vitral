@@ -46,7 +46,7 @@ watch(texto, (t) => {
   clearTimeout(espera); menu.value = null; if (rolo.value) rolo.value.scrollTop = 0;
   const este = ++pedido;
   if (!config.value.iniciar.arquivos || t.trim().length < 2) { arquivos.value = []; return; }
-  espera = window.setTimeout(async () => { const l = await iniciarArquivos(t).catch(() => []); if (este === pedido) arquivos.value = l; }, 160);
+  espera = window.setTimeout(async () => { const l = await iniciarArquivos(t).catch(() => []); if (este === pedido) arquivos.value = l; }, config.value.indice.ligado ? 50 : 160);
 });
 const grupos = computed<{ nome: string; itens: Achado[] }[]>(() => {
   const t = texto.value.trim();
@@ -55,7 +55,7 @@ const grupos = computed<{ nome: string; itens: Achado[] }[]>(() => {
     { nome: "Apps", itens: procurar(apps.value, t, (a) => [a.nome], 5).map((a): Achado => ({ chave: a.id, nome: a.nome, app: a.id, menu: a, abrir: () => agir("abrir", a.id) })) },
     { nome: "Configurações", itens: procurar(paginas, t, (p) => [p.nome, p.extra], 3).map((p): Achado => ({ chave: p.alvo, nome: p.nome, icone: "engrenagem", abrir: () => agir("pagina", p.alvo) })) },
     { nome: "Arquivos", itens: arquivos.value.map((a): Achado => ({ chave: a.id, nome: a.nome, sobre: a.sobre, app: a.id, menu: { id: a.id, nome: a.nome }, abrir: () => agir("abrir", a.id) })) },
-    { nome: "Continuar em", itens: [{ chave: "web", nome: `Pesquisar “${t}” na internet`, icone: "busca", abrir: () => agir("web", t) }, { chave: "explorador", nome: `Procurar “${t}” no Explorador`, icone: "painel", abrir: () => agir("arquivos", t) }] as Achado[] },
+    { nome: "Continuar em", itens: [{ chave: "web", nome: `Pesquisar “${t}” na internet`, icone: "busca", abrir: () => agir("web", t) }, { chave: "explorador", nome: config.value.indice.ligado ? `Ver tudo com “${t}” no Acervo` : `Procurar “${t}” no Explorador`, icone: "painel", abrir: () => agir("arquivos", t) }] as Achado[] },
   ];
   return v.filter((g) => g.itens.length);
 });
