@@ -5,7 +5,7 @@ use std::ffi::c_void;
 use serde::Serialize;
 use windows::{core::*, Win32::{
     Devices::FunctionDiscovery::PKEY_Device_FriendlyName, Foundation::PROPERTYKEY,
-    Media::Audio::{Endpoints::IAudioEndpointVolume, *}, System::Com::*,
+    Media::Audio::{Endpoints::{IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl}, *}, System::Com::*,
 }};
 
 // O Windows não tem API pública para trocar a saída padrão. EarTrumpet, SoundSwitch e outros usam esta interface
@@ -71,8 +71,51 @@ pub fn ler() -> Result<Som> {
 }
 /// Só volume e mudo, sem listar as saídas.
 pub fn nivel() -> Result<(f32, bool)> { unsafe { let c = controle()?; Ok((c.GetMasterVolumeLevelScalar()?, c.GetMute()?.as_bool())) } }
-pub fn mudar(v: f32) -> Result<()> { unsafe { controle()?.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null()) } }
-pub fn mudo(m: bool) -> Result<()> { unsafe { controle()?.SetMute(m, std::ptr::null()) } }
+/// Assina o que nós mesmos mudamos: a ilha não precisa contar o que a pessoa fez num painel nosso.
+const NOSSA: GUID = GUID::from_u128(0x5669_7472_616c_4d75_8a11_0c6f_52d0_9e31);
+pub fn mudar(v: f32) -> Result<()> { unsafe { controle()?.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), &NOSSA) } }
+pub fn mudo(m: bool) -> Result<()> { unsafe { controle()?.SetMute(m, &NOSSA) } }
+
+/// O Windows chama quando alguém de fora mexe no volume.
+#[implement(IAudioEndpointVolumeCallback)]
+struct Ouvido(std::sync::mpsc::Sender<(f32, bool)>);
+impl IAudioEndpointVolumeCallback_Impl for Ouvido_Impl {
+    fn OnNotify(&self, n: *mut AUDIO_VOLUME_NOTIFICATION_DATA) -> Result<()> {
+        if let Some(n) = unsafe { n.as_ref() } { if n.guidEventContext != NOSSA { let _ = self.0.send((n.fMasterVolume, n.bMuted.as_bool())); } }
+        Ok(())
+    }
+}
+/// Avisa quando o volume da saída em uso muda por fora: teclado sem o nosso gancho, barra do Windows ou outro programa.
+/// Trocar de saída não é mudar o volume, então só passa a ouvir a nova.
+pub fn vigiar(fala: impl Fn(f32, bool) + Send + 'static) {
+    std::thread::spawn(move || {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ouvido: IAudioEndpointVolumeCallback = Ouvido(tx).into();
+        let mut em: Option<(String, IAudioEndpointVolume)> = None;
+        let mut antes = nivel().ok();
+        loop {
+            let d = lista().and_then(|l| unsafe { l.GetDefaultAudioEndpoint(eRender, eConsole) });
+            let id = d.as_ref().ok().and_then(|d| unsafe { id_de(d) }.ok());
+            if em.as_ref().map(|e| &e.0) != id.as_ref() {
+                if let Some((_, v)) = em.take() { let _ = unsafe { v.UnregisterControlChangeNotify(&ouvido) }; }
+                if let (Ok(d), Some(id)) = (d, id) { unsafe { if let Ok(v) = d.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) { if v.RegisterControlChangeNotify(&ouvido).is_ok() { em = Some((id, v)) } } } }
+                antes = nivel().ok();
+            }
+            // Arrastar um controle manda dezenas de avisos: vale o último.
+            let Ok(mut novo) = rx.recv_timeout(std::time::Duration::from_secs(2)) else { continue };
+            while let Ok(n) = rx.try_recv() { novo = n }
+            if mudou(antes, novo) { fala(novo.0, novo.1) }
+            antes = Some(novo);
+        }
+    });
+}
+/// Alguns programas mandam o mesmo valor de novo; isso não é novidade.
+fn mudou(antes: Option<(f32, bool)>, novo: (f32, bool)) -> bool { antes.is_none_or(|a| (a.0 - novo.0).abs() > 0.004 || a.1 != novo.1) }
+/// A tecla de volume: de 2 em 2, como no Windows, e aumentar tira do mudo. Devolve como ficou.
+pub fn tecla(qual: i8) -> Result<(f32, bool)> {
+    let (v, m) = nivel()?;
+    match qual { 0 => { mudo(!m)?; Ok((v, !m)) } _ => { let novo = ((v * 50.0).round() + qual.signum() as f32).clamp(0.0, 50.0) / 50.0; mudar(novo)?; if m && qual > 0 { mudo(false)? } Ok((novo, m && qual < 0)) } }
+}
 /// Rolagem e botão do meio em cima do ícone da barra, como no Windows.
 pub fn passo(p: f32) -> Result<()> { mudar(unsafe { controle()?.GetMasterVolumeLevelScalar()? } + p) }
 pub fn alternar_mudo() -> Result<()> { mudo(unsafe { !controle()?.GetMute()?.as_bool() }) }
@@ -112,4 +155,13 @@ pub fn usar(id: &str) -> Result<()> {
         for papel in [eConsole, eMultimedia, eCommunications] { p.SetDefaultEndpoint(PCWSTR(id.as_ptr()), papel).ok()? }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::mudou;
+    #[test] fn so_conta_o_que_mudou() {
+        assert!(mudou(None, (0.5, false)) && mudou(Some((0.5, false)), (0.52, false)) && mudou(Some((0.5, false)), (0.5, true)));
+        assert!(!mudou(Some((0.5, false)), (0.501, false)));
+    }
 }

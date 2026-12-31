@@ -81,7 +81,66 @@ fn registrar(alvo: &Path, dono: &str) -> Result<()> {
         RegSetKeyValueW(HKEY_LOCAL_MACHINE, &HSTRING::from(format!("SYSTEM\\CurrentControlSet\\Services\\{NOME}\\Parameters")), w!("Dono"), REG_SZ.0, Some(t.as_ptr() as _), (t.len() as u32 + 1) * 2).ok()
     }
 }
+// ---------- no lugar do Gerenciador do Windows ----------
+/// Aqui o Windows olha antes de abrir o `taskmgr`: se houver um programa anotado, abre ele no lugar.
+const TROCA: &str = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\taskmgr.exe";
+fn no_gerente(raiz: HKEY, chave: &str) -> Option<String> {
+    let (mut b, mut n) = ([0u16; 1024], 2048u32);
+    let r = unsafe { RegGetValueW(raiz, &HSTRING::from(chave), w!("Debugger"), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as _), Some(&mut n)) };
+    let t = (r == ERROR_SUCCESS).then(|| String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))?;
+    (!t.trim().is_empty()).then_some(t)
+}
+fn nossa_linha() -> Option<String> { Some(format!("\"{}\" {GERENTE}", pasta().ok()?.join(ARQUIVO).display())) }
+fn e_nossa_linha(l: &str) -> bool { nossa_linha().is_some_and(|n| n.eq_ignore_ascii_case(l.trim())) }
+/// Nunca mexe no que outro programa pôs ali.
+fn trocar_em(raiz: HKEY, chave: &str, sim: bool) -> Resposta<()> {
+    let nossa = nossa_linha().ok_or("Não achei a pasta de programas.")?;
+    let c = HSTRING::from(chave);
+    match no_gerente(raiz, chave) { Some(l) if !e_nossa_linha(&l) => return if sim { Err(DE_OUTRO.into()) } else { Ok(()) }, Some(_) if sim => return Ok(()), None if !sim => return Ok(()), _ => {} }
+    unsafe {
+        if sim { let t = HSTRING::from(nossa); return RegSetKeyValueW(raiz, &c, w!("Debugger"), REG_SZ.0, Some(t.as_ptr() as _), (t.len() as u32 + 1) * 2).ok().map_err(|e| e.message()) }
+        RegDeleteKeyValueW(raiz, &c, w!("Debugger")).ok().map_err(|e| e.message())?;
+        // A chave sai junto, se não sobrou nada dentro dela.
+        let (mut k, mut chaves, mut valores) = (HKEY::default(), 1u32, 1u32);
+        if RegOpenKeyExW(raiz, &c, None, KEY_READ, &mut k) == ERROR_SUCCESS {
+            let _ = RegQueryInfoKeyW(k, None, None, None, Some(&mut chaves), None, None, Some(&mut valores), None, None, None, None);
+            let _ = RegCloseKey(k);
+            if chaves == 0 && valores == 0 { let _ = RegDeleteKeyW(raiz, &c); }
+        }
+    }
+    Ok(())
+}
+const DE_OUTRO: &str = "Outro programa já abre no lugar do Gerenciador do Windows. Desligue isso nele primeiro.";
+/// Na cópia aprovada. O arquivo de lá tem de ser o desta versão: um de antes não saberia atender, e o `Ctrl + Alt + Del` ficaria sem gerenciador nenhum.
+fn trocar(sim: bool, dono: &str) -> Resposta<()> {
+    if sim {
+        if no_gerente(HKEY_LOCAL_MACHINE, TROCA).is_some_and(|l| !e_nossa_linha(&l)) { return Err(DE_OUTRO.into()) }
+        let nosso = fs::read(std::env::current_exe().map_err(crate::texto)?.with_file_name(ARQUIVO)).map_err(crate::texto)?;
+        if fs::read(pasta().map_err(|e| e.message())?.join(ARQUIVO)).ok() != Some(nosso) { instalar(dono)? }
+    }
+    trocar_em(HKEY_LOCAL_MACHINE, TROCA, sim)
+}
+/// Mostra a tela de aprovação do Windows.
+pub fn no_lugar_do_windows(sim: bool) -> Resposta<()> {
+    if !instalado() { return Err("Ligue o modo administrador primeiro.".into()) }
+    let c = conta().map_err(|e| e.message())?;
+    calado(|| match super::agir::como_admin(&format!("{CHAVE} gerente {} {c}", if sim { "sim" } else { "nao" }))? { 0 => Ok(()), 2 => Err(DE_OUTRO.into()), _ => Err("Não deu para trocar.".into()) })
+}
+/// Espera o aviso de que o Windows pediu o gerenciador, abre o Pulso, e conta quando a janela aparece.
+pub fn esperar_o_gerente(abrir: impl Fn() + Send + 'static, apareceu: impl Fn() -> bool + Send + 'static) {
+    std::thread::spawn(move || unsafe {
+        let (Ok(a), Ok(b)) = (CreateEventW(None, false, false, ABRIR_PULSO), CreateEventW(None, false, false, PULSO_ABRIU)) else { return };
+        while WaitForSingleObject(a, INFINITE) == WAIT_OBJECT_0 {
+            let _ = ResetEvent(b); abrir();
+            let t = Instant::now();
+            while t.elapsed() < Duration::from_secs(6) { if apareceu() { let _ = SetEvent(b); break } std::thread::sleep(Duration::from_millis(50)) }
+        }
+    });
+}
+
 pub fn tirar() -> Resposta<()> {
+    // Antes do arquivo: com ele fora e a troca no lugar, o Windows não abriria gerenciador nenhum.
+    trocar_em(HKEY_LOCAL_MACHINE, TROCA, false)?;
     if let Ok(s) = servico(SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE.0) { parar(&s); unsafe { DeleteService(s.0) }.map_err(|e| e.message())? }
     let pasta = pasta().map_err(|e| e.message())?;
     // Só o que é nosso. A pasta sai se ficar vazia.
@@ -91,14 +150,14 @@ pub fn tirar() -> Resposta<()> {
 }
 pub const CHAVE: &str = "--pulso-servico";
 /// Na cópia aprovada, ou na desinstalação.
-pub fn ajudar(a: &[String]) -> i32 { match a { [_, o, dono] if o == "instalar" => instalar(dono).is_err() as i32, [_, o] if o == "tirar" => tirar().is_err() as i32, _ => 1 } }
+pub fn ajudar(a: &[String]) -> i32 { match a { [_, o, dono] if o == "instalar" => instalar(dono).is_err() as i32, [_, o] if o == "tirar" => tirar().is_err() as i32, [_, o, sim, dono] if o == "gerente" => match trocar(sim == "sim", dono) { Ok(()) => 0, Err(e) if e == DE_OUTRO => 2, Err(_) => 1 }, _ => 1 } }
 
 // ---------- no Vitral ----------
 #[derive(Serialize, Default, Debug, Clone)]
-pub struct Estado { pub instalado: bool, /** Instalado, mas de outra versão do Vitral. */ pub velho: bool, pub respondendo: bool, /** O driver dos sensores está no PC. */ pub driver: bool }
+pub struct Estado { pub instalado: bool, /** Instalado, mas de outra versão do Vitral. */ pub velho: bool, pub respondendo: bool, /** O driver dos sensores está no PC. */ pub driver: bool, /** Quem abre no lugar do Gerenciador do Windows: "nosso", o programa que já está lá, ou nada. */ pub gerente: String }
 pub fn instalado() -> bool { servico(SERVICE_QUERY_STATUS).is_ok() }
 fn driver() -> bool { gerente(SC_MANAGER_CONNECT).is_ok_and(|g| unsafe { OpenServiceW(g.0, w!("PawnIO"), SERVICE_QUERY_STATUS).map(Porta) }.is_ok()) }
-pub fn estado() -> Estado { let i = instalado(); let v = if i { pedir(&Pedido::Ola) } else { None }; if let Some(Volta::Versao(v)) = v { DELE.store(v, SeqCst) } Estado { instalado: i, velho: i && matches!(v, Some(Volta::Versao(v)) if v != VERSAO), respondendo: matches!(v, Some(Volta::Versao(VERSAO))), driver: driver() } }
+pub fn estado() -> Estado { let i = instalado(); let v = if i { pedir(&Pedido::Ola) } else { None }; if let Some(Volta::Versao(v)) = v { DELE.store(v, SeqCst) } Estado { instalado: i, velho: i && matches!(v, Some(Volta::Versao(v)) if v != VERSAO), respondendo: matches!(v, Some(Volta::Versao(VERSAO))), driver: driver(), gerente: match no_gerente(HKEY_LOCAL_MACHINE, TROCA) { Some(l) if e_nossa_linha(&l) => "nosso".into(), l => l.unwrap_or_default() } } }
 pub fn ligar() -> Resposta<()> {
     let c = conta().map_err(|e| e.message())?;
     calado(|| if super::agir::como_admin(&format!("{CHAVE} instalar {c}"))? == 0 { Ok(()) } else { Err("Não deu para instalar o serviço.".into()) })
@@ -120,10 +179,10 @@ fn pronta() -> bool {
     if g.0.is_none() && g.1.is_none_or(|q| q.elapsed() > Duration::from_secs(10)) { std::thread::spawn(apresentar); }
     g.0.is_some()
 }
-fn apresentar() -> bool { let v = match pedir(&Pedido::Ola) { Some(Volta::Versao(v)) => v, _ => 0 }; DELE.store(v, SeqCst); v == VERSAO }
+fn apresentar() -> bool { let v = match pedir(&Pedido::Ola) { Some(Volta::Versao(v)) => v, _ => 0 }; DELE.store(v, SeqCst); v >= SERVE }
 /// A versão do serviço que está atendendo. Um de antes encerra a conversa quando não entende o pedido.
 static DELE: AtomicU32 = AtomicU32::new(0);
-fn novo() -> bool { DELE.load(SeqCst) == VERSAO }
+fn novo() -> bool { DELE.load(SeqCst) >= SERVE }
 pub fn pedir_se_novo(p: &Pedido) -> Option<Volta> { if novo() || apresentar() { pedir(p) } else { None } }
 static ULTIMA: Mutex<Option<(Instant, Sensores)>> = Mutex::new(None);
 /// Graus e watts do processador.
@@ -185,6 +244,17 @@ pub fn pedir(p: &Pedido) -> Option<Volta> {
 }
 #[cfg(test)]
 mod testes {
+    use super::*;
+    /// Numa chave de mentira, na conta da pessoa: a de verdade só com a aprovação dela.
+    #[test] fn a_troca_respeita_quem_ja_esta() {
+        let k = "Software\\VitralTeste\\taskmgr.exe"; let ler = || no_gerente(HKEY_CURRENT_USER, k);
+        let limpa = || unsafe { let _ = RegDeleteTreeW(HKEY_CURRENT_USER, w!("Software\\VitralTeste")); };
+        limpa(); trocar_em(HKEY_CURRENT_USER, k, false).unwrap(); assert!(ler().is_none());
+        trocar_em(HKEY_CURRENT_USER, k, true).unwrap(); assert!(e_nossa_linha(&ler().unwrap()));
+        trocar_em(HKEY_CURRENT_USER, k, false).unwrap(); assert!(ler().is_none());
+        let outro = HSTRING::from("\"C:\\outro\\programa.exe\""); unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(k), w!("Debugger"), REG_SZ.0, Some(outro.as_ptr() as _), (outro.len() as u32 + 1) * 2).ok().unwrap(); }
+        assert!(trocar_em(HKEY_CURRENT_USER, k, true).is_err() && trocar_em(HKEY_CURRENT_USER, k, false).is_ok() && ler().unwrap().contains("outro")); limpa();
+    }
     /// Como o histórico faz, com a janela fechada. Precisa do serviço instalado. `cargo test de_fechado -- --ignored --nocapture`
     #[test] #[ignore] fn sensores_de_fechado() { let v: Vec<_> = (0..5).map(|_| { super::faxina(); let s = super::sensores(true); std::thread::sleep(std::time::Duration::from_secs(5)); s }).collect(); println!("{v:?}"); assert!(v[1..].iter().all(|s| s.0.is_some())); }
     #[test] fn a_conta_e_so_numero() { assert!(super::e_conta(&super::conta().unwrap()) && !super::e_conta("S-1-5)(A;;GA;;;WD") && !super::e_conta("")); }

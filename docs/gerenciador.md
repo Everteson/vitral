@@ -1,6 +1,6 @@
 # Pulso, o gerenciador de tarefas
 
-O que está pesando, por que um programa travou e o que aconteceu enquanto você não olhava, nas cores dos temas. As partes 1 a 5 estão prontas no essencial, sem administrador. A 6 e a 7 funcionam no principal, com o modo administrador ligado; a 8 ainda é só plano.
+O que está pesando, por que um programa travou e o que aconteceu enquanto você não olhava, nas cores dos temas. As partes 1 a 5 estão prontas no essencial, sem administrador. A 6, a 7 e a 8 funcionam com o modo administrador ligado. Faltam as ventoinhas da placa-mãe e provar o Intel.
 
 ## De onde vêm as ideias
 
@@ -92,18 +92,22 @@ Sem o serviço, encerrar um programa de administrador, mexer num serviço e muda
 - [x] Quem prende um arquivo que a pessoa não abre
 - [x] Rede por programa (eventos do Windows, ETW), e disco separado da rede. O que o Windows grava depois, a partir do cache, conta como dele
 - [x] Desgaste e horas de uso dos discos (deu para fazer sem administrador)
-- [ ] Ligar, parar e mudar o início de serviços, e os itens de inicialização do PC todo
+- Ligar e parar serviços, e a inicialização do PC todo, continuam pedindo a aprovação do Windows a cada vez. De propósito: pelo serviço, qualquer programa da mesma conta poderia parar um antivírus sem ninguém ver
 
 **7. Sensores no kernel** (opcional, precisa da 6)
 - [x] Temperatura e energia dos AMD Ryzen
-- [ ] Intel, e temperatura por núcleo
-- [ ] Ventoinhas e temperaturas da placa-mãe, só nos chips conhecidos. Sensor desconhecido fica de fora, sem adivinhar
+- [x] Temperatura de cada bloco de núcleos nos Ryzen, que é o que eles têm
+- [ ] Intel: escrito pelo manual do processador, com temperatura de cada núcleo e energia. **Ainda não rodou num de verdade**
+- [ ] Ventoinhas e temperaturas da placa-mãe, só nos chips conhecidos. Sensor desconhecido fica de fora, sem adivinhar. Aqui não basta ler: para chegar no sensor é preciso escrever nas portas do chip que também manda nas ventoinhas, então só com alguém na frente do PC para testar
 - [x] Os mesmos números no histórico e na dashboard
 
 **8. No lugar do Gerenciador do Windows** (opcional, precisa da 6)
-- [ ] `Ctrl + Shift + Esc`, o menu da barra e o `taskmgr` abrem o nosso
-- [ ] Se o nosso não abrir em poucos segundos, abre o do Windows
-- [ ] Devolver ao desligar e ao desinstalar
+- [x] `Ctrl + Alt + Del`, o menu da barra e o `taskmgr` abrem o nosso
+- [x] Se a janela não aparecer em 6 segundos, ou com o Vitral fechado, abre o do Windows
+- [x] Devolver ao desligar, ao tirar o modo administrador e ao desinstalar, antes de tirar o arquivo
+- [x] Se outro programa já está nessa chave, não mexe e diz qual é
+
+O Windows às vezes abre o gerenciador já como administrador, e o que está anotado na chave herda esse poder. Por isso o anotado é o arquivo de `Program Files`, que ignora a linha de comando, nunca abre o Vitral, e só faz um aviso: "abra o Pulso". Quem abre a janela é o Vitral que já está rodando como a pessoa.
 
 A 1 é a base de todas. A 2, a 3, a 4 e a 5 não dependem uma da outra. A 7 e a 8 precisam da 6. Quem não ligar a 6 tem tudo da 1 à 5.
 
@@ -161,7 +165,7 @@ A 1 é a base de todas. A 2, a 3, a 4 e a 5 não dependem uma da outra. A 7 e a 
 | `historico.rs` | o caderno de cada dia |
 | `cru.rs`, `mexer.rs`, `acordo.rs` | o que o Vitral e o serviço têm em comum: a lista de processos, as travas e os pedidos aceitos |
 | `servico.rs` | instalar, tirar e chamar o serviço |
-| `../bin/vitral-servico/` | o serviço: o canal, os eventos de rede e disco, e o sensor do processador |
+| `../bin/vitral-servico/` | o serviço: o canal, os eventos de rede e disco, e o sensor do processador. `gerente.rs` é o que atende no lugar do `taskmgr` |
 | `portas.rs`, `servicos.rs`, `aoligar.rs`, `pecas.rs` | conexões, serviços, inicialização e as peças do PC |
 
 Medido com 326 processos: ler tudo leva uns 14 ms, com a placa de vídeo por programa junto.

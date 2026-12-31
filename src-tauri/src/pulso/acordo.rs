@@ -2,9 +2,15 @@
 use serde::{Deserialize, Serialize};
 
 /// Muda quando um pedido muda. Diferente do que está instalado, a tela oferece atualizar.
-pub const VERSAO: u32 = 2;
+pub const VERSAO: u32 = 3;
+/// O mais antigo que ainda entende todos os pedidos de hoje: até a pessoa aprovar a troca, ele continua servindo.
+#[allow(dead_code)] pub const SERVE: u32 = 2;
 pub const CANO: &str = r"\\.\pipe\vitral-pulso";
 pub const NOME: &str = "VitralPulso";
+/// Abrir no lugar do Gerenciador do Windows: um pede, o outro responde que a janela apareceu.
+pub const ABRIR_PULSO: windows::core::PCWSTR = windows::core::w!("Local\\VitralPulsoAbrir");
+pub const PULSO_ABRIU: windows::core::PCWSTR = windows::core::w!("Local\\VitralPulsoAbriu");
+pub const GERENTE: &str = "--gerente";
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 #[serde(tag = "o", rename_all = "camelCase", deny_unknown_fields)]
@@ -24,7 +30,7 @@ pub enum Pedido {
 #[derive(Serialize, Deserialize, Default, Clone, Copy, Debug, PartialEq)]
 pub struct Trafego { pub le: u64, pub grava: u64, pub desce: u64, pub sobe: u64 }
 #[derive(Serialize, Deserialize, Default, Debug)]
-pub struct Medida { pub trafego: Vec<(u32, Trafego)>, pub graus: Option<f32>, pub watts: Option<f32>, /** Por que não veio temperatura. */ pub falta: String }
+pub struct Medida { pub trafego: Vec<(u32, Trafego)>, pub graus: Option<f32>, pub watts: Option<f32>, /** Por que não veio temperatura. */ pub falta: String, /** Graus de cada núcleo. Nos Ryzen, de cada bloco de núcleos. */ #[serde(default)] pub nucleos: Vec<f32>, #[serde(default)] pub blocos: bool }
 #[derive(Serialize, Deserialize, Debug)]
 pub enum Volta { Versao(u32), Medida(Medida), /** Um por caminho. Nulo quando não deu para olhar. */ Presos(Vec<Option<Vec<u32>>>), Fim(super::mexer::Fim), Feito, Erro(String) }
 

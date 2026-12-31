@@ -7,7 +7,7 @@ struct Osso { pai: Option<usize>, parado: M4 }
 type Pose = [f32; 9];
 struct Danca { id: i64, modo: u8, fps: f32, dura: f32, trilhos: Vec<Vec<Pose>> }
 struct Camada { danca: usize, ritmo: f32, forca: f32, soma: bool }
-pub struct Boneco { pontos: Vec<Ponto>, pub indices: Vec<u32>, ossos: Vec<Osso>, volta: Vec<M4>, dancas: Vec<Danca>, camadas: Vec<Camada> }
+pub struct Boneco { pontos: Vec<Ponto>, pub indices: Vec<u32>, ossos: Vec<Osso>, volta: Vec<M4>, dancas: Vec<Danca>, camadas: Vec<Camada>, /** Onde outras camadas se penduram: o nome, o osso e o lugar visto dele. */ apoios: Vec<(String, usize, M4)> }
 
 struct L<'a> { b: &'a [u8], o: usize }
 impl L<'_> {
@@ -41,14 +41,24 @@ pub fn abrir(b: &[u8], camadas: &Value, opcoes: &Value) -> Option<Boneco> {
     let indices: Vec<u32> = b.get(l.o..l.o.checked_add(n)?)?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]) as u32).collect();
     if indices.iter().any(|i| *i as usize >= pontos.len()) { return None }
     l.o += n;
-    let mut r = Boneco { pontos, indices, ossos: vec![], volta: vec![], dancas: vec![], camadas: vec![] };
-    if com_osso && ossos(&mut l, &mut r).is_some() { dancas(&mut l, &mut r); }
+    let mut r = Boneco { pontos, indices, ossos: vec![], volta: vec![], dancas: vec![], camadas: vec![], apoios: vec![] };
+    if com_osso { esqueleto(&mut l, &mut r, camadas, opcoes) }
+    Some(r)
+}
+/// Os ossos de um modelo em 3D, que ficam depois da malha. Sem nenhuma dança ligada ele fica na pose em que foi feito, e não há o que fazer.
+pub fn do_modelo(b: &[u8], depois: usize, camadas: &Value, opcoes: &Value) -> Option<Boneco> {
+    let mut r = Boneco { pontos: vec![], indices: vec![], ossos: vec![], volta: vec![], dancas: vec![], camadas: vec![], apoios: vec![] };
+    esqueleto(&mut L { b, o: depois }, &mut r, camadas, opcoes);
+    (!r.ossos.is_empty() && (!r.camadas.is_empty() || !r.apoios.is_empty())).then_some(r)
+}
+fn esqueleto(l: &mut L, r: &mut Boneco, camadas: &Value, opcoes: &Value) {
+    if ossos(l, r).is_none() { return }
+    let o = l.o; if apoios(l, r).is_none() { l.o = o } dancas(l, r);
     for c in camadas.as_array().into_iter().flatten() {
         if !sim(&resolver(&c["visible"], opcoes), true) { continue }
         let v = |k: &str, p: f32| numeros(&resolver(&c[k], opcoes)).first().copied().unwrap_or(p);
         if let Some(d) = r.dancas.iter().position(|d| Some(d.id) == c["animation"].as_i64()) { r.camadas.push(Camada { danca: d, ritmo: v("rate", 1.0), forca: v("blend", 1.0), soma: sim(&c["additive"], false) }) }
     }
-    Some(r)
 }
 fn ossos(l: &mut L, r: &mut Boneco) -> Option<()> {
     l.parte(b"MDLS")?;
@@ -67,6 +77,16 @@ fn ossos(l: &mut L, r: &mut Boneco) -> Option<()> {
     for o in &v { let m = o.pai.map_or(o.parado, |p| vezes(&o.parado, &mundo[p])); mundo.push(m) }
     r.volta = mundo.iter().map(inversa).collect();
     r.ossos = v;
+    Some(())
+}
+fn apoios(l: &mut L, r: &mut Boneco) -> Option<()> {
+    l.parte(b"MDAT")?;
+    l.u()?;
+    let dois = |l: &mut L| { let v = u16::from_le_bytes(l.b.get(l.o..l.o + 2)?.try_into().ok()?); l.o += 2; Some(v as usize) };
+    for _ in 0..dois(l)?.min(512) {
+        let (osso, nome) = (dois(l)?, l.t()?); let m: [f32; 16] = l.fs()?;
+        r.apoios.push((nome, osso, std::array::from_fn(|i| std::array::from_fn(|j| m[i * 4 + j]))));
+    }
     Some(())
 }
 fn dancas(l: &mut L, r: &mut Boneco) -> Option<()> {
@@ -98,9 +118,10 @@ impl Danca {
 }
 fn montar(p: &Pose) -> M4 { vezes(&vezes(&escalar(p[6], p[7], p[8]), &girar([p[3], p[4], p[5]])), &mover(p[0], p[1], p[2])) }
 impl Boneco {
-    /// Cada ponto no lugar dele agora, com a textura.
-    pub fn agora(&self, t: f32) -> Vec<([f32; 3], [f32; 2])> {
-        if self.camadas.is_empty() || self.ossos.is_empty() { return self.pontos.iter().map(|p| (p.p, p.uv)).collect() }
+    /// Onde está agora o lugar em que outra camada se pendura.
+    pub fn apoio(&self, nome: &str, t: f32) -> Option<M4> { let (_, osso, m) = self.apoios.iter().find(|a| a.0 == nome)?; Some(vezes(m, self.mundo(t).get(*osso)?)) }
+    /// Cada osso no lugar dele agora.
+    fn mundo(&self, t: f32) -> Vec<M4> {
         let mut mundo: Vec<M4> = Vec::with_capacity(self.ossos.len());
         for (i, o) in self.ossos.iter().enumerate() {
             let mut pose: Option<Pose> = None;
@@ -112,7 +133,16 @@ impl Boneco {
             let m = pose.map_or(o.parado, |p| montar(&p));
             mundo.push(o.pai.map_or(m, |p| vezes(&m, &mundo[p])));
         }
-        let pele: Vec<M4> = self.volta.iter().zip(&mundo).map(|(v, m)| vezes(v, m)).collect();
+        mundo
+    }
+    /// Tem alguma dança mexendo nele?
+    pub fn danca(&self) -> bool { !self.camadas.is_empty() }
+    /// Quanto cada osso saiu do lugar em que a malha foi feita.
+    pub fn pele(&self, t: f32) -> Vec<M4> { self.volta.iter().zip(&self.mundo(t)).map(|(v, m)| vezes(v, m)).collect() }
+    /// Cada ponto no lugar dele agora, com a textura.
+    pub fn agora(&self, t: f32) -> Vec<([f32; 3], [f32; 2])> {
+        if self.camadas.is_empty() || self.ossos.is_empty() { return self.pontos.iter().map(|p| (p.p, p.uv)).collect() }
+        let pele = self.pele(t);
         self.pontos.iter().map(|p| {
             let mut r = [0.0; 3];
             for k in 0..4 { if p.pesos[k] > 0.0 { if let Some(m) = pele.get(p.ossos[k] as usize) { for (j, r) in r.iter_mut().enumerate() { *r += (p.p[0] * m[0][j] + p.p[1] * m[1][j] + p.p[2] * m[2][j] + m[3][j]) * p.pesos[k] } } } }

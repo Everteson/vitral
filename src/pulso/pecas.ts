@@ -29,13 +29,18 @@ function saudeDe(s: SaudeDoDisco, prato: boolean): Peca["saude"] {
     fatos: [...(s.vida !== null ? ([["Vida que resta", `${s.vida}%`]] as Fato[]) : []), ...com("Tempo ligado", s.horas, (h: number) => `${inteiroDe(h)} h${anos}`), ...com("Vezes que ligou", s.ligou, inteiroDe as never), ...com("Gravou na vida toda", s.gravou, (b: number) => bytes(b)), ...(s.trocados !== null ? ([["Setores trocados", inteiroDe(s.trocados)]] as Fato[]) : []), ...(prato && s.ruins !== null ? ([["Setores com defeito", inteiroDe(s.ruins)]] as Fato[]) : []), ...(s.perdidas !== null ? ([["Leituras perdidas", inteiroDe(s.perdidas)]] as Fato[]) : [])],
   };
 }
+/** Até quatro, um por um. Com mais, do mais frio ao mais quente. */
+function porNucleo(l: Leitura): Fato[] {
+  const g = l.graus; if (!g.length || (l.blocos && g.length < 2)) return [];
+  return [[l.blocos ? "Cada bloco" : "Cada núcleo", `${g.length > 4 ? `${num(Math.min(...g))} a ${num(Math.max(...g))}` : g.map((x) => num(x)).join(", ")} °C`]];
+}
 const SEM_ADMIN = "Para ver por programa, ligue o modo administrador nas configurações do Pulso.";
 
 export function pecasDe(l: Leitura, p: Pecas | undefined, passado: Maquina[], portas: PortaAberta[] | undefined): Peca[] {
   const m = l.pc, d = m.detalhe, alto = (f: (m: Maquina) => number, piso: number) => Math.max(piso, ...passado.map(f)) * 1.1, v: Peca[] = [];
   v.push({
     id: "cpu", cor: "cpu", nome: "Processador", sobre: m.cpuNome, agora: [`${num(m.cpu)}%`, `${num(m.mhz / 1000, 2)} GHz`, m.cpuGraus !== null && `${num(m.cpuGraus)} °C`].filter(Boolean).join(", "), valor: (x) => x.cpu, outra: (x) => x.nucleo, max: 100, teto: "100%", legenda: ["Tudo", "Só o Windows"],
-    fatos: [["Uso", `${num(m.cpu)}%`], ["Velocidade", `${num(m.mhz / 1000, 2)} GHz`], ...graus(m.cpuGraus), ...com("Energia", m.cpuWatts, (w: number) => `${num(w)} W`), ["Gasto pelo Windows", `${num(m.nucleo)}%`], ["Processos", inteiroDe(l.processos.length)], ["Threads", inteiroDe(m.threads)], ["Alças", inteiroDe(m.alcas)], ["Trocas de tarefa", `${inteiroDe(Math.round(m.trocas))}/s`], ["Interrupções", `${inteiroDe(Math.round(m.interrupcoes))}/s`], ["Esperando a vez", inteiroDe(Math.round(m.fila))], ["Ligado há", duracao(m.ligadoMs / 1000)]],
+    fatos: [["Uso", `${num(m.cpu)}%`], ["Velocidade", `${num(m.mhz / 1000, 2)} GHz`], ...graus(m.cpuGraus), ...porNucleo(l), ...com("Energia", m.cpuWatts, (w: number) => `${num(w)} W`), ["Gasto pelo Windows", `${num(m.nucleo)}%`], ["Processos", inteiroDe(l.processos.length)], ["Threads", inteiroDe(m.threads)], ["Alças", inteiroDe(m.alcas)], ["Trocas de tarefa", `${inteiroDe(Math.round(m.trocas))}/s`], ["Interrupções", `${inteiroDe(Math.round(m.interrupcoes))}/s`], ["Esperando a vez", inteiroDe(Math.round(m.fila))], ["Ligado há", duracao(m.ligadoMs / 1000)]],
     ficha: p ? [["Núcleos", `${p.nucleos}, com ${p.logicos} threads`], ["Velocidade de fábrica", `${num(p.base / 1000, 2)} GHz`], ["Cache L1", bytes(p.cacheL1, 0)], ["Cache L2", bytes(p.cacheL2, 0)], ["Cache L3", bytes(p.cacheL3, 0)], ...com("Encaixe", p.encaixeCpu), ["Virtualização", p.virtualLigada ? "Ligada" : "Desligada"], ...com("Placa-mãe", p.placaMae), ...com("BIOS", p.bios)] : [],
     quem: { titulo: "Quem mais usa", lista: maiores(l, (x) => x.cpu, pct) },
   });

@@ -6,21 +6,21 @@ import { acervoInsistir, acervoObra, acervoResponder, type Obra, pulsoAbrir } fr
 import { dizer } from "./abas";
 import { amigavel } from "./lugares";
 import { inteiro, quando, tamanho } from "./pasta";
+import { anotarRitmo, nomes, parte, resto } from "./ritmo";
 import { pedindo } from "./senha";
 import { apagar, confirmar, falhou, obras, pergunta } from "./tarefas";
-const nomes: Record<string, string> = { copiar: "Copiando", mover: "Movendo", lixeira: "Mandando para a Lixeira", apagar: "Apagando", atalho: "Criando atalhos", desfazer: "Desfazendo", refazer: "Refazendo", extrair: "Extraindo", compactar: "Compactando", voltar: "Restaurando", esvaziar: "Esvaziando a Lixeira" };
 // O que acaba num instante não precisa de cartão.
 const andando = computed(() => obras.value.filter((o) => o.ms > 600 && pergunta.value?.id !== o.id));
 // ---------- o histórico da velocidade ----------
 /** Como no Windows: para a direita é o quanto já foi, para cima é a velocidade naquele ponto. */
-const historico = reactive(new Map<number, { p: number; v: number }[]>()), antes = new Map<number, { bytes: number; ms: number }>(), ultimos = new Map<number, { bytes: number; ms: number }[]>();
+const historico = reactive(new Map<number, { p: number; v: number }[]>()), antes = new Map<number, { bytes: number; ms: number }>();
 watch(obras, (lista) => {
-  for (const id of [...historico.keys()]) if (!lista.some((o) => o.id === id)) { historico.delete(id); antes.delete(id); ultimos.delete(id); }
+  anotarRitmo(lista);
+  for (const id of [...historico.keys()]) if (!lista.some((o) => o.id === id)) { historico.delete(id); antes.delete(id); }
   for (const o of lista) {
     const a = antes.get(o.id);
     if (!o.total || (a && o.ms - a.ms < 120)) continue;
     antes.set(o.id, { bytes: o.bytes, ms: o.ms });
-    ultimos.set(o.id, [...(ultimos.get(o.id) ?? []).filter((u) => o.ms - u.ms < 2000), { bytes: o.bytes, ms: o.ms }]);
     if (!a || o.parada || o.bytes < a.bytes) continue;
     const h = historico.get(o.id) ?? [], ultima = h[h.length - 1]?.v, v = ((o.bytes - a.bytes) / (o.ms - a.ms)) * 1000;
     // Um pouco de memória, para a linha não virar serra.
@@ -29,20 +29,12 @@ watch(obras, (lista) => {
     historico.set(o.id, h.length > 400 ? h.filter((_, i) => i % 2) : h);
   }
 });
-/** A média dos últimos 2 segundos: o disco anda aos trancos, e o número de cada instante só confunde. */
-function velocidade(o: Obra) { const u = ultimos.get(o.id) ?? [], a = u[0], b = u[u.length - 1]; return u.length > 1 && b.ms - a.ms > 300 ? ((b.bytes - a.bytes) / (b.ms - a.ms)) * 1000 : (o.bytes / Math.max(o.ms, 1)) * 1000; }
 const L = 320, A = 64;
 function desenho(o: Obra) {
   const h = historico.get(o.id);
   if (!h || h.length < 3) return null;
   const maior = Math.max(...h.map((x) => x.v)) * 1.15 || 1, y = (v: number) => (A - (v / maior) * A).toFixed(1), linha = h.map((x) => `${(x.p * L).toFixed(1)} ${y(x.v)}`).join("L"), v = h[h.length - 1].v;
   return { area: `M0 ${A}L${`0 ${y(h[0].v)}`}L${linha}L${(h[h.length - 1].p * L).toFixed(1)} ${A}Z`, linha: `M0 ${y(h[0].v)}L${linha}`, y: +y(v), v };
-}
-const parte = (o: Obra) => (o.total ? o.bytes / o.total : o.quantos ? o.feitos / o.quantos : 0);
-function resto(o: Obra) {
-  if (o.parada) return "Em pausa";
-  const p = parte(o), s = p > 0.02 ? (o.ms / 1000) * (1 / p - 1) : 0, agora = o.total ? velocidade(o) : 0, v = !o.total ? "" : agora ? `${tamanho(agora)}/s` : "esperando o disco";
-  return [o.quantos > 1 ? `${inteiro(o.feitos)} de ${inteiro(o.quantos)}` : "", v, s > 1 ? (s > 90 ? `faltam ${Math.round(s / 60)} min` : `faltam ${Math.ceil(s)} s`) : ""].filter(Boolean).join(", ");
 }
 function responder(e: "substituir" | "pular" | "ambos" | null) { const p = pergunta.value; pergunta.value = null; if (p) void acervoResponder(p.id, e); }
 const decidir = (sim: boolean) => { const c = confirmar.value; confirmar.value = null; if (c) void (sim ? c.fazer() : c.nao?.()); };

@@ -73,6 +73,8 @@ impl Vivo {
     }
     pub fn fixo(v: &[f32]) -> Self { Self { base: v.to_vec(), animado: None, roteiro: None } }
     pub fn vive(&self) -> bool { self.animado.is_some() || self.roteiro.is_some() }
+    /// O mesmo, sem pedir memória nova a cada quadro.
+    pub fn muda(&mut self, v: &[f32]) { self.base.clear(); self.base.extend_from_slice(v); self.animado = None; self.roteiro = None }
     pub fn por(&mut self, v: Vec<f32>) { self.base = v; self.animado = None; self.roteiro = None }
     pub fn em(&self, t: f32) -> Vec<f32> {
         if let Some(r) = &self.roteiro { return r.agora.borrow().clone() }

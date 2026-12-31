@@ -9,7 +9,8 @@ O que já existe e o que vem depois.
 - [x] Retrátil: aparece com o mouse no topo da tela e quando a música troca
 - [x] Some em jogo ou vídeo em tela cheia
 - [x] Notificação nova do Windows desce na ilha, e o balão dele fica quieto
-- [ ] Volume e timer na ilha
+- [x] Volume na ilha, com as teclas do teclado, no lugar do balão do Windows
+- [ ] Timer na ilha
 
 **2. Tema pixel** na mesma ilha
 - [x] Troca na hora nas configurações, e fica salva
@@ -23,7 +24,7 @@ O que já existe e o que vem depois.
 - [x] Dashboard: perfil, atalhos, relógio, clima, volume, brilho, ações rápidas, player, CPU/RAM/disco, links, próximas tarefas
 - [ ] Tarefas e foco
 - [x] Mixer por app, com o motor do Mixi: saída por app, microfone, modos e o automático
-- [ ] Energia
+- [x] Energia: modo do Windows, plano, tempo da tela e do sono, manter acordado, desligar mais tarde e quanto a CPU e a placa gastam
 
 **4. Barra de cima**
 - [x] Esquerda: energia e notas. Centro: ilha e microfone
@@ -32,7 +33,7 @@ O que já existe e o que vem depois.
 - [x] O sino abre só as notificações; a hora abre relógio, calendário e clima
 - [x] Notificações agrupadas por app, com a quantidade (dá para desligar)
 - [x] Notas num painel próprio, à esquerda, embaixo do botão
-- [ ] Gravação de tela
+- [x] Gravação de tela
 
 **5. Dock** (substitui a barra de tarefas)
 - [x] Iniciar, busca, apps fixados e abertos, indicador de janela aberta, dica com o nome
@@ -68,7 +69,7 @@ Cada parte liga e desliga sozinha.
 **9. Acervo**, o explorador de arquivos, no lugar do Explorer. Plano, medições e estudo em [`acervo.md`](acervo.md)
 - [x] Parte 1: janela, abas, lista rápida e abrir arquivos
 - [x] Parte 2: copiar, mover, renomear, Lixeira, desfazer, arrastar, Início com acesso rápido e recentes, formatar e ejetar
-- [ ] Progresso das cópias na ilha
+- [x] Progresso das cópias na ilha, com pausar e cancelar
 - [x] Parte 3: Espaço para ver foto, vídeo, música, PDF e texto, compactados, busca, Lixeira, Rede, detalhes e dois painéis
 - [x] Parte 4: pastas e "mostrar na pasta" dos outros programas, `Ctrl + G` nas janelas de abrir e salvar, e os recentes de cada app no dock
 
@@ -89,6 +90,13 @@ Cada parte liga e desliga sozinha.
 - [x] Pulso com serviço de administrador, opcional: rede e disco por programa, temperatura dos Ryzen e encerrar programas de administrador
 - [x] Mural: papel de parede em vídeo, um por tela, com os vídeos da pessoa e os que ela já baixou no Wallpaper Engine
 - [x] Mural: cenas do Wallpaper Engine, com motor próprio em [`src-tauri/cena`](../src-tauri/cena): camadas, efeitos, partículas, bonecos com ossos, textos e roteiros
+- [x] Menu do botão direito da área de trabalho no tema, com as opções do Windows
 - [x] Menu do Vitral na bandeja com ícones e a cara do tema, ícones dos apps em pixel art no tema de pixel, e trocar o ícone de um app pelo dock
-- [ ] Mural: páginas da web, cenas em 3D, luz e reflexo
-- [ ] Pulso: Intel, ventoinhas, desgaste dos discos e abrir no lugar do `taskmgr`. Regras e partes em [`gerenciador.md`](gerenciador.md)
+- [x] Mural: páginas da web, sem internet até a pessoa liberar, e as opções que o autor deixou em cada papel de parede
+- [x] Mural: cenas em 3D, com luz, sombra, reflexo, neblina e passeio de câmera; vídeo dentro de cena, cliques e atalhos
+- [x] Mural: cor, encaixe, inverter, velocidade e volume de cada papel de parede
+- [x] Mural: luz volumétrica de ponto e de cone, e cenas com centenas de camadas mais leves
+- [x] Mural: bonecos com os efeitos no lugar em que o autor pintou, coisas penduradas nos ossos, texto com contorno e zoom da câmera
+- [x] Mural: luz volumétrica do sol, recorte de luz e ossos em modelo 3D. Conferidos no Engine com 19 cenas de prova feitas aqui, porque nenhuma das 72 do PC usa
+- [x] Pulso: abrir no lugar do `taskmgr`, e temperatura por núcleo
+- [ ] Pulso: provar os sensores num Intel de verdade, e as ventoinhas da placa-mãe. Regras e partes em [`gerenciador.md`](gerenciador.md)

@@ -7,7 +7,7 @@ use crate::pacote::Fonte;
 pub type Combos = BTreeMap<String, i64>;
 /// O que o texto diz de cada valor: o nome que a cena usa para mudar, e o padrão.
 #[derive(Clone, Debug, Default)]
-pub struct Anotada { pub nome: String, pub tipo: String, pub material: String, pub rotulo: String, pub padrao: Option<Value>, pub combo: String }
+pub struct Anotada { pub nome: String, pub tipo: String, pub material: String, pub rotulo: String, pub padrao: Option<Value>, pub combo: String, /** Os combos de cada canal de uma máscara: metal, aspereza, reflexo, brilho próprio. */ pub partes: Vec<String> }
 #[derive(Clone, Debug)]
 struct Decl { tipo: String, nome: String, vetor: String }
 
@@ -85,7 +85,8 @@ fn juntar(f: &Fonte, nome: &str, t: &str, r: &mut String, ja: &mut HashSet<Strin
             let _ = ja;
             let achou = [format!("shaders/{n}"), format!("{base}/{n}")].into_iter().find_map(|p| f.texto(&p).map(|t| (p, t)));
             if let Some((p, t)) = achou.filter(|_| fundo < 8) { juntar(f, &p, &t, r, ja, fundo + 1) }
-        } else if !s.starts_with("#require") { r.push_str(l); r.push('\n') }
+        } else if s.starts_with("#require") { if s.contains("LightingV1") { r.push_str(crate::mundo::LUZES) } }
+        else { r.push_str(l); r.push('\n') }
     }
 }
 /// Lê o par e tudo que ele inclui, com as anotações.
@@ -101,7 +102,7 @@ pub fn ler(f: &Fonte, nome: &str) -> std::result::Result<Fontes, String> {
             let Some(d) = declarar(d) else { continue };
             let j: Value = c.find('{').and_then(|i| serde_json::from_str(c[i..].trim()).ok()).unwrap_or(Value::Null);
             let t = |n: &str| j[n].as_str().unwrap_or_default().to_string();
-            v.anotadas.push(Anotada { nome: d.nome, tipo: d.tipo, material: t("material"), rotulo: t("label"), padrao: j.get("default").cloned(), combo: t("combo") });
+            v.anotadas.push(Anotada { nome: d.nome, tipo: d.tipo, material: t("material"), rotulo: t("label"), padrao: j.get("default").cloned(), combo: t("combo"), partes: j["components"].as_array().into_iter().flatten().map(|c| c["combo"].as_str().unwrap_or_default().to_uppercase()).collect() });
         }
     } }
     Ok(v)

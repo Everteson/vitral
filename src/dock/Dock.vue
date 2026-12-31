@@ -271,8 +271,8 @@ function rolar(e: WheelEvent, i: IconeBandeja) {
 }
 function clicarNosso(i: IconeBandeja, botao: "esquerdo" | "direito" | "meio") {
   if (botao === "meio") { if (i.id === "som" && estado.value) { mexeu = performance.now(); estado.value = { ...estado.value, mudo: !estado.value.mudo }; void somMudar({ mudo: estado.value.mudo }); } }
-  else if (botao === "direito" || i.id === "bateria") void paginaAbrir(i.id === "rede" ? "rede" : i.id === "som" ? "som" : "energia");
-  else void painelAlternar(i.id === "som" && config.value.som.icone ? "mixer" : "rapido", true);
+  else if (botao === "direito") void paginaAbrir(i.id === "rede" ? "rede" : i.id === "som" ? "som" : "energia");
+  else void painelAlternar(i.id === "bateria" ? "energia" : i.id === "som" && config.value.som.icone ? "mixer" : "rapido", true);
 }
 let ultimo = { id: "", quando: 0 };
 let puxando: { chave: string; x: number; y: number; andou: boolean } | null = null, puxou = false;

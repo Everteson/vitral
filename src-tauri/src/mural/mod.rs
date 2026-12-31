@@ -1,11 +1,14 @@
-//! O Mural: papel de parede em vídeo ou cena, um por tela. Aqui se decide o que toca em cada uma; tocar e achar os vídeos ficam ao lado.
+//! O Mural: papel de parede em vídeo, cena ou página da web, um por tela. Aqui se decide o que toca em cada uma; tocar e achar os vídeos ficam ao lado.
+mod ajuste;
 pub mod galeria;
 pub mod riva;
+mod opcoes;
+mod pagina;
 mod tocador;
 
 use std::{path::PathBuf, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc, Mutex}, thread, time::{Duration, Instant}};
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use windows::{core::*, Win32::{System::Com::*, UI::Shell::*}};
 use crate::{beirada, config::{self, Guardada}, Resposta};
 use tocador::{Controle, Pedido};
@@ -22,7 +25,7 @@ fn querem(c: &config::Mural) -> Vec<Option<Pedido>> {
         let a = c.telas.get(i).filter(|a| !a.is_empty())?;
         // O som sai de uma tela só: dois vídeos falando juntos não dá.
         let som = c.som && c.telas.iter().position(|x| !x.is_empty()) == Some(i);
-        Some(Pedido { arquivo: PathBuf::from(a), area: t.toda, util: t.util, encher: c.encher, quadros: c.quadros, volume: if som { c.volume } else { 0.0 }, pausar: c.pausar.clone() })
+        Some(Pedido { arquivo: PathBuf::from(a), area: t.toda, util: t.util, encher: c.encher, quadros: c.quadros, internet: c.internet && pagina::e_pagina(a.as_ref()), opcoes: c.opcoes.get(a).cloned().unwrap_or_default(), volume: if som { c.volume } else { 0.0 }, ajuste: c.ajustes.get(a).cloned().unwrap_or_default().limitar(), pausar: c.pausar.clone() })
     }).collect()
 }
 fn conferir(c: &config::Mural) {
@@ -35,6 +38,13 @@ fn conferir(c: &config::Mural) {
             // Acabou sem erro escrito: foi o Explorer que reiniciou. Com erro, só outro vídeo resolve, ou o mesmo daqui a um minuto.
             let caiu = t.k.acabou.load(Relaxed) && (t.k.erro.lock().unwrap().is_empty() || t.desde.elapsed() > Duration::from_secs(60));
             if quer.as_ref() == Some(&t.pedido) && !caiu { continue }
+            // Mudou só um ajuste, ou uma opção de página: troca na hora, sem abrir de novo.
+            if let Some(q) = quer.as_ref().filter(|q| !caiu && Pedido { ajuste: t.pedido.ajuste.clone(), opcoes: if pagina::e_pagina(&q.arquivo) { t.pedido.opcoes.clone() } else { q.opcoes.clone() }, ..(*q).clone() } == t.pedido) {
+                if q.ajuste != t.pedido.ajuste { *t.k.ajuste.lock().unwrap() = Some(q.ajuste.clone()) }
+                if q.opcoes != t.pedido.opcoes { *t.k.opcoes.lock().unwrap() = Some(q.opcoes.clone()) }
+                t.pedido = q.clone();
+                continue
+            }
         } else if quer.is_none() { continue }
         let velho = lugar.take().map(|t| { if let Some(a) = t.antes { soltar(&a) } t.k });
         let Some(p) = quer else { if let Some(k) = velho { soltar(&k) } continue };
@@ -47,7 +57,7 @@ fn conferir(c: &config::Mural) {
 }
 pub fn iniciar(app: AppHandle) {
     // Abrir a mesma cena de novo não compila os shaders outra vez.
-    if let Ok(d) = app.path().app_local_data_dir() { let _ = cena::shader::GUARDADOS.set(d.join("cenas")); }
+    if let Ok(d) = app.path().app_local_data_dir() { let _ = cena::shader::GUARDADOS.set(d.join("cenas")); let _ = cena::roteiro::LEMBRA.set(d.join("cenas").join("memoria")); let _ = pagina::PASTA.set(d.join("paginas")); }
     thread::spawn(move || while !SAINDO.load(Relaxed) { conferir(&app.state::<Guardada>().ler().mural); thread::sleep(Duration::from_millis(400)) });
 }
 /// Abre todas de novo.
@@ -76,9 +86,28 @@ pub fn mural_estado() -> Estado {
 }
 #[tauri::command(async)]
 pub fn mural_galeria(app: AppHandle) -> galeria::Galeria { galeria::ler(&app.state::<Guardada>().ler().mural.pastas) }
+fn da_pasta(arquivo: &str) -> serde_json::Value { opcoes::projeto(pagina::raiz(std::path::Path::new(arquivo))) }
+#[tauri::command(async)]
+pub fn mural_opcoes(app: AppHandle, arquivo: String) -> Vec<opcoes::Opcao> { opcoes::listar(&da_pasta(&arquivo), app.state::<Guardada>().ler().mural.opcoes.get(&arquivo).unwrap_or(&Default::default())) }
+/// Muda uma opção. Sem valor, volta ao do autor; sem nome, voltam todas.
+#[tauri::command(async)]
+pub fn mural_opcao(app: AppHandle, arquivo: String, nome: String, valor: Option<serde_json::Value>) -> Resposta<()> {
+    let mut c = app.state::<Guardada>().ler().mural.opcoes.remove(&arquivo).unwrap_or_default();
+    match valor { _ if nome.is_empty() => c.clear(), Some(v) if da_pasta(&arquivo)["general"]["properties"][&nome]["value"] != v => { c.insert(nome, v); } _ => { c.remove(&nome); } }
+    let nova = app.state::<Guardada>().trocar(|g| { if c.is_empty() { g.mural.opcoes.remove(&arquivo); } else { g.mural.opcoes.insert(arquivo, c); } }).map_err(crate::texto)?;
+    let _ = app.emit("config", nova);
+    Ok(())
+}
+/// Guarda cor, encaixe, velocidade e volume de um arquivo. Sem nada, volta ao padrão.
+#[tauri::command(async)]
+pub fn mural_ajuste(app: AppHandle, arquivo: String, ajuste: Option<config::Ajuste>) -> Resposta<()> {
+    let nova = app.state::<Guardada>().trocar(|g| { let encher = !galeria::e_video(arquivo.as_ref()) || g.mural.encher; g.mural.ajustar(arquivo, ajuste.unwrap_or_default(), encher) }).map_err(crate::texto)?;
+    let _ = app.emit("config", nova);
+    Ok(())
+}
 /// A janela do Windows para escolher um vídeo, ou uma pasta deles. Nada quando a pessoa desiste.
 #[tauri::command(async)]
-pub fn mural_escolher(janela: tauri::WebviewWindow, pasta: bool) -> Resposta<Option<String>> {
+pub fn mural_escolher(janela: tauri::WebviewWindow, pasta: bool, qualquer: bool) -> Resposta<Option<String>> {
     let dono = janela.hwnd().map_err(crate::texto)?.0 as isize;
     // Esta janela precisa de uma thread só dela.
     thread::spawn(move || unsafe {
@@ -86,7 +115,7 @@ pub fn mural_escolher(janela: tauri::WebviewWindow, pasta: bool) -> Resposta<Opt
         let r = (|| -> Result<Option<String>> {
             let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | if pasta { FOS_PICKFOLDERS } else { FOS_FILEMUSTEXIST })?;
-            if !pasta { d.SetFileTypes(&[Common::COMDLG_FILTERSPEC { pszName: w!("Vídeos e cenas"), pszSpec: w!("*.pkg;*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.wmv;*.avi;*.mpg") }])? }
+            if !pasta && !qualquer { d.SetFileTypes(&[Common::COMDLG_FILTERSPEC { pszName: w!("Vídeos, cenas e páginas"), pszSpec: w!("*.pkg;*.html;*.htm;*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.wmv;*.avi;*.mpg") }])? }
             if d.Show(Some(windows::Win32::Foundation::HWND(dono as _))).is_err() { return Ok(None) }
             let n = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
             let t = n.to_string().unwrap_or_default();
@@ -100,15 +129,23 @@ pub fn mural_escolher(janela: tauri::WebviewWindow, pasta: bool) -> Resposta<Opt
 #[cfg(test)]
 mod testes {
     /// Toca de verdade por alguns segundos, na tela principal. `VIDEO=... cargo test toca_de_verdade -- --ignored --nocapture`
+    /// `AJUSTE` é o JSON dos ajustes; `AJUSTE2` entra na metade do tempo, com o papel de parede aberto.
     #[test] #[ignore] fn toca_de_verdade() {
-        let c = crate::config::Mural { ligado: true, telas: vec![std::env::var("VIDEO").unwrap()], pausar: "nunca".into(), ..Default::default() };
+        let (video, opcoes) = (std::env::var("VIDEO").unwrap(), std::env::var("OPCOES").ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default());
+        let ajuste = |n: &str| std::env::var(n).ok().map(|t| serde_json::from_str::<crate::config::Ajuste>(&t).unwrap());
+        let mut c = crate::config::Mural { ligado: true, opcoes: [(video.clone(), opcoes)].into(), ajustes: [(video.clone(), ajuste("AJUSTE").unwrap_or_default())].into(), telas: vec![video.clone()], pausar: std::env::var("PAUSAR").unwrap_or("nunca".into()), ..Default::default() };
+        // Sem o Vitral aberto ninguém ouve o som do PC: aqui ele é inventado.
+        if std::env::var("SOM").is_ok() { std::thread::spawn(|| for n in 0.. { *crate::onda::AGORA.lock().unwrap() = (0..40).map(|i| ((n as f32 / 5.0 + i as f32 / 4.0).sin() * 0.5 + 0.5) * (1.0 - i as f32 / 60.0)).collect(); std::thread::sleep(std::time::Duration::from_millis(33)) }); }
         let t = std::time::Instant::now();
         super::conferir(&c);
         let k = super::TOCANDO.lock().unwrap()[0].as_ref().unwrap().k.clone();
         while !k.pronto.load(super::Relaxed) && !k.acabou.load(super::Relaxed) && t.elapsed().as_secs() < 15 { std::thread::sleep(std::time::Duration::from_millis(20)) }
         println!("primeiro quadro em {:?}, erro '{}'", t.elapsed(), k.erro.lock().unwrap());
         assert!(k.pronto.load(super::Relaxed));
-        std::thread::sleep(std::time::Duration::from_secs(std::env::var("SEG").ok().and_then(|s| s.parse().ok()).unwrap_or(4)));
+        let metade = std::time::Duration::from_secs(std::env::var("SEG").ok().and_then(|s| s.parse().ok()).unwrap_or(4)) / 2;
+        std::thread::sleep(metade);
+        if let Some(a) = ajuste("AJUSTE2") { c.ajustes.insert(video, a); super::conferir(&c); println!("ajuste trocado"); assert!(std::sync::Arc::ptr_eq(&k, &super::TOCANDO.lock().unwrap()[0].as_ref().unwrap().k), "abriu de novo"); }
+        std::thread::sleep(metade);
         assert!(!k.acabou.load(super::Relaxed), "{}", k.erro.lock().unwrap());
         super::encerrar();
         assert!(k.acabou.load(super::Relaxed));

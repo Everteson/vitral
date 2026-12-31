@@ -22,7 +22,7 @@ pub fn abrir(b: &[u8]) -> Option<Bruta> {
     let versao = r.t()?.strip_prefix("TEXB")?.parse::<u32>().ok()?;
     let quantas = r.i()?;
     let embrulho = if versao >= 3 { r.i()? as i32 } else { -1 };
-    let video = versao >= 4 && r.i()? == 1;
+    let mut video = versao >= 4 && r.i()? == 1;
     // Sem vídeo, a versão 4 é igual à 3.
     let versao = if versao >= 4 && !video { 3 } else { versao };
     let mut t = Bruta { formato, marcas, l, a, il, ia, imagens: vec![], quadros: vec![], video };
@@ -34,8 +34,10 @@ pub fn abrir(b: &[u8]) -> Option<Bruta> {
             let (lz, cheio) = if versao >= 2 { (r.i()? == 1, r.i()? as usize) } else { (false, 0) };
             let n = r.i()? as usize;
             let d = r.n(n)?;
+            // A versão 3 já levava vídeo, sem avisar em lugar nenhum: quem conta é o próprio arquivo.
+            if d.get(4..8) == Some(b"ftyp") { video = true; t.video = true }
             if ml == 0 || ma == 0 || ml > LADO || ma > LADO || cheio > 1 << 30 { return None }
-            if video { niveis.push(Nivel { l: ml, a: ma, dados: vec![] }); continue }
+            if video { niveis.push(Nivel { l: ml, a: ma, dados: d.to_vec() }); continue }
             let d = if lz { lz4_flex::block::decompress(d, cheio).ok()? } else { d.to_vec() };
             niveis.push(if embrulho >= 0 { desembrulhar(&d).ok()? } else { Nivel { l: ml, a: ma, dados: d } });
             // Embrulhada em PNG ou JPG, só a maior vale: as outras a placa faz.
@@ -74,7 +76,7 @@ pub fn desembrulhar(b: &[u8]) -> Result<Nivel> {
 
 /// Na placa de vídeo, pronta para usar.
 #[derive(Clone)]
-pub struct Textura { pub vistas: Vec<ID3D11ShaderResourceView>, /** O tamanho de cada folha: a última de uma animação costuma ser menor. */ pub medidas: Vec<[f32; 2]>, pub l: f32, pub a: f32, pub il: f32, pub ia: f32, pub formato: u32, pub quadros: Vec<Quadro>, /** Repete fora da beirada? */ pub repete: bool, pub lisa: bool }
+pub struct Textura { pub vistas: Vec<ID3D11ShaderResourceView>, /** O tamanho de cada folha: a última de uma animação costuma ser menor. */ pub medidas: Vec<[f32; 2]>, pub l: f32, pub a: f32, pub il: f32, pub ia: f32, pub formato: u32, pub quadros: Vec<Quadro>, /** Repete fora da beirada? */ pub repete: bool, pub lisa: bool, /** Quais canais de uma máscara foram pintados, um bit para cada. */ pub partes: u32, pub filme: Option<std::rc::Rc<crate::filme::Filme>> }
 impl Textura {
     pub fn subir(d: &ID3D11Device, c: &ID3D11DeviceContext, t: &Bruta) -> Result<Self> {
         let (f, bloco, passo) = match t.formato { 4 => (DXGI_FORMAT_BC3_UNORM, true, 16), 6 => (DXGI_FORMAT_BC2_UNORM, true, 16), 7 => (DXGI_FORMAT_BC1_UNORM, true, 8), 8 => (DXGI_FORMAT_R8G8_UNORM, false, 2), 9 => (DXGI_FORMAT_R8_UNORM, false, 1), 10 => (DXGI_FORMAT_R16G16_FLOAT, false, 4), 11 => (DXGI_FORMAT_R16_FLOAT, false, 2), 12 => (DXGI_FORMAT_BC7_UNORM, true, 16), _ => (DXGI_FORMAT_R8G8B8A8_UNORM, false, 4) };
@@ -100,8 +102,17 @@ impl Textura {
         }
         // Embrulhada, o tamanho de verdade é o da imagem que saiu.
         let (l, a) = (t.imagens[0][0].l as f32, t.imagens[0][0].a as f32);
-        Ok(Self { vistas, medidas: t.imagens.iter().map(|i| [i[0].l.max(1) as f32, i[0].a.max(1) as f32]).collect(), l: l.max(1.0), a: a.max(1.0), il: (t.il.max(1) as f32).min(l), ia: (t.ia.max(1) as f32).min(a), formato: t.formato, quadros: t.quadros.clone(), repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0 })
+        Ok(Self { vistas, medidas: t.imagens.iter().map(|i| [i[0].l.max(1) as f32, i[0].a.max(1) as f32]).collect(), l: l.max(1.0), a: a.max(1.0), il: (t.il.max(1) as f32).min(l), ia: (t.ia.max(1) as f32).min(a), formato: t.formato, quadros: t.quadros.clone(), repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0, partes: t.marcas >> 20 & 0xF, filme: None })
     }
+    /// Um vídeo guardado dentro de uma textura.
+    pub fn filmar(d: &ID3D11Device, t: &Bruta) -> Result<Self> {
+        let i = &t.imagens[0][0]; let (l, a) = (t.il.clamp(1, 8192), t.ia.clamp(1, 8192));
+        let f = std::rc::Rc::new(crate::filme::Filme::abrir(d, &i.dados, l, a)?);
+        let (l, a) = (l as f32, a as f32);
+        Ok(Self { vistas: vec![f.vista.clone()], medidas: vec![[l, a]], l, a, il: l, ia: a, formato: 0, quadros: vec![], repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0, partes: t.marcas >> 20 & 0xF, filme: Some(f) })
+    }
+    /// Uma imagem comum: PNG, JPG, o que o Windows abrir.
+    pub fn de_imagem(d: &ID3D11Device, c: &ID3D11DeviceContext, b: &[u8]) -> Result<Self> { let n = desembrulhar(b)?; Self::subir(d, c, &Bruta { formato: 0, marcas: 2, l: n.l, a: n.a, il: n.l, ia: n.a, imagens: vec![vec![n]], quadros: vec![], video: false }) }
     /// O quadro da vez, repetindo.
     pub fn da_vez(&self, tempo: f32) -> Option<&Quadro> {
         let tudo: f32 = self.quadros.iter().map(|q| q.tempo).sum();

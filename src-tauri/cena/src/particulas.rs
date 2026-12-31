@@ -70,7 +70,7 @@ impl Ajuste {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Laco { Livre, Segue, Nasce, Morre }
-pub struct Sistema { pub material: String, pub jeito: Jeito, pub ajuste: Ajuste, pub vivas: Vec<Uma>, pub filhos: Vec<Sistema>, laco: Laco, de: V3, emissores: Vec<Emissor>, nasce: Vec<Nasce>, mexe: Vec<Move>, pontos: [V3; 8], no_mouse: [bool; 8], maximo: usize, comeco: f32, parada: bool, relogio: f32, sorte: Sorte, conta: u32, /** 0 pela vida, 1 sorteado, 2 nenhum. */ animacao: u8, repete: f32, /** Voa em três dimensões: o que vem para perto cresce. */ pub fundo: bool, /** Um quadro some no outro, em vez de trocar de uma vez. */ pub funde: bool, /** Por onde o vento anda sorteando a direção de quem nasce. */ vento: V3 }
+pub struct Sistema { pub material: String, pub jeito: Jeito, /** O segundo desenho, só de folha ou de risco. */ pub tambem: Option<Jeito>, pub ajuste: Ajuste, pub vivas: Vec<Uma>, pub filhos: Vec<Sistema>, laco: Laco, de: V3, emissores: Vec<Emissor>, nasce: Vec<Nasce>, mexe: Vec<Move>, pontos: [V3; 8], no_mouse: [bool; 8], maximo: usize, comeco: f32, parada: bool, relogio: f32, sorte: Sorte, conta: u32, /** 0 pela vida, 1 sorteado, 2 nenhum. */ animacao: u8, repete: f32, /** Voa em três dimensões: o que vem para perto cresce. */ pub fundo: bool, /** Um quadro some no outro, em vez de trocar de uma vez. */ pub funde: bool, /** Por onde o vento anda sorteando a direção de quem nasce. */ vento: V3 }
 
 impl Sistema {
     pub fn ler(j: &Value, ajuste: Ajuste, abrir: &dyn Fn(&str) -> Option<Value>, fundo: u8) -> Self {
@@ -90,20 +90,22 @@ impl Sistema {
         let mexe = lista("operator").filter_map(|o| Some(match o["name"].as_str()? {
             "movement" => Move::Anda { gravidade: v3(o, "gravity", [0.0; 3]), freio: n(o, "drag", 0.0) }, "angularmovement" => Move::Gira { forca: v3(o, "force", [0.0; 3]), freio: n(o, "drag", 0.0) },
             "alphafade" => Move::Some(n(o, "fadeintime", 0.5), n(o, "fadeouttime", 0.5)), "sizechange" => Move::Tamanho(n(o, "starttime", 0.0), n(o, "endtime", 1.0), n(o, "startvalue", 1.0), n(o, "endvalue", 0.0)), "alphachange" => Move::Alfa(n(o, "starttime", 0.0), n(o, "endtime", 1.0), n(o, "startvalue", 1.0), n(o, "endvalue", 0.0)),
-            "colorchange" => Move::Cor(n(o, "starttime", 0.0), n(o, "endtime", 1.0), v3(o, "startvalue", [1.0; 3]), v3(o, "endvalue", [0.0; 3])),
+            /* Quem escolheu a cor fica com ela o tempo todo. */ "colorchange" if ajuste.cor.is_some() => return None, "colorchange" => Move::Cor(n(o, "starttime", 0.0), n(o, "endtime", 1.0), v3(o, "startvalue", [1.0; 3]), v3(o, "endvalue", [0.0; 3])),
             "oscillatealpha" => pulsa(o, 0, (0.0, 1.0), 10.0), "oscillatesize" => pulsa(o, 1, (0.8, 1.2), 10.0), "oscillateposition" => pulsa(o, 2, (0.0, 10.0), 5.0),
             "turbulence" => Move::Turbulencia { escala: n(o, "scale", 0.01), tempo: n(o, "timescale", 20.0), vel: (n(o, "speedmin", 500.0), n(o, "speedmax", 1000.0)), fase: (n(o, "phasemin", 0.0), n(o, "phasemax", 0.0)), mascara: v3(o, "mask", [1.0, 1.0, 0.0]) },
             "controlpointattract" => Move::Atrai { ponto: n(o, "controlpoint", 0.0) as usize % 8, origem: v3(o, "origin", [0.0; 3]), forca: n(o, "scale", 512.0), ate: n(o, "threshold", 512.0) },
             "vortex" => Move::Vortice { eixo: v3(o, "axis", [0.0, 0.0, 1.0]), desvio: v3(o, "offset", [0.0; 3]), dentro: n(o, "distanceinner", 500.0), fora: n(o, "distanceouter", 650.0), vd: n(o, "speedinner", 2500.0), vf: n(o, "speedouter", 0.0), ponto: n(o, "controlpoint", 0.0) as usize % 8 }, _ => return None,
         })).collect();
-        let r = &j["renderer"][0]; let marcas = n(j, "flags", 0.0) as u32;
-        let jeito = match r["name"].as_str() { Some("spritetrail") => Jeito::Rastro { tamanho: n(r, "length", 0.05), maximo: n(r, "maxlength", 10.0) }, Some("rope") => Jeito::Corda, Some("ropetrail") => Jeito::Cauda { tamanho: n(r, "length", 0.05).max(0.01), partes: (n(r, "segments", 4.0) as usize).clamp(2, 64) }, _ => Jeito::Folha };
+        let marcas = n(j, "flags", 0.0) as u32;
+        let qual = |r: &Value| match r["name"].as_str() { Some("spritetrail") => Jeito::Rastro { tamanho: n(r, "length", 0.05), maximo: n(r, "maxlength", 10.0) }, Some("rope") => Jeito::Corda, Some("ropetrail") => Jeito::Cauda { tamanho: n(r, "length", 0.05).max(0.01), partes: (n(r, "segments", 4.0) as usize).clamp(2, 64) }, _ => Jeito::Folha };
+        let jeito = qual(&j["renderer"][0]);
+        let tambem = j["renderer"].get(1).map(qual).filter(|t| matches!(t, Jeito::Folha | Jeito::Rastro { .. }) && matches!(jeito, Jeito::Folha | Jeito::Rastro { .. }));
         let (mut pontos, mut no_mouse) = ([[0.0; 3]; 8], [false; 8]);
         for (i, c) in lista("controlpoint").enumerate().take(8) { let k = n(c, "id", i as f32) as usize % 8; pontos[k] = v3(c, "offset", [0.0; 3]); no_mouse[k] = n(c, "flags", 0.0) as u32 & 1 != 0 }
         // Os da cena valem para ela, e não para as que nascem dela.
         if fundo == 0 { for (p, g) in pontos.iter_mut().zip(&ajuste.guias) { if let Some(g) = g { *p = *g } } }
         let filhos = if fundo > 4 { vec![] } else { lista("children").filter_map(|c| { let q = abrir(c["name"].as_str()?)?; let mut s = Self::ler(&q, ajuste.clone(), abrir, fundo + 1); s.de = v3(c, "origin", [0.0; 3]); s.laco = match c["type"].as_str() { Some("eventfollow") => Laco::Segue, Some("eventspawn") => Laco::Nasce, Some("eventdeath") => Laco::Morre, _ => Laco::Livre }; Some(s) }).collect() };
-        Self { material: j["material"].as_str().unwrap_or_default().into(), jeito, maximo: ((n(j, "maxcount", 100.0) * ajuste.quantas) as usize).clamp(1, 20_000), ajuste, vivas: vec![], filhos, laco: Laco::Livre, de: [0.0; 3], emissores, nasce, mexe, pontos, no_mouse, comeco: n(j, "starttime", 0.0), parada: false, relogio: -1.0, sorte: Sorte(0x9E37_79B9 ^ (fundo as u32 + 1) * 7919), conta: 0, animacao: match j["animationmode"].as_str() { Some("randomframe") => 1, _ => 0 }, repete: n(j, "sequencemultiplier", 1.0).max(0.0), fundo: marcas & 4 != 0, funde: marcas & 2 == 0 && j["animationmode"].as_str() != Some("randomframe"), vento: { let mut s = Sorte(0x51ED_270B ^ (j["material"].as_str().unwrap_or_default().len() as u32 + 1) * 7907); s.entre3([0.0; 3], [10.0; 3]) } }
+        Self { material: j["material"].as_str().unwrap_or_default().into(), jeito, tambem, maximo: ((n(j, "maxcount", 100.0) * ajuste.quantas) as usize).clamp(1, 20_000), ajuste, vivas: vec![], filhos, laco: Laco::Livre, de: [0.0; 3], emissores, nasce, mexe, pontos, no_mouse, comeco: n(j, "starttime", 0.0), parada: false, relogio: -1.0, sorte: Sorte(0x9E37_79B9 ^ (fundo as u32 + 1) * 7919), conta: 0, animacao: match j["animationmode"].as_str() { Some("randomframe") => 1, _ => 0 }, repete: n(j, "sequencemultiplier", 1.0).max(0.0), fundo: marcas & 4 != 0, funde: marcas & 2 == 0 && j["animationmode"].as_str() != Some("randomframe"), vento: { let mut s = Sorte(0x51ED_270B ^ (j["material"].as_str().unwrap_or_default().len() as u32 + 1) * 7907); s.entre3([0.0; 3], [10.0; 3]) } }
     }
     fn parir(&mut self, e: usize, em: V3, num: u32) {
         let q = &self.emissores[e]; let s = &mut self.sorte;

@@ -6,13 +6,14 @@ import Icone from "../Icone.vue";
 import { muralEscolher, muralEstado, muralGaleria, muralRiva, type EstadoDoMural, type Galeria } from "../ponte";
 import Escolha from "./Escolha.vue";
 import Linha from "./Linha.vue";
+import OpcoesMural from "./OpcoesMural.vue";
 
 const pausas = [{ id: "janela", nome: "Janela cheia ou jogo" }, { id: "cheia", nome: "Só jogo" }, { id: "nunca", nome: "Nunca" }], ritmos = [{ id: "15", nome: "15" }, { id: "30", nome: "30" }, { id: "60", nome: "60" }];
 const qual = ref(0), estado = ref<EstadoDoMural>(), galeria = ref<Galeria>(), busca = ref(""), erro = ref("");
 const c = computed(() => config.value.mural), atual = computed(() => c.value.telas[qual.value] ?? ""), tela = computed(() => estado.value?.telas[qual.value]);
-const so = ref<"tudo" | "videos" | "cenas">("tudo"), filtros = [{ id: "tudo", nome: "Tudo" }, { id: "videos", nome: "Vídeos" }, { id: "cenas", nome: "Cenas" }] as const;
+const so = ref<"tudo" | "videos" | "cenas" | "paginas">("tudo"), filtros = [{ id: "tudo", nome: "Tudo" }, { id: "videos", nome: "Vídeos" }, { id: "cenas", nome: "Cenas" }, { id: "paginas", nome: "Páginas" }] as const;
 const simples = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const itens = computed(() => { const t = simples(busca.value.trim()); return (galeria.value?.itens ?? []).filter((i) => (so.value === "tudo" || i.cena === (so.value === "cenas")) && (!t || simples(i.nome).includes(t))); });
+const itens = computed(() => { const t = simples(busca.value.trim()); return (galeria.value?.itens ?? []).filter((i) => (so.value === "tudo" || so.value === (i.cena ? "cenas" : i.pagina ? "paginas" : "videos")) && (!t || simples(i.nome).includes(t))); });
 const nome = computed(() => (atual.value ? galeria.value?.itens.find((i) => i.arquivo === atual.value)?.nome ?? atual.value.split("\\").pop() : "O papel de parede do Windows"));
 const olhar = async () => { estado.value = await muralEstado().catch(() => estado.value); };
 const listar = async () => { galeria.value = await muralGaleria().catch((e) => { erro.value = String(e); return undefined; }); };
@@ -33,19 +34,20 @@ const situacao = computed(() => tela.value?.erro || { tocando: "Tocando", parado
 
 <template>
   <h2>Mural</h2>
-  <Linha chave nome="Papel de parede vivo" sobre="Vídeos e cenas do Wallpaper Engine, um para cada tela, atrás dos ícones. Desligado, volta o do Windows." :ligada="c.ligado" @trocar="(ligado) => mudar({ mural: { ligado } })" />
+  <Linha chave nome="Papel de parede vivo" sobre="Vídeos, cenas e páginas do Wallpaper Engine, um para cada tela, atrás dos ícones. Desligado, volta o do Windows." :ligada="c.ligado" @trocar="(ligado) => mudar({ mural: { ligado } })" />
   <template v-if="c.ligado">
     <p v-if="estado?.engine" class="nota-mural"><Icone nome="aviso" :tamanho="14" />O Wallpaper Engine também está aberto e continua gastando por baixo. Feche ele pela bandeja quando se acostumar com o Mural.</p>
     <Linha v-if="estado?.riva" nome="O RivaTuner escreve em cima do vídeo" sobre="Ele toma o Mural por um jogo. Dá para pedir que ignore o Vitral. O Windows pede a sua aprovação uma vez."><button class="com-texto" @click="muralRiva().then(olhar, (e) => (erro = String(e)))"><Icone nome="cadeado" :tamanho="14" />Ignorar</button></Linha>
     <div v-if="estado" class="telas-mural" role="radiogroup" aria-label="Tela"><button v-for="(t, i) in estado.telas" :key="i" role="radio" :aria-checked="qual === i" @click="qual = i"><Icone nome="monitor" />{{ i ? `Tela ${i + 1}` : "Tela principal" }}<small>{{ t.largura }} × {{ t.altura }}</small></button></div>
     <div class="linha-opcao atual-mural"><span><b>{{ nome }}</b><small v-if="atual && situacao">{{ situacao }}</small></span><button v-if="atual" class="com-texto" @click="por('')">Tirar</button><button class="com-texto" @click="escolher(false)">Escolher arquivo</button></div>
+    <OpcoesMural :arquivo="atual" />
     <p v-if="erro" class="nota-mural">{{ erro }}</p>
 
     <h3>Galeria</h3>
     <div class="filtros-mural" role="radiogroup" aria-label="Mostrar"><button v-for="f in filtros" :key="f.id" role="radio" :aria-checked="so === f.id" @click="so = f.id">{{ f.nome }}</button></div>
     <label v-if="(galeria?.itens.length ?? 0) > 8" class="busca-mural"><Icone nome="busca" :tamanho="14" /><input v-model="busca" type="text" spellcheck="false" placeholder="Procurar" aria-label="Procurar na galeria" /></label>
     <div class="grade-mural"><button v-for="i in itens" :key="i.arquivo" :aria-pressed="i.arquivo === atual" :title="i.nome" @click="por(i.arquivo)"><Miniatura :caminho="i.mini" :marca="0" :icone="`exe:${i.arquivo}`" :lado="200" /><span>{{ i.nome }}</span></button></div>
-    <p v-if="galeria" class="nota-mural">{{ galeria.itens.length ? "" : "Nada por aqui ainda. Adicione uma pasta sua. " }}{{ galeria.cenas ? `${galeria.cenas} cenas ficaram de fora: elas usam peças da instalação do Wallpaper Engine. ` : "" }}{{ galeria.paginas ? `As que são página da web (${galeria.paginas}) ainda não tocam aqui.` : "" }}</p>
+    <p v-if="galeria" class="nota-mural">{{ galeria.itens.length ? "" : "Nada por aqui ainda. Adicione uma pasta sua. " }}{{ galeria.cenas ? `${galeria.cenas} cenas ficaram de fora: elas usam peças da instalação do Wallpaper Engine. ` : "" }}</p>
     <Linha nome="Minhas pastas" sobre="Os vídeos delas entram na galeria. Os do Wallpaper Engine que você já baixou entram sozinhos."><button class="com-texto" @click="escolher(true)">Adicionar</button></Linha>
     <Linha v-for="p in c.pastas" :key="p" :nome="p.split('\\').pop() || p" :sobre="p"><button class="com-texto" @click="tirar(p)">Tirar</button></Linha>
 
@@ -53,6 +55,7 @@ const situacao = computed(() => tela.value?.erro || { tocando: "Tocando", parado
     <Escolha nome="Parar com" sobre="Parado, fica o último quadro e quase não gasta. Com a tela apagada, bloqueada ou economizando bateria ele sempre para." :valor="c.pausar" :opcoes="pausas" @trocar="(pausar) => mudar({ mural: { pausar } })" />
     <Escolha nome="Quadros por segundo, no máximo" sobre="Numa cena, menos quadros gastam menos. Num vídeo quase não muda: a placa lê ele inteiro." :valor="String(c.quadros)" :opcoes="ritmos" @trocar="(q) => mudar({ mural: { quadros: +q } })" />
     <Linha chave nome="Encher a tela" sobre="Corta as sobras quando o vídeo tem outra forma. Desligado, ele cabe inteiro, com faixas pretas." :ligada="c.encher" @trocar="(encher) => mudar({ mural: { encher } })" />
+    <Linha chave nome="Internet nas páginas" sobre="Algumas mostram o tempo ou buscam imagens. Sem ela, a página só usa o que já veio na pasta dela." :ligada="c.internet" @trocar="(internet) => mudar({ mural: { internet } })" />
     <Linha chave nome="Som" sobre="Só o da primeira tela que tiver algo tocando." :ligada="c.som" @trocar="(som) => mudar({ mural: { som } })" />
     <Linha v-if="c.som" nome="Volume"><input type="range" min="0" max="1" step="0.05" :value="c.volume" aria-label="Volume do vídeo" @change="mudar({ mural: { volume: +($event.target as HTMLInputElement).value } })" /></Linha>
   </template>

@@ -7,7 +7,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=rust&logoColor=FFFFFF">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=tauri&logoColor=FFFFFF">
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=vuedotjs&logoColor=FFFFFF">
-  <img alt="Instalador de 4,3 MB" src="https://img.shields.io/badge/instalador-4%2C3%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
+  <img alt="Instalador de 4,6 MB" src="https://img.shields.io/badge/instalador-4%2C6%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
   <a href="https://github.com/Everteson/vitral/releases/latest"><img alt="Baixar" src="https://img.shields.io/github/v/release/Everteson/vitral?style=for-the-badge&label=baixar&color=FF9F8A&labelColor=2A2140"></a>
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFD98A?style=for-the-badge&labelColor=2A2140"></a>
 </p>
@@ -30,13 +30,13 @@
   <tr>
     <td width="33%" valign="top">
       <img src="docs/icons/ilha.svg" width="28" alt=""><br>
-      <b>Ilha de música</b><br>
-      Encoste o mouse no topo da tela e ela desce com a música que está tocando em qualquer app. Clique e vira player, com capa, controles e a <b>onda do som de verdade</b>. Trocou de música, ela mostra o nome e some.
+      <b>Ilha viva</b><br>
+      Encoste o mouse no topo da tela e ela desce com a música que está tocando em qualquer app. Clique e vira player, com capa, controles e a <b>onda do som de verdade</b>. Mostra também o volume quando você mexe nele, e <b>quanto falta das cópias</b>, com pausar e cancelar.
     </td>
     <td width="33%" valign="top">
       <img src="docs/icons/barra.svg" width="28" alt=""><br>
       <b>Barra de cima</b><br>
-      Desce junto com a ilha: energia, notas, rede, volume, hora e notificações. Dá pra deixar <b>sempre visível</b>, reservando o topo da tela.
+      Desce junto com a ilha: energia, notas, rede, volume, hora e notificações. O painel de energia troca o modo do Windows, <b>mantém o PC acordado</b> e desliga mais tarde. Dá pra deixar <b>sempre visível</b>, reservando o topo da tela.
     </td>
     <td width="33%" valign="top">
       <img src="docs/icons/dock.svg" width="28" alt=""><br>
@@ -99,7 +99,7 @@
     <td valign="top">
       <img src="docs/icons/pulso.svg" width="28" alt=""><br>
       <b>Pulso, o gerenciador de tarefas</b><br>
-      <code>Ctrl</code> + <code>Shift</code> + <code>Esc</code>: quanto pesa cada app, <b>o que pesava ontem às três</b>, quem está na porta 8080 e <b>quem não deixa apagar aquele arquivo</b>.
+      <code>Ctrl</code> + <code>Shift</code> + <code>Esc</code>: quanto pesa cada app, <b>o que pesava ontem às três</b>, quem está na porta 8080 e <b>quem não deixa apagar aquele arquivo</b>. Se quiser, abre no lugar do Gerenciador do Windows em todo lugar.
     </td>
     <td valign="top">
       <img src="docs/icons/agenda.svg" width="28" alt=""><br>
@@ -116,12 +116,12 @@
     <td valign="top" colspan="2">
       <img src="docs/icons/mural.svg" width="28" alt=""><br>
       <b>Mural, o papel de parede vivo</b><br>
-      <b>Um vídeo ou uma cena para cada tela</b>, atrás dos ícones. Usa os seus vídeos e o que você já baixou no Wallpaper Engine, sem ele precisar estar aberto. As cenas são desenhadas pelo motor próprio do Vitral, com água, vento, partículas, relógio e o que mais o autor pôs. Para sozinho com jogo ou janela cheia por cima.
+      <b>Um vídeo, uma cena ou uma página da web para cada tela</b>, atrás dos ícones. Usa os seus vídeos e o que você já baixou no Wallpaper Engine, sem ele precisar estar aberto. As cenas são desenhadas pelo motor próprio do Vitral, em 2D e em 3D, com luz, sombra, reflexo, água, partículas, relógio e botões que respondem ao clique. Cada um guarda as opções do autor e as suas: cor, encaixe, velocidade e volume. Para sozinho com jogo ou janela cheia por cima.
     </td>
     <td valign="top">
       <img src="docs/icons/leve.svg" width="28" alt=""><br>
       <b>Leve de propósito</b><br>
-      Instalador de ~4,3 MB e ~250 MB de RAM com tudo ligado, até o Mural. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
+      Instalador de ~4,6 MB e ~250 MB de RAM com tudo ligado, até o Mural. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
     </td>
   </tr>
 </table>
@@ -260,11 +260,12 @@ Nada é injetado em outros programas, e tudo volta ao normal.
 | Balões calados | modo de foco "só alarmes", interface interna `IQuietHoursSettings`. Os que o app marca como urgentes o Windows ainda mostra | ao sair pelo Vitral ou desligar a opção |
 | Clique e botões das notificações | lê o endereço dela no banco de notificações do Windows (`wpndatabase.db`, só leitura) e entrega ao app, como o Windows faria | não muda nada |
 | Win sozinho, Win + S, Win + Q, Win + A, Win + N e Win + W | gancho de teclado só para essas, desligado em tela cheia | ao desligar a opção ou fechar o Vitral |
+| Botão direito na área de trabalho | um gancho de mouse que só existe com o ponteiro em cima dela, e nunca em tela cheia. As opções e a execução são do próprio Windows; aqui só muda o desenho. Num ícone, ou com Shift, abre o do Windows | ao desligar a opção ou fechar o Vitral |
 | Win + V | o mesmo gancho de teclado. O histórico é nosso, cifrado para o seu usuário (DPAPI), e o do Windows continua como estava. Senha que o gerenciador marca como secreta não entra | ao desligar a opção ou fechar o Vitral |
 | Win + Shift + S e Print Screen | o mesmo gancho de teclado. A foto sai pela GDI, e o texto é lido pelo leitor do próprio Windows, sem internet | ao desligar a opção ou fechar o Vitral |
 | Procurar no PC inteiro | lê os nomes das pastas uma vez e depois acompanha pelo diário do disco (USN), só leitura e sem administrador. O botão "Ler agora", opcional, lê a tabela de nomes do disco (MFT) como administrador, uma vez só, com a sua aprovação | ao desligar a opção, e a lista é apagada |
-| Pulso | lê os processos e os contadores do Windows. Encerrar programa de administrador, mexer em serviço e na inicialização de todas as contas pede a aprovação do Windows a cada vez. O modo administrador, desligado de fábrica, instala um serviço em `Program Files` que só roda com o Pulso aberto | "Desligar" tira o serviço, e a desinstalação também; ao desligar a opção, o `Ctrl + Shift + Esc` volta a ser do Windows. O histórico fica em `%LOCALAPPDATA%` até você apagar |
-| Mural | uma janela dentro da do Windows, abaixo dos ícones, o vídeo decodificado na placa de vídeo pelo Media Foundation e as cenas desenhadas com Direct3D 11, em qualquer placa. Os do Wallpaper Engine são só lidos da pasta da Steam, e as cenas usam também os shaders da instalação dele, que precisa estar no PC: nada disso vem com o Vitral. Os roteiros das cenas rodam num motor de JavaScript isolado, sem disco nem rede. Quem tem o RivaTuner pode pôr o Vitral entre os ignorados dele, com a sua aprovação | ao desligar a opção ou fechar o Vitral, volta o papel de parede do Windows. O arquivo na pasta do RivaTuner fica |
+| Pulso | lê os processos e os contadores do Windows. Encerrar programa de administrador, mexer em serviço e na inicialização de todas as contas pede a aprovação do Windows a cada vez. O modo administrador, desligado de fábrica, instala um serviço em `Program Files` que só roda com o Pulso aberto. Abrir no lugar do Gerenciador do Windows, também desligado de fábrica, anota esse arquivo na chave `taskmgr.exe` do *Image File Execution Options* | "Desligar" tira o serviço e a anotação, e a desinstalação também; ao desligar a opção, o `Ctrl + Shift + Esc` volta a ser do Windows. O histórico fica em `%LOCALAPPDATA%` até você apagar |
+| Mural | uma janela dentro da do Windows, abaixo dos ícones, o vídeo decodificado na placa de vídeo pelo Media Foundation e as cenas desenhadas com Direct3D 11, em qualquer placa. Os do Wallpaper Engine são só lidos da pasta da Steam, e as cenas usam também os shaders da instalação dele, que precisa estar no PC: nada disso vem com o Vitral. Os roteiros das cenas rodam num motor de JavaScript isolado, sem disco nem rede; o que eles pedem para lembrar, como um recorde, o Vitral guarda em `%LOCALAPPDATA%`. Um botão de cena só abre o programa ou o site que você escolheu nas opções, e só com o seu clique. As páginas rodam no WebView2, num perfil separado e sem internet, até você liberar. Quem tem o RivaTuner pode pôr o Vitral entre os ignorados dele, com a sua aprovação | ao desligar a opção ou fechar o Vitral, volta o papel de parede do Windows. O arquivo na pasta do RivaTuner fica |
 | Gravação de tela | `Windows.Graphics.Capture` para a imagem, WASAPI para o som, e o codificador da placa de vídeo ou do Windows para o MP4 | não muda nada |
 | Encaixe de janelas | ouve quando uma janela começa a ser arrastada ou aparece, e muda o lugar dela com `SetWindowPos`. Com o mouse no botão de maximizar, esconde o menu de divisões do Windows e mostra o nosso | ao desligar a opção ou fechar o Vitral. As janelas ficam onde estão |
 | Responder pela ilha | entrega o texto ao receptor que o próprio app registrou no Windows, como o balão dele faria | não muda nada |

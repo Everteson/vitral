@@ -5,12 +5,16 @@ import logoVidro from "./assets/logo-vidro.png";
 import { usarPainel } from "./cartoes";
 import { config } from "./config";
 import Icone from "./Icone.vue";
-import { fecharJanela, sair } from "./ponte";
+import { configSecao, fecharJanela, ouvir, sair } from "./ponte";
 import { secoes } from "./configuracoes/secoes";
 
 const atual = shallowRef(secoes[0]);
 const raiz = ref<HTMLElement>();
 usarPainel(raiz);
+// Quem abriu pode ter pedido uma parte.
+const ir = async () => { const s = await configSecao().catch(() => null); atual.value = secoes.find((x) => x.id === s) ?? atual.value; };
+void ir();
+ouvir("config-secao", () => void ir());
 </script>
 
 <template>

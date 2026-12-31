@@ -89,7 +89,8 @@ pub fn abrir(id: u32, qual: Option<usize>) -> std::result::Result<(), String> {
     let c = cru(id, a.quando);
     let acao = match qual { Some(q) => c.acoes.get(q).cloned().ok_or("Esse botão não existe mais.")?, None => c.clique };
     vigia::adiar_foco(900);
-    let feito = pedido::entregar(&a.app_id, &acao);
+    let mut feito = pedido::entregar(&a.app_id, &acao);
+    if feito == Ok(true) && qual.is_none() && pedido::ficou_no_vazio(&a.app_id, &acao) { feito = Ok(false) }
     if let Err(e) = &feito { eprintln!("aviso: {e}") }
     // Fora do menu Iniciar o Windows não acha o app, e abriria a pasta Documentos no lugar.
     if qual.is_none() && feito != Ok(true) { if apps::por_id(&a.app_id).is_none() { return feito.and(Err("Esse app não deixa abrir pela notificação.".into())) } unsafe { ShellExecuteW(None, w!("open"), w!("explorer.exe"), &HSTRING::from(format!("shell:AppsFolder\\{}", a.app_id)), None, SW_SHOWNORMAL); } } else { feito?; }

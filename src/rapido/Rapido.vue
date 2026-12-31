@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { esperar, usarPainel } from "../cartoes";
 import { config, mudar } from "../config";
 import Icone, { type NomeIcone } from "../Icone.vue";
-import { botoesLer, configAbrir, legendasMudar, luzMudar, paginaAbrir, type Botoes } from "../ponte";
+import { botoesLer, configAbrir, legendasMudar, luzMudar, paginaAbrir, painelAlternar, type Botoes } from "../ponte";
 import Som from "./Som.vue";
 
 const raiz = ref<HTMLElement>(), embaixo = location.hash.endsWith("-baixo");
@@ -33,7 +33,7 @@ const botoes = computed<Botao[]>(() => [
   { nome: "Legendas ao vivo", icone: "legenda", ligado: estado.value.legendas, tocar: () => trocar("legendas", legendasMudar) },
   { nome: "Não perturbe", icone: "silencio", ligado: config.value.ilha.silencio, tocar: () => mudar({ ilha: { silencio: !config.value.ilha.silencio } }) },
   { nome: "Transmitir para uma tela", icone: "transmitir", pagina: true, tocar: () => paginaAbrir("transmitir") },
-  { nome: "Economia de energia", icone: "energia", pagina: true, tocar: () => paginaAbrir("energia") },
+  { nome: "Energia", icone: "energia", pagina: true, tocar: () => painelAlternar("energia", embaixo) },
   { nome: "Acessibilidade", icone: "acessibilidade", pagina: true, tocar: () => paginaAbrir("acessibilidade") },
 ]);
 </script>

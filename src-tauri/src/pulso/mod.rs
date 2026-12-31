@@ -3,9 +3,9 @@
 mod acordo;
 pub mod agir;
 mod aoligar;
-mod cru;
+pub mod cru;
 pub mod historico;
-mod maquina;
+pub mod maquina;
 mod mexer;
 mod pecas;
 mod portas;
@@ -35,7 +35,9 @@ type Antes = Option<(std::time::Instant, HashMap<u32, acordo::Trafego>)>;
 static OLHO: Mutex<Option<Medidores>> = Mutex::new(None);
 static APPH: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
-pub fn iniciar(app: AppHandle) { let _ = APPH.set(app.clone()); historico::iniciar(app) }
+pub fn iniciar(app: AppHandle) { let _ = APPH.set(app.clone()); historico::iniciar(app);
+    servico::esperar_o_gerente(abrir, || { let j = JANELA.load(Relaxed); j != 0 && unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(HWND(j as _)) }.as_bool() });
+}
 /// Tem algum destes programas aberto?
 pub fn aberto(nomes: &[&str]) -> bool { cru::todos().iter().any(|p| nomes.iter().any(|n| p.nome.eq_ignore_ascii_case(n))) }
 fn aberta() -> bool { JANELA.load(Relaxed) != 0 }
@@ -79,7 +81,7 @@ pub fn fechando(j: &tauri::Window) {
 
 // ---------- o que a tela pede ----------
 #[derive(Serialize)]
-pub struct Leitura { processos: Vec<processos::Um>, grupos: Vec<processos::Grupo>, pc: maquina::Maquina, /** Por processo e por segundo: lê, grava, baixa e envia. Nulo sem o modo administrador. */ trafego: Option<HashMap<u32, [f64; 4]>>, /** Por que não veio a temperatura. */ falta: String }
+pub struct Leitura { processos: Vec<processos::Um>, grupos: Vec<processos::Grupo>, pc: maquina::Maquina, /** Por processo e por segundo: lê, grava, baixa e envia. Nulo sem o modo administrador. */ trafego: Option<HashMap<u32, [f64; 4]>>, /** Por que não veio a temperatura. */ falta: String, /** De cada núcleo, ou de cada bloco deles nos Ryzen. */ graus: Vec<f32>, blocos: bool }
 fn por_segundo(antes: &mut Antes, v: Vec<(u32, acordo::Trafego)>) -> HashMap<u32, [f64; 4]> {
     let agora: HashMap<_, _> = v.into_iter().collect();
     let Some((q, a)) = antes.replace((std::time::Instant::now(), agora.clone())) else { return HashMap::new() };
@@ -90,9 +92,9 @@ fn medir(o: &mut Option<Medidores>) -> Leitura {
     let (m, olho, antes) = o.get_or_insert_default();
     let (mut pc, gpu) = olho.medir();
     let (processos, grupos) = m.medir(&gpu, true);
-    let (mut trafego, mut falta) = (None, String::new());
-    match servico::medida() { Some(x) => { (pc.cpu_graus, pc.cpu_watts, falta) = (x.graus, x.watts, x.falta); trafego = Some(por_segundo(antes, x.trafego)) } None => *antes = None }
-    Leitura { processos, grupos, pc, trafego, falta }
+    let (mut trafego, mut falta, mut graus, mut blocos) = (None, String::new(), vec![], false);
+    match servico::medida() { Some(x) => { (pc.cpu_graus, pc.cpu_watts, falta, graus, blocos) = (x.graus, x.watts, x.falta, x.nucleos, x.blocos); trafego = Some(por_segundo(antes, x.trafego)) } None => *antes = None }
+    Leitura { processos, grupos, pc, trafego, falta, graus, blocos }
 }
 #[tauri::command(async)]
 pub fn pulso_ler() -> Leitura { medir(&mut OLHO.lock().unwrap()) }
@@ -128,6 +130,9 @@ pub fn pulso_admin() -> servico::Estado { let e = servico::estado(); if !aberta(
 #[tauri::command(async)]
 pub fn pulso_admin_mudar(ligado: bool) -> Resposta<()> { if ligado { servico::ligar() } else { servico::desligar() }
 }
+/// Mostra a tela de aprovação do Windows.
+#[tauri::command(async)]
+pub fn pulso_gerente_mudar(ligado: bool) -> Resposta<()> { servico::no_lugar_do_windows(ligado) }
 #[tauri::command(async)]
 pub fn pulso_preso(caminho: String) -> Resposta<preso::Achado> { preso::ler(&caminho) }
 #[tauri::command(async)]

@@ -30,17 +30,18 @@ windows_core::link!("winsqlite3.dll" "system" fn sqlite3_close(db: Db) -> i32);
 const SO_LER: i32 = 1;
 const LINHA: i32 = 100;
 
-fn do_banco(id: u32) -> Option<String> {
+/// O aviso, e a etiqueta e o grupo que o app deu a ele.
+fn do_banco(id: u32) -> Option<(String, String, String)> {
     let arquivo = format!("{}\\Microsoft\\Windows\\Notifications\\wpndatabase.db\0", std::env::var("LOCALAPPDATA").ok()?);
     unsafe {
         let (mut db, mut s, mut achou): (Db, Db, _) = (null_mut(), null_mut(), None);
         if sqlite3_open_v2(arquivo.as_ptr(), &mut db, SO_LER, null()) == 0 {
             sqlite3_busy_timeout(db, 150);
-            if sqlite3_prepare_v2(db, c"SELECT Payload FROM Notification WHERE Id = ?1 AND Type = 'toast' ORDER BY ArrivalTime DESC LIMIT 1".as_ptr() as _, -1, &mut s, null_mut()) == 0 {
+            if sqlite3_prepare_v2(db, c"SELECT Payload, Tag, [Group] FROM Notification WHERE Id = ?1 AND Type = 'toast' ORDER BY ArrivalTime DESC LIMIT 1".as_ptr() as _, -1, &mut s, null_mut()) == 0 {
                 sqlite3_bind_int64(s, 1, id as i64);
                 if sqlite3_step(s) == LINHA {
-                    let (p, n) = (sqlite3_column_blob(s, 0), sqlite3_column_bytes(s, 0));
-                    if !p.is_null() && n > 0 { achou = Some(String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned()) }
+                    let coluna = |i| { let (p, n) = (sqlite3_column_blob(s, i), sqlite3_column_bytes(s, i)); if p.is_null() || n <= 0 { String::new() } else { String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned() } };
+                    achou = Some((coluna(0), coluna(1), coluna(2))).filter(|a| !a.0.is_empty());
                 }
             }
             sqlite3_finalize(s);
@@ -49,7 +50,16 @@ fn do_banco(id: u32) -> Option<String> {
         achou
     }
 }
-pub fn ler(id: u32) -> Option<Cru> { separar(do_banco(id)?.trim_end_matches('\0')).ok() }
+pub fn ler(id: u32) -> Option<Cru> {
+    let (xml, etiqueta, grupo) = do_banco(id)?;
+    let mut c = separar(xml.trim_end_matches('\0')).ok()?;
+    if c.clique.pedido.is_empty() { c.clique.pedido = do_electron(etiqueta.trim_end_matches('\0'), grupo.trim_end_matches('\0')).unwrap_or_default() }
+    Some(c)
+}
+/// O Discord, o VS Code e outros feitos em Electron mandam o aviso sem dizer para onde vai o clique: contam que o balão do Windows avise por dentro.
+/// Mas eles também aceitam o clique com a identidade do aviso, que é a etiqueta dele. O grupo é o que o Electron põe quando o app não escolhe um.
+fn do_electron(etiqueta: &str, grupo: &str) -> Option<String> { (grupo == "Notifications" && !etiqueta.is_empty() && !etiqueta.contains(['&', '='])).then(|| format!("{DO_ELECTRON}{etiqueta}")) }
+const DO_ELECTRON: &str = "type=click&tag=";
 
 fn separar(xml: &str) -> Result<Cru> {
     let d = XmlDocument::new()?;
@@ -109,6 +119,26 @@ unsafe fn chamar(c: &GUID, app: &str, pedido: &str, resposta: Option<(&str, &str
     let dados: Vec<NOTIFICATION_USER_INPUT_DATA> = textos.iter().map(|(k, v)| NOTIFICATION_USER_INPUT_DATA { Key: PCWSTR(k.as_ptr()), Value: PCWSTR(v.as_ptr()) }).collect();
     quem.Activate(&HSTRING::from(app), &HSTRING::from(pedido), &dados)
 }
+/// O app feito em Electron esquece os avisos quando reinicia, e aí o clique não faz nada. Diz se foi isso: o pedido era desses, e a janela dele não veio.
+pub fn ficou_no_vazio(app: &str, a: &Acao) -> bool {
+    if !a.pedido.starts_with(DO_ELECTRON) { return false }
+    let app = app.to_string();
+    let Some(dele) = acervo::numa_sta(move || unsafe { ativador(&app).and_then(|g| servidor(&g)) }).ok().flatten() else { return false };
+    for _ in 0..8 {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let mut pid = 0; unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)); }
+        if crate::pulso::cru::exe_de(pid).is_some_and(|e| mesmo_programa(&e, &dele)) { return false }
+    }
+    true
+}
+/// Pelo nome: a pasta do Discord muda a cada versão dele.
+fn mesmo_programa(a: &str, b: &str) -> bool { let n = |t: &str| t.trim().trim_matches('"').rsplit('\\').next().unwrap_or_default().to_lowercase(); !n(a).is_empty() && n(a) == n(b) }
+/// O programa que atende por esse ativador.
+unsafe fn servidor(g: &GUID) -> Option<String> {
+    let (mut b, mut n) = ([0u16; 600], 1200u32);
+    RegGetValueW(HKEY_CLASSES_ROOT, &HSTRING::from(format!("CLSID\\{{{g:?}}}\\LocalServer32")), None, RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as _), Some(&mut n)).ok().ok()?;
+    Some(String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))
+}
 /// Arquivo e letra de disco não: um aviso nunca pode mandar abrir um programa.
 fn e_link(t: &str) -> bool { t.split_once(':').is_some_and(|(e, _)| e.len() > 1 && !e.eq_ignore_ascii_case("file") && e.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))) }
 
@@ -164,8 +194,18 @@ mod testes {
         unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); let f: IClassFactory = Fabrica(tx).into(); let n = CoRegisterClassObject(&EU, &f, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE).unwrap(); chamar(&EU, "app.teste", "conversa=7", Some(("campo", "Oi, tô \"chegando\"!"))).unwrap(); let _ = CoRevokeClassObject(n); }
         assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap(), ("app.teste".into(), "conversa=7".into(), vec![("campo".into(), "Oi, tô \"chegando\"!".into())]));
     }
+    #[test] fn clique_sem_endereco() {
+        assert_eq!(do_electron("8d203444-69e1-4a0b-9f0e-1c2d3e4f5a6b", "Notifications").as_deref(), Some("type=click&tag=8d203444-69e1-4a0b-9f0e-1c2d3e4f5a6b"));
+        for (e, g) in [("", "Notifications"), ("abc", ""), ("abc", "outro"), ("a&type=reply", "Notifications")] { assert_eq!(do_electron(e, g), None) }
+    }
+    #[test] fn o_mesmo_programa() { assert!(mesmo_programa("C:\\D\\app-1\\Discord.exe", "\"C:\\D\\app-2\\discord.exe\"")); assert!(!mesmo_programa("C:\\a.exe", "C:\\b.exe") && !mesmo_programa("", "")) }
+    /// Só lê os que estão guardados: de cada um, se já dá para saber para onde o clique vai. Não mostra texto nenhum.
+    #[test] #[ignore] fn para_onde_vao() {
+        let l = windows::UI::Notifications::Management::UserNotificationListener::Current().unwrap().GetNotificationsAsync(windows::UI::Notifications::NotificationKinds::Toast).unwrap().join().unwrap();
+        for n in l { let c = ler(n.Id().unwrap()).unwrap_or_default(); eprintln!("{:?} -> {}", n.AppInfo().and_then(|a| a.AppUserModelId()).map(|x| x.to_string()).unwrap_or_default(), c.clique.pedido.chars().take(24).collect::<String>()) }
+    }
     #[test] fn so_link_de_verdade() { assert!(e_link("ms-screensketch:edit?a=1") && e_link("https://a.b")); for r in ["file:///C:/x.exe", "FILE:x", "C:\\x.exe", "x.exe", "", ":", "a b:c"] { assert!(!e_link(r), "{r}") } }
     #[test] fn le_o_guid() { assert_eq!(guid("{A2C6CB58-C076-425C-ACB7-6D19D64428CD}"), Some(GUID::from_u128(0xA2C6CB58_C076_425C_ACB7_6D19D64428CD))); assert_eq!(guid("bebd6a5e-1b14-4a57-a195-c772d28b6d15").map(|g| g.data1), Some(0xbebd6a5e)); assert_eq!(guid("nada"), None); }
     /// Só lê: quem tem ativador neste PC.
-    #[test] #[ignore] fn quem_recebe() { unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); } for a in ["Chrome", "MSEdge", "com.squirrel.Discord.Discord", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", "Claude_pzs8sxrjxfjjc!Claude"] { eprintln!("{a} -> {:?}", unsafe { ativador(a) }) } }
+    #[test] #[ignore] fn quem_recebe() { unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); } for a in ["Chrome", "MSEdge", "com.squirrel.Discord.Discord", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", "Claude_pzs8sxrjxfjjc!Claude"] { eprintln!("{a} -> {:?} {:?}", unsafe { ativador(a) }, unsafe { ativador(a).and_then(|g| servidor(&g)) }) } }
 }

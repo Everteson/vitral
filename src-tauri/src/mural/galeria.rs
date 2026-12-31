@@ -4,9 +4,9 @@ use serde::Serialize;
 use windows::{core::*, Win32::{Foundation::ERROR_SUCCESS, System::Registry::*}};
 
 #[derive(Serialize, Clone, PartialEq, Debug)]
-pub struct Item { pub arquivo: String, pub nome: String, /** De onde vem a imagem: a do autor, ou o próprio vídeo. */ pub mini: String, pub steam: bool, /** Uma cena, que o nosso motor desenha. */ pub cena: bool }
+pub struct Item { pub arquivo: String, pub nome: String, /** De onde vem a imagem: a do autor, ou o próprio vídeo. */ pub mini: String, pub steam: bool, /** Uma cena, que o nosso motor desenha. */ pub cena: bool, /** Uma página da web. */ pub pagina: bool }
 #[derive(Serialize, Default, Debug)]
-pub struct Galeria { pub itens: Vec<Item>, /** Os da Steam que ainda não tocam aqui. */ pub cenas: usize, pub paginas: usize }
+pub struct Galeria { pub itens: Vec<Item>, /** Os da Steam que ainda não tocam aqui. */ pub cenas: usize }
 
 const VIDEOS: [&str; 8] = ["mp4", "m4v", "mov", "webm", "mkv", "wmv", "avi", "mpg"];
 pub fn e_video(p: &Path) -> bool { p.extension().is_some_and(|e| VIDEOS.contains(&e.to_string_lossy().to_lowercase().as_str())) }
@@ -28,20 +28,21 @@ fn lugares() -> Vec<PathBuf> {
 pub fn comuns() -> Option<PathBuf> { lugares().into_iter().map(|l| l.join("steamapps/common/wallpaper_engine/assets")).find(|d| d.join("shaders").is_dir()) }
 fn da_steam(g: &mut Galeria) {
     for l in lugares() {
-        for d in [l.join("steamapps/workshop/content/431960"), l.join("steamapps/common/wallpaper_engine/projects/myprojects")] { for x in fs::read_dir(d).into_iter().flatten().flatten() { um_da_steam(&x.path(), g) } }
+        for d in [l.join("steamapps/workshop/content/431960"), l.join("steamapps/common/wallpaper_engine/projects/myprojects"), l.join("steamapps/common/wallpaper_engine/projects/defaultprojects")] { for x in fs::read_dir(d).into_iter().flatten().flatten() { um_da_steam(&x.path(), g) } }
     }
 }
 fn um_da_steam(d: &Path, g: &mut Galeria) {
     let Some(j) = fs::read(d.join("project.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&b)).ok()) else { return };
     let t = |c: &str| j.get(c).and_then(|v| v.as_str()).unwrap_or_default();
-    match t("type").to_lowercase().as_str() { "scene" => {} "web" => { g.paginas += 1; return } "video" => {} _ => return }
+    let tipo = t("type").to_lowercase();
+    if !matches!(tipo.as_str(), "scene" | "web" | "video") { return }
     // O nome vem do autor: só vale se for um arquivo da própria pasta.
     let dentro = |n: &str| (!n.is_empty() && Path::new(n).components().all(|c| matches!(c, std::path::Component::Normal(_)))).then(|| d.join(n)).filter(|p| p.is_file());
-    let cena = t("type").eq_ignore_ascii_case("scene");
-    let achou = if cena { dentro("scene.pkg").or_else(|| dentro("gifscene.pkg")) } else { dentro(t("file")).filter(|p| e_video(p)) };
+    let (cena, pagina) = (tipo == "scene", tipo == "web");
+    let achou = if cena { dentro("scene.pkg").or_else(|| dentro("gifscene.pkg")).or_else(|| dentro(t("file")).filter(|p| super::tocador::e_cena(p))) } else { dentro(t("file")).filter(|p| if pagina { super::pagina::e_pagina(p) } else { e_video(p) }) };
     let Some(a) = achou else { return };
     let texto = |p: &Path| p.to_string_lossy().replace('/', "\\");
-    g.itens.push(Item { nome: if t("title").trim().is_empty() { a.file_stem().unwrap_or_default().to_string_lossy().into_owned() } else { t("title").trim().chars().take(120).collect() }, mini: dentro(t("preview")).map_or_else(|| texto(&a), |p| texto(&p)), arquivo: texto(&a), steam: true, cena });
+    g.itens.push(Item { nome: if t("title").trim().is_empty() { a.file_stem().unwrap_or_default().to_string_lossy().into_owned() } else { t("title").trim().chars().take(120).collect() }, mini: dentro(t("preview")).map_or_else(|| texto(&a), |p| texto(&p)), arquivo: texto(&a), steam: true, cena, pagina });
 }
 pub fn ler(pastas: &[String]) -> Galeria {
     let mut g = Galeria::default();
@@ -54,7 +55,7 @@ pub fn ler(pastas: &[String]) -> Galeria {
     for p in pastas {
         for x in fs::read_dir(p).into_iter().flatten().flatten().map(|x| x.path()) {
             let v: Vec<PathBuf> = if x.is_dir() { fs::read_dir(&x).into_iter().flatten().flatten().map(|y| y.path()).collect() } else { vec![x] };
-            for a in v { if meus.len() < 1000 && a.is_file() && e_video(&a) { let t = a.to_string_lossy().into_owned(); if !meus.iter().any(|m| m.arquivo == t) { meus.push(Item { nome: a.file_stem().unwrap_or_default().to_string_lossy().into_owned(), mini: t.clone(), arquivo: t, steam: false, cena: false }) } } }
+            for a in v { if meus.len() < 1000 && a.is_file() && e_video(&a) { let t = a.to_string_lossy().into_owned(); if !meus.iter().any(|m| m.arquivo == t) { meus.push(Item { nome: a.file_stem().unwrap_or_default().to_string_lossy().into_owned(), mini: t.clone(), arquivo: t, steam: false, cena: false, pagina: false }) } } }
         }
     }
     meus.sort_by_key(|i| i.nome.to_lowercase());
@@ -78,5 +79,5 @@ mod testes {
         assert_eq!(ler(&[d.to_string_lossy().into_owned()]).itens.iter().filter(|i| !i.steam).count(), 5);
         fs::remove_dir_all(d).unwrap();
     }
-    #[test] fn as_de_verdade() { let g = ler(&[]); println!("{} no total, {} cenas sem peças, {} paginas, {:?}", g.itens.len(), g.cenas, g.paginas, g.itens.first()); }
+    #[test] fn as_de_verdade() { let g = ler(&[]); println!("{} no total, {} cenas sem peças, {} paginas, {:?}", g.itens.len(), g.cenas, g.itens.iter().filter(|i| i.pagina).count(), g.itens.first()); }
 }

@@ -83,7 +83,7 @@ const esperarFechar = () => { fechando = window.setTimeout(() => (energia.value 
     <section class="grupo-topo placa anda" :style="estiloDe(cartoes[1])">
       <div ref="direita">
         <button v-if="estado?.bluetooth != null" :class="{ fraco: !estado.bluetooth }" :title="`Bluetooth ${estado.bluetooth ? 'ligado' : 'desligado'}`" aria-label="Bluetooth" @click="paginaAbrir('bluetooth')"><Icone nome="bluetooth" /></button>
-        <button v-if="estado?.bateria" :title="estado.bateria.carregando ? 'Na tomada' : 'Na bateria'" @click="paginaAbrir('energia')"><Icone nome="bateria" :tamanho="18" />{{ estado.bateria.nivel }}%</button>
+        <button v-if="estado?.bateria" :title="estado.bateria.carregando ? 'Na tomada' : 'Na bateria'" @click="painelAlternar('energia')"><Icone nome="bateria" :tamanho="18" />{{ estado.bateria.nivel }}%</button>
         <button aria-label="Painel rápido" :title="`${sobreRede(estado)}. ${sobreSom(estado)}`" @click="painelAlternar('rapido')" @wheel.prevent="rolar" @auxclick.prevent="$event.button === 1 && calar()">
           <Icone :nome="iconeRede(estado)" /><Icone :nome="semSom(estado) ? 'mudo' : 'volume'" /><span v-if="numero" class="numero">{{ Math.round((estado?.volume ?? 0) * 100) }}</span>
         </button>

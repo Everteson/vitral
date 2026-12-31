@@ -33,5 +33,6 @@ const falta = computed(() => {
   <p v-if="falta" class="fontes">{{ falta }}</p>
   <Linha chave nome="Abrir os nossos painéis pela barra" sobre="O relógio abre a agenda, e rede e som, o painel rápido." :ligada="config.windows.barra" @trocar="(barra) => mudar({ windows: { barra } })" />
   <Linha chave nome="Usar o nosso Alt + Tab" sobre="Mostra as janelas abertas ao vivo. Em tela cheia volta a ser o do Windows." :ligada="config.windows.altTab" @trocar="(altTab) => mudar({ windows: { altTab } })" />
+  <Linha chave nome="Menu da área de trabalho no tema" sobre="O botão direito mostra as mesmas opções do Windows. Com Shift, abre o do Windows." :ligada="config.windows.menuArea" @trocar="(menuArea) => mudar({ windows: { menuArea } })" />
   <Linha chave nome="Usar Win + A, Win + N e Win + W" sobre="Painel rápido, agenda e dashboard. Em tela cheia voltam a ser do Windows." :ligada="config.windows.atalhos" @trocar="(atalhos) => mudar({ windows: { atalhos } })" />
 </template>

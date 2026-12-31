@@ -79,9 +79,9 @@ fn fazer(p: Pedido, vitral: u32) -> Volta {
     let feito = |r: std::result::Result<(), String>| r.map_or_else(Volta::Erro, |_| Volta::Feito);
     match p {
         Pedido::Ola => Volta::Versao(VERSAO),
-        Pedido::Sensores => { let (graus, watts, falta) = kernel::ler(); Volta::Medida(Medida { trafego: vec![], graus, watts, falta }) }
+        Pedido::Sensores => { Volta::Medida(kernel::ler(false)) }
         Pedido::Preso { caminhos } => Volta::Presos(caminhos.iter().take(4000).map(|c| caminho_local(c).then(|| cru::de_um(std::path::Path::new(c)).ok()).flatten()).collect()),
-        Pedido::Medir => { let (graus, watts, falta) = kernel::ler(); Volta::Medida(Medida { trafego: rastro::ler(), graus, watts, falta }) }
+        Pedido::Medir => { Volta::Medida(Medida { trafego: rastro::ler(), ..kernel::ler(true) }) }
         Pedido::Encerrar { alvos, filhos } => { let f = mexer::encerrar(&alvos, filhos, vitral); Volta::Fim(f) }
         Pedido::Suspender { pid, criado, sim } => feito(mexer::suspender(pid, criado, sim, vitral)),
         Pedido::Prioridade { pid, criado, qual } => feito(mexer::prioridade(pid, criado, &qual, vitral)),

@@ -24,7 +24,7 @@ fn main() { unsafe {
         std::fs::write(tmp.join("scene.pkg"), &b).unwrap(); let _ = std::fs::copy(p.join("project.json"), tmp.join("project.json"));
         let r = panic::catch_unwind(panic::AssertUnwindSafe(|| {
             let k = n(b.len()); let _ = textura::abrir(&b[k..]); let _ = boneco::abrir(&b[k..], &serde_json::Value::Null, &serde_json::Value::Null);
-            let Ok(mut s) = Cena::abrir(&d, &c, &tmp, comuns, 320, 180) else { return false };
+            let Ok(mut s) = Cena::abrir(&d, &c, &tmp, comuns, &Default::default(), 320, 180) else { return false };
             for _ in 0..5 { let _ = s.andar(&Agora { dt: 0.1, mouse: [0.3, 0.7], som: vec![0.5; 128] }); } true
         }));
         match r { Ok(true) => abriu += 1, Ok(false) => {} Err(_) => caiu.push(i) }

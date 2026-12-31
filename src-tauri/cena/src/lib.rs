@@ -3,6 +3,9 @@
 #![allow(unsafe_op_in_unsafe_fn, clippy::missing_safety_doc)]
 pub mod boneco;
 pub mod cena;
+pub mod facho;
+pub mod filme;
+pub mod mundo;
 pub mod pacote;
 pub mod particulas;
 pub mod roteiro;

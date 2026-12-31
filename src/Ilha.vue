@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { inteiro } from "./acervo/pasta";
+import { anotarRitmo, nomes, parte, resto } from "./acervo/ritmo";
 import Capa from "./Capa.vue";
 import { animarVidro, estiloDe } from "./cartoes";
 import Icone, { type NomeIcone } from "./Icone.vue";
@@ -8,7 +10,7 @@ import { icones, pedirIcone } from "./icones";
 import { usarMusica } from "./musica";
 import { config } from "./config";
 import Responder from "./Responder.vue";
-import { avisoAbrir, avisoFechar, ilhaEscrever, micLer, micMudar, ondaLigar, ouvir, painelAlternar, type Aviso, type Medidor, type Microfone, type Musica } from "./ponte";
+import { acervoObra, avisoAbrir, avisoFechar, ilhaEscrever, micLer, micMudar, ondaLigar, ouvir, painelAlternar, type Aviso, type Medidor, type Microfone, type Musica, type Obra } from "./ponte";
 import { tema } from "./temas";
 import Tocador from "./Tocador.vue";
 
@@ -25,20 +27,34 @@ const fila = ref<Aviso[]>([]);
 const recado = ref<Aviso>();
 /** Um atalho mexeu no som: mostra o quanto, por um instante. */
 const medidor = ref<Medidor>(), medindo = ref(false);
-function mediu(m: Medidor) { medidor.value = m; medindo.value = true; clearTimeout(medidaBate); medidaBate = window.setTimeout(() => (medindo.value = false), 1600); }
+function mediu(m: Medidor, ms = 1600) { medidor.value = m; medindo.value = true; clearTimeout(medidaBate); medidaBate = window.setTimeout(() => (medindo.value = false), ms); }
+/** As cópias do Acervo, quando ele não está na frente. Aparece no começo, se recolhe e volta com o mouse. */
+const copias = ref<Obra[]>(), copia = ref<Obra>(), comecou = ref(false);
+let comecando = 0;
+function andou(lista: Obra[]) {
+  anotarRitmo(lista);
+  if (lista.length && !copias.value?.length) { comecou.value = true; clearTimeout(comecando); comecando = window.setTimeout(() => (comecou.value = false), 5000); }
+  if (!lista.length) comecou.value = false;
+  copias.value = lista;
+  // Guarda a última enquanto a ilha encolhe.
+  if (lista[0]) copia.value = lista[0];
+}
+const copiando = computed(() => !!copias.value?.length);
+const prontas: Record<string, string> = { copiar: "Cópia pronta", mover: "Tudo movido", lixeira: "Na Lixeira", apagar: "Apagado", extrair: "Extraído", compactar: "Compactado", esvaziar: "Lixeira vazia" };
+function terminou(f: { acao: string; feitos: number; falhas: number }) { mediu(f.falhas ? { icone: "aviso", nome: `${inteiro(f.falhas)} não ${f.falhas > 1 ? "deram" : "deu"} certo`, valor: null, texto: "veja no Acervo" } : { icone: "pasta", nome: prontas[f.acao] ?? "Pronto", valor: null, texto: f.feitos > 1 ? `${inteiro(f.feitos)} itens` : "" }, 4000); }
 const hora = ref(""), escrevendo = ref(false);
 const larguraMini = ref(140);
 const mini = ref<HTMLElement>();
 let micBate = 0, relogio = 0, saindo = 0, avisando = 0, passando = 0, medidaBate = 0, faixa = "";
 
 const barraFixa = computed(() => config.value.topo.ligada && config.value.topo.fixa);
-const visivel = computed(() => !config.value.ilha.retratil || barraFixa.value || perto.value || aviso.value || aberta.value || medindo.value || fila.value.length > 0);
+const visivel = computed(() => !config.value.ilha.retratil || barraFixa.value || perto.value || aviso.value || aberta.value || medindo.value || comecou.value || fila.value.length > 0);
 /** O recado passa na frente do player, e o player volta depois. */
-const modo = computed(() => (fila.value.length ? "recado" : medindo.value ? "medidor" : aberta.value ? "aberta" : "mini"));
+const modo = computed(() => (fila.value.length ? "recado" : medindo.value ? "medidor" : aberta.value ? (copiando.value ? "copia" : temMusica.value ? "aberta" : "mini") : "mini"));
 const temCampo = computed(() => fila.value[0]?.campo != null);
 const cartao = computed(() => {
   const { raioAberta, raioFechada } = tema.value;
-  const [w, h, r] = { mini: [larguraMini.value, 36, raioFechada], medidor: [300, 44, raioFechada], aberta: [440, 138, raioAberta], recado: [400, 72 + (fila.value[0]?.acoes.length ? 40 : 0) + (temCampo.value ? 40 : 0), raioAberta] }[modo.value];
+  const [w, h, r] = { mini: [larguraMini.value, 36, raioFechada], medidor: [300, 44, raioFechada], aberta: [440, 138, raioAberta], copia: [400, 40 + 62 * Math.max(1, Math.min(2, copias.value?.length ?? 1)) - 22, raioAberta], recado: [400, 72 + (fila.value[0]?.acoes.length ? 40 : 0) + (temCampo.value ? 40 : 0), raioAberta] }[modo.value];
   return { x: Math.round((JANELA - w) / 2), y: visivel.value ? TOPO : -h - TOPO, w, h, r };
 });
 /** O microfone acompanha a barra de cima: não vem junto quando a ilha aparece só para avisar algo. */
@@ -60,7 +76,7 @@ const passarHora = () => {
 };
 /** Música nova ou mudança na atual. */
 function trocou(m: Musica) {
-  if (!m.titulo) aberta.value = false;
+  if (!m.titulo && !copiando.value) aberta.value = false;
   const nova = m.titulo && `${m.titulo}|${m.artista}`;
   if (nova && nova !== faixa) {
     faixa = nova;
@@ -71,7 +87,7 @@ function trocou(m: Musica) {
     }
   }
 }
-const abrir = () => { if (temMusica.value) aberta.value = true; else void painelAlternar("agenda"); };
+const abrir = () => { if (copiando.value || temMusica.value) aberta.value = true; else void painelAlternar("agenda"); };
 function aproximar(chegou: boolean) {
   clearTimeout(saindo);
   if (chegou) { perto.value = true; clearTimeout(passando); return; }
@@ -122,20 +138,28 @@ onMounted(() => {
   if (mini.value) medida.observe(mini.value);
   ouvir("perto", aproximar);
   void ilhaEscrever(false);
-  ouvir("medidor", mediu);
+  ouvir("medidor", (m) => mediu(m));
+  ouvir("obras-ilha", andou);
+  ouvir("obra-ilha-fim", terminou);
   ouvir("recado", chegouRecado);
   ouvir("recado-saiu", saiuRecado);
   relogio = window.setInterval(passarHora, 1000);
   passarHora();
 });
-onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterval(micBate); clearTimeout(saindo); clearTimeout(avisando); clearTimeout(passando); clearTimeout(medidaBate); });
+onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterval(micBate); clearTimeout(saindo); clearTimeout(avisando); clearTimeout(passando); clearTimeout(medidaBate); clearTimeout(comecando); });
 </script>
 
 <template>
   <main class="ilha placa anda" :class="`modo-${modo}`" :style="estiloDe(cartao)" :inert="!visivel" @contextmenu.prevent>
-    <div ref="mini" class="mini" role="button" :aria-label="temMusica ? 'Abrir player' : 'Abrir agenda'" :inert="modo !== 'mini'" @click="abrir">
+    <div ref="mini" class="mini" role="button" :aria-label="copiando ? 'Ver a cópia' : temMusica ? 'Abrir player' : 'Abrir agenda'" :inert="modo !== 'mini'" @click="abrir">
       <button class="grade-mini" title="Dashboard" aria-label="Dashboard" @click.stop="painelAlternar('dash')"><Icone nome="painel" :tamanho="14" /></button>
-      <template v-if="temMusica">
+      <template v-if="copiando">
+        <Icone nome="copiar" />
+        <span class="nome">{{ nomes[copia!.acao] }}</span>
+        <span class="de">{{ copia!.parada ? "em pausa" : `${Math.floor(parte(copia!) * 100)}%` }}</span>
+        <span class="linha"><b :style="{ transform: `scaleX(${parte(copia!)})` }" /></span>
+      </template>
+      <template v-else-if="temMusica">
         <Capa v-if="capa" :src="capa" :pontos="11" />
         <Icone v-else nome="nota" />
         <span class="nome">{{ musica!.titulo }}</span>
@@ -148,6 +172,14 @@ onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterv
 
     <section v-if="temMusica" class="player" :inert="modo !== 'aberta'">
       <Tocador :musica="musica!" :capa="capa" :posicao="posicao" :progresso="progresso" :ativa="aberta" @mover="mover" />
+    </section>
+
+    <section class="copias-ilha" :inert="modo !== 'copia'">
+      <div v-for="o in copias?.length ? copias.slice(0, 2) : copia ? [copia] : []" :key="o.id">
+        <b>{{ nomes[o.acao] }}</b><small>{{ o.nome }}</small>
+        <button :aria-label="o.parada ? 'Continuar' : 'Pausar'" :title="o.parada ? 'Continuar' : 'Pausar'" @click="acervoObra(o.id, o.parada ? 'seguir' : 'parar')"><Icone :nome="o.parada ? 'tocar' : 'pausar'" :tamanho="13" /></button><button aria-label="Cancelar" title="Cancelar" @click="acervoObra(o.id, 'cancelar')"><Icone nome="fechar" :tamanho="12" /></button>
+        <span><i :style="{ transform: `scaleX(${parte(o)})` }" /></span><small class="resto">{{ Math.floor(parte(o) * 100) }}%, {{ resto(o) }}</small>
+      </div>
     </section>
 
     <section class="medidor" :inert="modo !== 'medidor'" aria-live="polite"><template v-if="medidor"><Icone :nome="medidor.icone as NomeIcone" :tamanho="18" /><b>{{ medidor.nome }}</b><template v-if="medidor.valor !== null"><span><i :style="{ transform: `scaleX(${medidor.valor})` }" /></span><small>{{ Math.round(medidor.valor * 100) }}</small></template><small v-else>{{ medidor.texto }}</small></template></section>
@@ -186,10 +218,20 @@ onBeforeUnmount(() => { medida.disconnect(); clearInterval(relogio); clearInterv
 .mini .linha { position: absolute; left: 18px; right: 18px; bottom: 4px; height: 2px; border-radius: 1px; overflow: hidden; background: #ffffff24 }
 .mini .linha b { display: block; height: 100%; background: var(--texto); transform-origin: left }
 .relogio-mini { flex: none; width: auto; margin-right: -8px; padding: 0 8px; height: 24px; font-variant-numeric: tabular-nums; border-radius: var(--raio-chave) }
-:is(.modo-aberta, .modo-recado, .modo-medidor) .mini { opacity: 0; transition-delay: 0s }
+:is(.modo-aberta, .modo-recado, .modo-medidor, .modo-copia) .mini { opacity: 0; transition-delay: 0s }
 
 .player { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 440px; opacity: 0; transition: opacity 0.14s }
 .modo-aberta .player { opacity: 1; transition: opacity 0.28s 0.12s }
+.copias-ilha { position: absolute; top: 0; left: 50%; translate: -50% 0; display: grid; gap: 10px; width: 400px; padding: 12px 12px 12px 18px; opacity: 0; transition: opacity 0.14s }
+.modo-copia .copias-ilha { opacity: 1; transition: opacity 0.28s 0.12s }
+.copias-ilha > div { display: grid; grid-template-columns: auto minmax(0, 1fr) 26px 26px; align-items: center; gap: 0 8px; height: 52px }
+.copias-ilha b { font-size: var(--letra); font-weight: 600 }
+.copias-ilha small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--letra-2); color: var(--texto-2); font-variant-numeric: tabular-nums }
+.copias-ilha button { width: 26px; height: 26px; background: none }
+.copias-ilha button:hover { background: var(--botao-foco) }
+.copias-ilha :is(span, .resto) { grid-column: 1 / -1; margin-right: 6px }
+.copias-ilha span { height: 5px; border-radius: 3px; overflow: hidden; background: var(--apagado) }
+.copias-ilha i { display: block; height: 100%; background: var(--ligado); transform-origin: left; transition: transform 0.15s linear }
 .medidor { position: absolute; top: 0; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px; width: 300px; height: 44px; padding: 0 18px; opacity: 0; transition: opacity 0.14s }
 .modo-medidor .medidor { opacity: 1; transition: opacity 0.2s 0.08s }
 .medidor svg { flex: none }

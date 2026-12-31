@@ -5,6 +5,7 @@
 #[path = "../../pulso/cru.rs"] #[allow(dead_code)] mod cru;
 #[path = "../../pulso/mexer.rs"] #[allow(dead_code)] mod mexer;
 mod cano;
+mod gerente;
 mod kernel;
 mod rastro;
 
@@ -37,6 +38,7 @@ unsafe extern "system" fn comecar(_: u32, _: *mut PWSTR) {
     dizer(SERVICE_STOPPED);
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some(acordo::GERENTE) { return gerente::abrir() }
     let mut nome: Vec<u16> = acordo::NOME.encode_utf16().chain([0]).collect();
     let t = [SERVICE_TABLE_ENTRYW { lpServiceName: PWSTR(nome.as_mut_ptr()), lpServiceProc: Some(comecar) }, SERVICE_TABLE_ENTRYW::default()];
     // Aberto com dois cliques, não há quem o chame, e ele só termina.

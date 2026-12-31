@@ -24,6 +24,10 @@ pub struct Ilha {
     pub recados: bool,
     /// Não perturbe: nem a ilha mostra.
     pub silencio: bool,
+    /// Mostra o volume quando ele muda, e as teclas de volume passam por nós, sem o balão do Windows.
+    pub volume: bool,
+    /// Acompanha as cópias do Acervo quando ele não está na frente.
+    pub copias: bool,
 }
 
 /// A lista de notificações.
@@ -168,6 +172,43 @@ pub struct Mural {
     pub som: bool,
     /// De 0 a 1.
     pub volume: f32,
+    /// As páginas da web podem falar com a internet. De fábrica, não.
+    pub internet: bool,
+    /// O que a pessoa mudou nas opções de cada arquivo.
+    pub opcoes: std::collections::BTreeMap<String, serde_json::Map<String, Value>>,
+    /// Cor, encaixe, velocidade e volume de cada arquivo. Só entra o que saiu do padrão.
+    pub ajustes: std::collections::BTreeMap<String, Ajuste>,
+}
+/// Os ajustes que valem para qualquer papel de parede. Porcentagens, e o matiz em graus.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Ajuste {
+    pub brilho: f32, pub contraste: f32, pub saturacao: f32, pub matiz: f32,
+    /// "cobrir", "ajustar", "esticar", "centralizar" ou "livre". Vazio segue o "Encher a tela".
+    pub encaixe: String,
+    pub inverter: bool,
+    /// Zoom e posição do encaixe livre.
+    pub zoom: f32, pub x: f32, pub y: f32,
+    pub velocidade: f32,
+    /// Multiplica o volume geral.
+    pub volume: f32,
+}
+impl Default for Ajuste { fn default() -> Self { Self { brilho: 100.0, contraste: 100.0, saturacao: 100.0, matiz: 0.0, encaixe: String::new(), inverter: false, zoom: 100.0, x: 0.0, y: 0.0, velocidade: 100.0, volume: 100.0 } } }
+impl Ajuste {
+    /// Põe tudo dentro dos limites, venha de onde vier.
+    pub fn limitar(mut self) -> Self {
+        for (v, min, max) in [(&mut self.brilho, 0.0, 200.0), (&mut self.contraste, 0.0, 200.0), (&mut self.saturacao, 0.0, 200.0), (&mut self.matiz, -180.0, 180.0), (&mut self.zoom, 10.0, 400.0), (&mut self.x, -100.0, 100.0), (&mut self.y, -100.0, 100.0), (&mut self.velocidade, 10.0, 200.0), (&mut self.volume, 0.0, 100.0)] { *v = v.clamp(min, max) }
+        if !["cobrir", "ajustar", "esticar", "centralizar", "livre"].contains(&self.encaixe.as_str()) { self.encaixe.clear() }
+        self
+    }
+}
+impl Mural {
+    /// Guarda o ajuste de um arquivo. `encher` é o que vale para ele sem escolha nenhuma.
+    pub fn ajustar(&mut self, arquivo: String, a: Ajuste, encher: bool) {
+        let mut a = a.limitar();
+        if a.encaixe == if encher { "cobrir" } else { "ajustar" } { a.encaixe.clear() }
+        if a == Ajuste::default() { self.ajustes.remove(&arquivo); } else { self.ajustes.insert(arquivo, a); }
+    }
 }
 /// O gerenciador de tarefas.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -267,6 +308,8 @@ pub struct Windows {
     pub atalhos: bool,
     /// O nosso Alt + Tab.
     pub alt_tab: bool,
+    /// O botão direito na área de trabalho abre o nosso menu.
+    pub menu_area: bool,
     /// Letras que uma versão antiga pôs no registro do Windows. Servem só para devolver.
     pub letras: String,
     /// Como os balões do Windows estavam antes de a ilha tomar o lugar deles. Existe só enquanto somos nós que calamos.
@@ -280,19 +323,19 @@ pub struct Windows {
 pub struct Cidade { pub nome: String, pub regiao: String, pub lat: f64, pub lon: f64 }
 
 impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), ilha: Ilha::default(), avisos: Avisos::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), som: Som::default(), janela: Janela::default() } } }
-impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false } } }
+impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false, volume: true, copias: true } } }
 impl Default for Avisos { fn default() -> Self { Self { agrupar: true } } }
 impl Default for Topo { fn default() -> Self { Self { ligada: true, fixa: false } } }
 impl Default for Dock { fn default() -> Self { Self { ligado: true, modo: "desviar".into(), reservar: false, todas: true, previa: true, lado: "baixo".into(), alinhar: "centro".into(), apps: None } } }
 impl Default for Iniciar { fn default() -> Self { Self { ligado: true, tecla: true, recentes: true, arquivos: true, apps: None } } }
 impl Default for Bandeja { fn default() -> Self { Self { ligada: true, hora: true, escondidos: vec![], ordem: vec![] } } }
-impl Default for Windows { fn default() -> Self { Self { barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, atalhos: false, alt_tab: true, letras: String::new(), foco_antes: None, silenciamos: None } } }
+impl Default for Windows { fn default() -> Self { Self { barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, atalhos: false, alt_tab: true, menu_area: true, letras: String::new(), foco_antes: None, silenciamos: None } } }
 impl Default for Acervo { fn default() -> Self { Self { no_lugar: false, tomar: true, saltar: true, ocultos: false, finais: true, vista: "lista".into(), painel: false, tamanhos: false, largura: 1080.0, altura: 680.0 } } }
 impl Default for Som { fn default() -> Self { Self { icone: true, atalhos: false, escondidos: vec![], modos: vec![], protegidos: crate::mixer::protegidos(), abaixar: Default::default(), regras: Default::default() } } }
 impl Default for Encaixe { fn default() -> Self { Self { ligado: false, arrastar: true, tecla: true, maximizar: true, lembrar: false, vao: 8, divisoes: crate::encaixe::padrao(), telas: vec![] } } }
 impl Default for Pulso { fn default() -> Self { Self { tecla: false, historico: false, dias: 30, passo: 1, colunas: vec![], largura: 1240.0, altura: 780.0, sensores: false } } }
 impl Default for Janela { fn default() -> Self { Self { largura: 860.0, altura: 700.0 } } }
-impl Default for Mural { fn default() -> Self { Self { ligado: false, telas: vec![], pastas: vec![], pausar: "janela".into(), quadros: 30, encher: true, som: false, volume: 0.3 } } }
+impl Default for Mural { fn default() -> Self { Self { ligado: false, telas: vec![], pastas: vec![], pausar: "janela".into(), quadros: 30, encher: true, som: false, volume: 0.3, internet: false, opcoes: Default::default(), ajustes: Default::default() } } }
 impl Default for Captura { fn default() -> Self { Self { ligada: false, tecla: true, print: true, salvar: true, editar: false, gravar: true, som: true, mic: false, quadros: 30 } } }
 impl Default for Copiados { fn default() -> Self { Self { ligado: false, tecla: true, imagens: true, dias: 30, ignorar: vec![] } } }
 impl Default for Clima { fn default() -> Self { Self { usar_windows: true, cidade: None } } }
@@ -307,6 +350,15 @@ impl Guardada {
     }
     pub fn ler(&self) -> Config { self.atual.lock().unwrap().clone() }
 
+    /// Para o que some da lista: juntar só sabe pôr e trocar.
+    pub fn trocar(&self, f: impl FnOnce(&mut Config)) -> Result<Config, Box<dyn std::error::Error>> {
+        let mut c = self.atual.lock().unwrap();
+        let mut nova = c.clone();
+        f(&mut nova);
+        crate::notas::gravar(&self.caminho, &nova)?;
+        *c = nova.clone();
+        Ok(nova)
+    }
     /// Recebe só o que mudou, por exemplo `{"ilha":{"retratil":false}}`, e devolve tudo.
     pub fn mudar(&self, parte: Value) -> Result<Config, Box<dyn std::error::Error>> {
         let mut c = self.atual.lock().unwrap();
@@ -330,6 +382,20 @@ fn juntar(em: &mut Value, parte: Value) {
 mod testes {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn ajustes_dentro_dos_limites_e_so_o_que_mudou() {
+        let a: Ajuste = serde_json::from_value(json!({"brilho": 900, "contraste": -5, "matiz": -999, "encaixe": "torto", "zoom": 1, "x": 500, "velocidade": 0, "volume": 300})).unwrap();
+        let a = a.limitar();
+        assert_eq!((a.brilho, a.contraste, a.saturacao, a.matiz, a.encaixe.as_str(), a.zoom, a.x, a.velocidade, a.volume), (200.0, 0.0, 100.0, -180.0, "", 10.0, 100.0, 10.0, 100.0));
+        let mut m = Mural::default();
+        m.ajustar("v.mp4".into(), Ajuste { brilho: 80.0, ..Default::default() }, true);
+        assert_eq!(m.ajustes["v.mp4"].brilho, 80.0);
+        // Voltar ao padrão tira da lista, mesmo escrevendo o encaixe que já valia.
+        m.ajustar("v.mp4".into(), Ajuste { encaixe: "cobrir".into(), ..Default::default() }, true);
+        assert!(m.ajustes.is_empty());
+        m.ajustar("v.mp4".into(), Ajuste { encaixe: "cobrir".into(), ..Default::default() }, false);
+        assert_eq!(m.ajustes["v.mp4"].encaixe, "cobrir");
+    }
     #[test]
     fn guarda_so_o_que_mudou_e_sobrevive_a_arquivo_estragado() {
         let p = std::env::temp_dir().join(format!("vitral-teste-{}", std::process::id())).join("config.json");

@@ -10,7 +10,7 @@ use crate::{alternador, config::Guardada, iniciar as menu, vigia, Painel};
 /// Tecla sem uso, apertada por nós: sem ela, soltar o Win sozinho abriria o menu Iniciar.
 const NADA: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 #[derive(Clone, Copy)]
-enum Pedido { Abrir(Painel), Copiados, Encaixe, Captura, Gravar, Pulso, SairDaCaptura, Arquivos, Saltar, Menu, Buscar, Janela { volta: bool }, Seta(i32, i32), Escolher, Desistir }
+enum Pedido { Abrir(Painel), Copiados, Encaixe, Captura, Gravar, Pulso, SairDaCaptura, Arquivos, Saltar, Menu, Buscar, Janela { volta: bool }, Seta(i32, i32), Escolher, Desistir, Volume(i8) }
 /// O que a letra faz junto com o Win, se a pessoa ligou.
 fn da_letra(vk: u32, letras: bool, menu: bool, arquivos: bool, copiados: bool, encaixe: bool) -> Option<Pedido> {
     match char::from_u32(vk)? {
@@ -37,6 +37,7 @@ static GRAVAR: AtomicBool = AtomicBool::new(false);
 static PRINT: AtomicBool = AtomicBool::new(false);
 static PULSO: AtomicBool = AtomicBool::new(false);
 static SALTAR: AtomicBool = AtomicBool::new(false);
+static VOLUME: AtomicBool = AtomicBool::new(false);
 /// Alt apertado e o nosso Alt + Tab em andamento.
 static TROCANDO: AtomicBool = AtomicBool::new(false);
 /// O Win desceu e nenhuma outra tecla veio depois.
@@ -60,6 +61,7 @@ pub fn iniciar(app: AppHandle) {
             Pedido::Captura => { apertar(NADA); crate::captura::abrir(&app2) }
             Pedido::Gravar => { apertar(NADA); crate::captura::gravar_agora(&app2) }
             Pedido::Pulso => crate::pulso::abrir(),
+            Pedido::Volume(q) => crate::mixer::tecla_de_volume(&app2, q),
             Pedido::SairDaCaptura => crate::captura::sair(&app2, false),
             Pedido::Arquivos => { apertar(NADA); crate::acervo::abrir_inicio() }
             Pedido::Saltar => crate::acervo::saltar::saltar(),
@@ -92,8 +94,9 @@ pub fn iniciar(app: AppHandle) {
             PRINT.store(c.captura.ligada && c.captura.print, Relaxed);
             PULSO.store(c.pulso.tecla, Relaxed);
             SALTAR.store(c.acervo.no_lugar && c.acervo.saltar, Relaxed);
+            VOLUME.store(c.ilha.volume, Relaxed);
             crate::acervo::tomar::ligar(c.acervo.no_lugar && c.acervo.tomar);
-            let quer = (c.pulso.tecla || c.encaixe.ligado && c.encaixe.tecla || c.captura.ligada && (c.captura.tecla || c.captura.print || c.captura.gravar) || c.copiados.ligado && c.copiados.tecla || c.acervo.no_lugar || c.windows.atalhos || c.windows.alt_tab || c.iniciar.ligado && c.iniciar.tecla) && !vigia::coberta();
+            let quer = (c.ilha.volume || c.pulso.tecla || c.encaixe.ligado && c.encaixe.tecla || c.captura.ligada && (c.captura.tecla || c.captura.print || c.captura.gravar) || c.copiados.ligado && c.copiados.tecla || c.acervo.no_lugar || c.windows.atalhos || c.windows.alt_tab || c.iniciar.ligado && c.iniciar.tecla) && !vigia::coberta();
             // Refaz de minuto em minuto, para o caso de o Windows ter desligado numa hora de PC travado.
             if let Some((g, desde)) = gancho {
                 if !quer || (desde.elapsed() > Duration::from_secs(60) && ENGOLIDA.load(Relaxed) == 0) { let _ = UnhookWindowsHookEx(g); gancho = None; ENGOLIDA.store(0, Relaxed) }
@@ -135,6 +138,12 @@ unsafe extern "system" fn tecla(codigo: i32, wp: WPARAM, lp: LPARAM) -> LRESULT 
         let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
         let (vk, descendo) = (k.vkCode, matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN));
         if k.dwExtraInfo == NOSSA { return CallNextHookEx(None, codigo, wp, lp) }
+        // As teclas de volume mudam aqui e aparecem na ilha: o balão do Windows não precisa vir. Segurar o mudo não fica piscando.
+        if VOLUME.load(Relaxed) { if let Some(q) = de_volume(vk) {
+            if !descendo { if q == 0 { ENGOLIDA.store(0, Relaxed) } return LRESULT(1) }
+            if q != 0 || ENGOLIDA.swap(vk, Relaxed) != vk { if let Some(f) = FILA.get() { let _ = f.send(Pedido::Volume(q)); } }
+            return LRESULT(1);
+        } }
         if ALT_TAB.load(Relaxed) && trocar_janela(vk, descendo) { return LRESULT(1) }
         if vk == VK_LWIN.0 as u32 {
             // Segurar repete a descida; só a primeira, com a tecla ainda solta, começa a conta.
@@ -176,6 +185,7 @@ unsafe extern "system" fn tecla(codigo: i32, wp: WPARAM, lp: LPARAM) -> LRESULT 
     }
     CallNextHookEx(None, codigo, wp, lp)
 }
+fn de_volume(vk: u32) -> Option<i8> { match VIRTUAL_KEY(vk as u16) { VK_VOLUME_UP => Some(1), VK_VOLUME_DOWN => Some(-1), VK_VOLUME_MUTE => Some(0), _ => None } }
 /// As teclas do Alt + Tab. Diz se a tecla é nossa e não segue adiante.
 unsafe fn trocar_janela(vk: u32, descendo: bool) -> bool {
     let enviar = |p| if let Some(f) = FILA.get() { let _ = f.send(p); };

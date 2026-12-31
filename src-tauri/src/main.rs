@@ -2,6 +2,7 @@
 mod acervo;
 mod alternador;
 mod apps;
+mod area;
 mod atalhos;
 mod avisos;
 mod bandeja;
@@ -25,6 +26,7 @@ mod notas;
 mod onda;
 mod partida;
 mod pedido;
+mod plano;
 mod pulso;
 mod queda;
 mod rapido;
@@ -51,11 +53,11 @@ const CONFIG: (f64, f64) = (680.0, 460.0);
 
 /// Painéis que fecham ao clicar fora. O dashboard abre no meio da tela, as notas à esquerda e os outros à direita.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Painel { Agenda, Rapido, Dash, Avisos, Notas, Mixer }
+pub enum Painel { Agenda, Rapido, Dash, Avisos, Notas, Mixer, Energia }
 impl Painel {
     /// Nome da janela, título, largura e altura máxima. A agenda usa a tela toda, para as notificações empilharem até o topo.
     fn dados(self) -> (&'static str, &'static str, f64, f64) {
-        match self { Painel::Agenda => ("agenda", "Agenda do Vitral", 340.0, f64::MAX), Painel::Rapido => ("rapido", "Painel rápido do Vitral", 340.0, 640.0), Painel::Dash => ("dash", "Dashboard do Vitral", 920.0, 520.0), Painel::Avisos => ("avisos", "Notificações do Vitral", 340.0, f64::MAX), Painel::Notas => ("notas", "Notas do Vitral", 340.0, f64::MAX), Painel::Mixer => ("mixer", "Volume dos apps do Vitral", 340.0, 720.0) }
+        match self { Painel::Agenda => ("agenda", "Agenda do Vitral", 340.0, f64::MAX), Painel::Rapido => ("rapido", "Painel rápido do Vitral", 340.0, 640.0), Painel::Dash => ("dash", "Dashboard do Vitral", 920.0, 520.0), Painel::Avisos => ("avisos", "Notificações do Vitral", 340.0, f64::MAX), Painel::Notas => ("notas", "Notas do Vitral", 340.0, f64::MAX), Painel::Mixer => ("mixer", "Volume dos apps do Vitral", 340.0, 720.0), Painel::Energia => ("painel-energia", "Energia do Vitral", 340.0, 640.0) }
     }
 }
 
@@ -107,7 +109,7 @@ fn config_ler(cfg: State<config::Guardada>) -> config::Config { cfg.ler() }
 fn config_mudar(app: AppHandle, cfg: State<config::Guardada>, parte: serde_json::Value) -> Resposta<()> {
     let nova = cfg.mudar(parte).map_err(texto)?;
     let app2 = app.clone();
-    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2) });
+    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2); area::acertar(&app2) });
     app.emit("config", nova).map_err(texto)
 }
 
@@ -124,7 +126,7 @@ fn mostrar(janela: WebviewWindow) -> Resposta<()> {
     if captura::e_nossa(janela.label()) { return captura::mostrar(&janela) }
     if janela.label() == captura::gravar::NOME { return captura::gravar::mostrar(&janela) }
     // Fechou antes de aparecer: não volta.
-    if janela.label() == iniciar::NOME && !iniciar::aberto() || janela.label() == copiados::NOME && !copiados::aberto() { return Ok(()) }
+    if janela.label() == iniciar::NOME && !iniciar::aberto() || janela.label() == copiados::NOME && !copiados::aberto() || janela.label() == area::NOME && !area::aberto() { return Ok(()) }
     if janela.label() == encaixe::ESCOLHA && encaixe::pelo_mouse() { return encaixe::mostrar_escolha(janela.hwnd().map_err(texto)?) }
     janela.show().and_then(|_| janela.set_focus()).map_err(texto)
 }
@@ -133,6 +135,7 @@ fn mostrar(janela: WebviewWindow) -> Resposta<()> {
 fn fechar(janela: WebviewWindow) -> Resposta<()> {
     if janela.label() == iniciar::NOME { iniciar::esconder(janela.app_handle(), true); return Ok(()) }
     if janela.label() == copiados::NOME { copiados::esconder(janela.app_handle(), true); return Ok(()) }
+    if janela.label() == area::NOME { area::esconder(janela.app_handle()); return Ok(()) }
     janela.close().map_err(texto)
 }
 
@@ -185,7 +188,7 @@ fn nota_apagar(notas: State<notas::Notas>, id: u64) -> Resposta<Vec<notas::Nota>
 
 #[tauri::command]
 fn painel_alternar(app: AppHandle, qual: String, embaixo: bool) -> Resposta<()> {
-    alternar(&app, match qual.as_str() { "agenda" => Painel::Agenda, "rapido" => Painel::Rapido, "dash" => Painel::Dash, "avisos" => Painel::Avisos, "notas" => Painel::Notas, "mixer" => Painel::Mixer, _ => return Err(format!("painel desconhecido: {qual}")) }, embaixo);
+    alternar(&app, match qual.as_str() { "agenda" => Painel::Agenda, "rapido" => Painel::Rapido, "dash" => Painel::Dash, "avisos" => Painel::Avisos, "notas" => Painel::Notas, "mixer" => Painel::Mixer, "energia" => Painel::Energia, _ => return Err(format!("painel desconhecido: {qual}")) }, embaixo);
     Ok(())
 }
 
@@ -373,6 +376,11 @@ fn abrir_painel(app: &AppHandle, nome: &'static str, rota: &'static str, titulo:
     });
 }
 
+/// Em que parte as configurações abrem, até a tela buscar.
+static SECAO: Mutex<Option<&'static str>> = Mutex::new(None);
+#[tauri::command]
+fn config_secao() -> Option<&'static str> { SECAO.lock().unwrap().take() }
+pub fn abrir_config_em(app: &AppHandle, secao: &'static str) { *SECAO.lock().unwrap() = Some(secao); let _ = app.emit_to("config", "config-secao", ()); abrir_config(app) }
 fn abrir_config(app: &AppHandle) {
     if let Some(j) = app.get_webview_window("config") { let _ = j.set_focus(); return }
     let c = app.state::<config::Guardada>().ler().janela;
@@ -394,10 +402,10 @@ static SAIU: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 pub fn acabou_de_sair(nome: &str) -> bool { SAIU.lock().unwrap().take().is_some_and(|(n, t)| n == nome && t.elapsed() < Duration::from_millis(350)) }
 
 /// Tem painel aberto pela ilha ou pela barra de cima? Enquanto tiver, as duas ficam à vista.
-pub fn painel_de_cima(app: &AppHandle) -> bool { EM_CIMA.load(Relaxed) && ["agenda", "rapido", "avisos", "notas", "mixer"].iter().any(|n| app.get_webview_window(n).is_some()) }
+pub fn painel_de_cima(app: &AppHandle) -> bool { EM_CIMA.load(Relaxed) && ["agenda", "rapido", "avisos", "notas", "mixer", "painel-energia"].iter().any(|n| app.get_webview_window(n).is_some()) }
 
 /// Aberto pela bandeja: ela fica à vista até ele fechar.
-pub fn painel_de_baixo(app: &AppHandle) -> bool { !EM_CIMA.load(Relaxed) && ["agenda", "rapido", "mixer"].iter().any(|n| app.get_webview_window(n).is_some()) }
+pub fn painel_de_baixo(app: &AppHandle) -> bool { !EM_CIMA.load(Relaxed) && ["agenda", "rapido", "mixer", "painel-energia"].iter().any(|n| app.get_webview_window(n).is_some()) }
 
 /// Pela barra do Windows o painel nasce embaixo, no lugar do dela; pela ilha e pela barra de cima, em cima.
 pub fn alternar(app: &AppHandle, painel: Painel, embaixo: bool) {
@@ -421,7 +429,7 @@ pub fn alternar(app: &AppHandle, painel: Painel, embaixo: bool) {
         x = area.position.x as f64 / escala + (area.size.width as f64 / escala - largura) / 2.0;
         y = topo + (livre - altura) / 2.0;
     }
-    let rota = match (painel, embaixo) { (Painel::Agenda, false) => "agenda", (Painel::Agenda, true) => "agenda-baixo", (Painel::Rapido, false) => "rapido", (Painel::Rapido, true) => "rapido-baixo", (Painel::Dash, _) => "dash", (Painel::Avisos, _) => "avisos", (Painel::Notas, _) => "notas", (Painel::Mixer, false) => "mixer", (Painel::Mixer, true) => "mixer-baixo" };
+    let rota = match (painel, embaixo) { (Painel::Agenda, false) => "agenda", (Painel::Agenda, true) => "agenda-baixo", (Painel::Rapido, false) => "rapido", (Painel::Rapido, true) => "rapido-baixo", (Painel::Dash, _) => "dash", (Painel::Avisos, _) => "avisos", (Painel::Notas, _) => "notas", (Painel::Mixer, false) => "mixer", (Painel::Mixer, true) => "mixer-baixo", (Painel::Energia, false) => "energia", (Painel::Energia, true) => "energia-baixo" };
     abrir_painel(app, nome, rota, titulo, (largura, altura), move |j| j.skip_taskbar(true).always_on_top(true).position(x, y));
 }
 
@@ -432,7 +440,7 @@ fn fechar_se_saiu(j: &tauri::Window) {
     let j = j.clone();
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(150));
-        if let Ok(h) = j.hwnd() { if unsafe { GetForegroundWindow() }.0 != h.0 { *SAIU.lock().unwrap() = Some((j.label().into(), Instant::now())); if j.label() == iniciar::NOME { iniciar::esconder(j.app_handle(), false) } else if j.label() == copiados::NOME { copiados::esconder(j.app_handle(), false) } else { let _ = j.close(); } } }
+        if let Ok(h) = j.hwnd() { if unsafe { GetForegroundWindow() }.0 != h.0 { *SAIU.lock().unwrap() = Some((j.label().into(), Instant::now())); if j.label() == iniciar::NOME { iniciar::esconder(j.app_handle(), false) } else if j.label() == copiados::NOME { copiados::esconder(j.app_handle(), false) } else if j.label() == area::NOME { area::esconder(j.app_handle()) } else { let _ = j.close(); } } }
     });
 }
 
@@ -514,15 +522,15 @@ fn main() {
             let nossa = acervo::e_nossa(c.webview_label());
             thread::spawn(move || volta.respond(if nossa { acervo::visto::atender(&pedido) } else { acervo::visto::nada() }));
         })
-        .invoke_handler(tauri::generate_handler![bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
+        .invoke_handler(tauri::generate_handler![area::area_pronta, area::area_escolher, config_secao, plano::plano_ler, plano::plano_mudar, bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::mural_opcoes, mural::mural_opcao, mural::mural_ajuste, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_gerente_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
         .on_window_event(|j, e| match e {
             WindowEvent::Resized(_) if acervo::e_nossa(j.label()) => acervo::mudou_tamanho(j),
             WindowEvent::Resized(_) if j.label() == pulso::NOME => pulso::mudou_tamanho(j),
             WindowEvent::CloseRequested { .. } if j.label() == "config" => fechando_config(j),
             WindowEvent::CloseRequested { .. } if j.label() == pulso::NOME => pulso::fechando(j),
             WindowEvent::CloseRequested { .. } if acervo::e_nossa(j.label()) => acervo::fechando(j),
-            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } if j.label() == pulso::NOME { pulso::fechou() } if j.label() == copiados::NOME { copiados::fechou() } if captura::e_nossa(j.label()) { captura::fechou(j.label()) } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
-            WindowEvent::Focused(false) if matches!(j.label(), "agenda" | "rapido" | "dash" | "avisos" | "notas" | "mixer" | MENU | iniciar::NOME | copiados::NOME | encaixe::ESCOLHA) => fechar_se_saiu(j),
+            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } if j.label() == area::NOME { area::fechou() } if j.label() == pulso::NOME { pulso::fechou() } if j.label() == copiados::NOME { copiados::fechou() } if captura::e_nossa(j.label()) { captura::fechou(j.label()) } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
+            WindowEvent::Focused(false) if matches!(j.label(), "agenda" | "rapido" | "dash" | "avisos" | "notas" | "mixer" | "painel-energia" | MENU | iniciar::NOME | copiados::NOME | area::NOME | encaixe::ESCOLHA) => fechar_se_saiu(j),
             _ => {}
         })
         .setup(move |app| {
@@ -551,6 +559,8 @@ fn main() {
             copiados::faxina();
             copiados::iniciar(app.handle().clone());
             copiados::acertar(app.handle());
+            area::iniciar(app.handle().clone());
+            area::acertar(app.handle());
             captura::acertar(app.handle());
             indice::iniciar(app.handle().clone());
             encaixe::iniciar(app.handle().clone());

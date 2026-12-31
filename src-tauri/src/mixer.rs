@@ -353,6 +353,8 @@ fn trocas(antes: Option<&HashSet<String>>, agora: &HashSet<String>) -> (Vec<Stri
 
 pub fn iniciar(app: AppHandle) {
     acertar(&app);
+    let da_ilha = app.clone();
+    volume::vigiar(move |v, m| if da_ilha.state::<Guardada>().ler().ilha.volume { mostrar_volume(&da_ilha, v, m) });
     thread::spawn(move || {
         let (mut v, mut falou, mut olhou): (Vec<Sessao>, Option<Instant>, Option<Instant>) = (vec![], None, None);
         let (mut abertos, mut guardado): (Option<HashSet<String>>, Option<Antes>) = (None, None);
@@ -384,7 +386,11 @@ fn nome_do_modo(c: &crate::config::Som, id: &str) -> String { format!("Modo {}",
 /// O que a ilha mostra por um instante. Sem `valor` é só o texto.
 #[derive(Serialize, Clone)]
 struct Medidor<'a> { icone: &'a str, nome: &'a str, valor: Option<f32>, texto: &'a str }
-fn avisar(app: &AppHandle, icone: &str, nome: &str, valor: Option<f32>, texto: &str) { let _ = app.emit_to("ilha", "medidor", Medidor { icone, nome, valor, texto }); }
+pub fn avisar(app: &AppHandle, icone: &str, nome: &str, valor: Option<f32>, texto: &str) { let _ = app.emit_to("ilha", "medidor", Medidor { icone, nome, valor, texto }); }
+/// O volume geral na ilha.
+fn mostrar_volume(app: &AppHandle, v: f32, mudo: bool) { avisar(app, if mudo || v < 0.005 { "mudo" } else { "volume" }, "Volume", Some(if mudo { 0.0 } else { v }), "") }
+/// Tecla do teclado: 1 aumenta, -1 diminui e 0 cala.
+pub fn tecla_de_volume(app: &AppHandle, qual: i8) { if let Ok((v, m)) = volume::tecla(qual) { mostrar_volume(app, v, m) } }
 static OUVINTE: Mutex<Option<u32>> = Mutex::new(None);
 /// Outro programa já usa a combinação.
 static OCUPADAS: AtomicBool = AtomicBool::new(false);

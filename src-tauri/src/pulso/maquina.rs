@@ -100,6 +100,8 @@ fn nvidia() -> Option<&'static Nvidia> {
         Some(Nvidia { biblioteca: b, placa, graus: std::mem::transmute::<*const c_void, Dois>(f(s!("nvmlDeviceGetTemperature"))?), watts: std::mem::transmute::<*const c_void, Um>(f(s!("nvmlDeviceGetPowerUsage"))?), memoria: std::mem::transmute::<*const c_void, Um64>(f(s!("nvmlDeviceGetMemoryInfo"))?), nome })
     }).as_ref()
 }
+/// Quanto a placa de vídeo gasta agora. Só NVIDIA conta.
+pub fn watts_da_placa() -> Option<f32> { let n = nvidia()?; let mut w = 0u32; (unsafe { (n.watts)(n.placa, &mut w) } == 0).then_some(w as f32 / 1000.0) }
 fn placa_comum() -> Option<(String, u64)> {
     static P: OnceLock<Option<(String, u64)>> = OnceLock::new();
     P.get_or_init(|| unsafe { let d = CreateDXGIFactory1::<IDXGIFactory1>().ok()?.EnumAdapters1(0).ok()?.GetDesc1().ok()?; let n = d.Description.iter().position(|c| *c == 0).unwrap_or(128); Some((String::from_utf16_lossy(&d.Description[..n]), d.DedicatedVideoMemory as u64)) }).clone()

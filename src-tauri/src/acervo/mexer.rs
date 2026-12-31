@@ -55,14 +55,32 @@ fn todas(evento: &str, dado: impl Serialize + Clone) { if let Some(a) = APP.get(
 fn andamento() -> Vec<Andamento> {
     TAREFAS.lock().unwrap().iter().map(|t| Andamento { id: t.id, acao: t.acao, nome: t.c.nome.lock().unwrap().clone(), feitos: t.c.feitos.load(Relaxed) as f64, quantos: t.quantos as f64, bytes: t.c.bytes.load(Relaxed) as f64, total: t.total as f64, parada: t.c.parada.load(Relaxed), ms: t.comeco.elapsed().as_millis() as f64 }).collect()
 }
+/// Alguma janela do Acervo está na frente? Lá a cópia já tem o cartão dela.
+fn a_vista() -> bool {
+    let Some(a) = APP.get() else { return false };
+    let f = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    a.webview_windows().iter().any(|(n, j)| super::e_nossa(n) && j.hwnd().is_ok_and(|h| h.0 == f.0))
+}
+/// O que acaba num instante não aparece, nem o que está esperando a pessoa responder.
+const DEMORA: u128 = 1200;
+fn quer_ilha() -> bool { APP.get().is_some_and(|a| a.state::<crate::config::Guardada>().ler().ilha.copias) }
+fn na_ilha() {
+    let esperando: Vec<u32> = TAREFAS.lock().unwrap().iter().filter(|t| t.espera.is_some()).map(|t| t.id).collect();
+    let v = if quer_ilha() && !a_vista() { andamento().into_iter().filter(|o| o.ms > DEMORA as f64 && !esperando.contains(&o.id)).collect() } else { vec![] };
+    mandar("ilha", "obras-ilha", v);
+}
+/// O fim, só do que a ilha estava acompanhando.
+#[derive(Serialize, Clone)]
+struct Acabou { acao: &'static str, feitos: usize, falhas: usize }
 fn comecar(janela: &str, acao: &'static str, f: impl FnOnce(u32, &Controle) -> Fim + Send + 'static) -> u32 {
     static IDS: AtomicU32 = AtomicU32::new(1);
     let (id, c, janela) = (IDS.fetch_add(1, Relaxed), Arc::new(Controle::default()), janela.to_string());
     TAREFAS.lock().unwrap().push(Tarefa { id, janela: janela.clone(), acao, c: c.clone(), quantos: 0, total: 0, comeco: Instant::now(), espera: None });
     // Conta quanto falta enquanto ela existir.
-    thread::spawn(move || while TAREFAS.lock().unwrap().iter().any(|t| t.id == id) { thread::sleep(Duration::from_millis(150)); todas("obras", andamento()) });
+    thread::spawn(move || while TAREFAS.lock().unwrap().iter().any(|t| t.id == id) { thread::sleep(Duration::from_millis(150)); { todas("obras", andamento()); na_ilha() } });
     thread::spawn(move || {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(id, &c)));
+        let durou = TAREFAS.lock().unwrap().iter().find(|t| t.id == id).map_or(0, |t| t.comeco.elapsed().as_millis());
         TAREFAS.lock().unwrap().retain(|t| t.id != id);
         let mut fim = r.unwrap_or_else(|_| Fim { quantas_falhas: 1, falhas: vec![Falha::nova(Path::new(""), "Algo deu errado no meio. O que já tinha sido feito continua feito.")], ..Default::default() });
         (fim.id, fim.acao, fim.cancelada) = (id, acao, c.cancelada.load(Relaxed));
@@ -71,6 +89,8 @@ fn comecar(janela: &str, acao: &'static str, f: impl FnOnce(u32, &Controle) -> F
         fim.falhas.truncate(40);
         if !fim.negado && !fim.sem_lixeira { PEDIDOS.lock().unwrap().get_or_insert_default().remove(&id); }
         todas("obras", andamento());
+        na_ilha();
+        if durou > DEMORA && !fim.cancelada && quer_ilha() && !a_vista() { mandar("ilha", "obra-ilha-fim", Acabou { acao, feitos: c.feitos.load(Relaxed) as usize, falhas: fim.quantas_falhas }) }
         mandar(&janela, "obra-fim", fim);
     });
     id
