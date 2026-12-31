@@ -6,8 +6,12 @@ import { config, mudar, type App } from "../config";
 import { opcoesEnergia, type Acao } from "../energia";
 import Icone, { type NomeIcone } from "../Icone.vue";
 import IconeApp from "../IconeApp.vue";
-import { configAbrir, energiaMudar, fecharJanela, iniciarAgir, iniciarApps, iniciarArquivos, iniciarLer, iniciarPronto, mostrarJanela, ouvir, perfilLer, dockFixados, type Perfil, type Recente } from "../ponte";
+import { brilhoLer, brilhoMudar, configAbrir, configAbrirEm, acervoAbrir, energiaMudar, luzMudar, micMudar, painelAlternar, planoMudar, pulsoAbrir, somMudar, fecharJanela, iniciarAgir, iniciarApps, iniciarArquivos, iniciarLer, iniciarPronto, mostrarJanela, ouvir, perfilLer, dockFixados, type Perfil, type Recente } from "../ponte";
+import { secoes } from "../configuracoes/nomes";
+import { lerCotacao } from "../moedas";
+import { conhecerTemas, temas } from "../temas";
 import { porLetra, procurar } from "./busca";
+import { fazer, lerMoeda, type Cotacao, type Pronto } from "./fazer";
 import { paginas } from "./paginas";
 
 const raiz = ref<HTMLElement>(), campo = ref<HTMLInputElement>(), rolo = ref<HTMLElement>(), grade = ref<HTMLElement>();
@@ -31,7 +35,7 @@ onMounted(async () => {
     void ler().catch(() => {}); void lerApps().catch((e) => (erro.value = `Não li os apps: ${e}`));
     await nextTick(); await mostrarJanela(); focar();
   });
-  await Promise.allSettled([ler(), lerApps(), perfilLer().then((p) => (perfil.value = p))]);
+  await Promise.allSettled([ler(), lerApps(), conhecerTemas(), perfilLer().then((p) => (perfil.value = p))]);
   void iniciarPronto();
 });
 onBeforeUnmount(() => { removeEventListener("focus", focar); clearTimeout(espera); });
@@ -42,6 +46,34 @@ function desligar(a: Acao) { void energiaMudar(a); void fecharJanela(); }
 interface Achado { chave: string; nome: string; sobre?: string; app?: string; icone?: NomeIcone; abrir: () => void; menu?: App }
 const arquivos = ref<Recente[]>([]);
 let espera = 0, pedido = 0;
+const cotacao = ref<Cotacao | null>(null), certeza = ref("");
+watch(texto, (t) => { certeza.value = ""; if (config.value.iniciar.fazer && config.value.iniciar.moedas && lerMoeda(t)) void lerCotacao().then((c) => (cotacao.value = c)); });
+const feitos = computed(() => (config.value.iniciar.fazer && texto.value.trim() ? fazer(texto.value, { cotacao: config.value.iniciar.moedas ? cotacao.value : null, temas: Object.entries(temas.value).map(([id, x]) => ({ id, nome: x.nome })), secoes }) : { certas: [], outras: [] }));
+async function cumprir(p: Pronto) {
+  // O que fecha os programas pede uma segunda vez.
+  if (p.confirma && certeza.value !== p.chave) { certeza.value = p.chave; return; }
+  try {
+    const o = p.ordem;
+    if (p.copia) await navigator.clipboard.writeText(p.copia);
+    if (o) switch (o.faz) {
+      case "energia": await energiaMudar(o.valor); break;
+      case "plano": await planoMudar(o.qual, o.valor); if (o.qual === "desligar" && o.valor === "nao") await planoMudar("suspender", "nao"); break;
+      case "volume": await somMudar({ volume: o.valor, mudo: false }); break;
+      case "brilho": await Promise.all((await brilhoLer()).map((m) => brilhoMudar(m.id, o.valor))); break;
+      case "mudo": await somMudar({ mudo: o.valor }); break;
+      case "luz": await luzMudar(o.valor); break;
+      case "microfone": await micMudar(!o.valor); break;
+      case "silencio": await mudar({ ilha: { silencio: o.valor } }); break;
+      case "tema": await mudar({ tema: o.valor }); break;
+      case "config": await configAbrirEm(o.valor); break;
+      case "painel": await painelAlternar(o.valor); break;
+      case "pulso": await pulsoAbrir(); break;
+      case "acervo": await acervoAbrir(); break;
+    }
+    void fecharJanela();
+  } catch (e) { erro.value = `Não deu: ${e}`; }
+}
+const emAchado = (p: Pronto): Achado => ({ chave: p.chave, nome: certeza.value === p.chave ? `${p.nome}? Enter de novo` : p.nome, sobre: p.sobre, icone: p.icone, abrir: () => void cumprir(p) });
 watch(texto, (t) => {
   clearTimeout(espera); menu.value = null; if (rolo.value) rolo.value.scrollTop = 0;
   const este = ++pedido;
@@ -52,7 +84,9 @@ const grupos = computed<{ nome: string; itens: Achado[] }[]>(() => {
   const t = texto.value.trim();
   if (!t) return [];
   const v = [
+    { nome: "Resposta", itens: feitos.value.certas.map(emAchado) },
     { nome: "Apps", itens: procurar(apps.value, t, (a) => [a.nome], 5).map((a): Achado => ({ chave: a.id, nome: a.nome, app: a.id, menu: a, abrir: () => agir("abrir", a.id) })) },
+    { nome: "No Vitral", itens: feitos.value.outras.map(emAchado) },
     { nome: "Configurações", itens: procurar(paginas, t, (p) => [p.nome, p.extra], 3).map((p): Achado => ({ chave: p.alvo, nome: p.nome, icone: "engrenagem", abrir: () => agir("pagina", p.alvo) })) },
     { nome: "Arquivos", itens: arquivos.value.map((a): Achado => ({ chave: a.id, nome: a.nome, sobre: a.sobre, app: a.id, menu: { id: a.id, nome: a.nome }, abrir: () => agir("abrir", a.id) })) },
     { nome: "Continuar em", itens: [{ chave: "web", nome: `Pesquisar “${t}” na internet`, icone: "busca", abrir: () => agir("web", t) }, { chave: "explorador", nome: config.value.indice.ligado ? `Ver tudo com “${t}” no Acervo` : `Procurar “${t}” no Explorador`, icone: "painel", abrir: () => agir("arquivos", t) }] as Achado[] },

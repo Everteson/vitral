@@ -1,7 +1,7 @@
 {
   "name": "vitral",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.9.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,7 +10,9 @@
     "app": "tauri dev",
     "exe": "tauri build --no-bundle",
     "instalador": "tauri build",
-    "temas": "node scripts/conferir-tema.mjs"
+    "temas": "node scripts/conferir-tema.mjs",
+    "busca": "node scripts/conferir-busca.mjs",
+    "widgets": "node scripts/conferir-widgets.mjs"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^6.0.0",

@@ -5,6 +5,7 @@ import "@fontsource/vt323/latin-400.css";
 import "./temas/base.css";
 import "./temas/vidro.css";
 import "./temas/pixel.css";
+import "./temas/camaleao.css";
 import Acervo from "./acervo/Acervo.vue";
 import Alternar from "./alternar/Alternar.vue";
 import Agenda from "./agenda/Agenda.vue";
@@ -27,9 +28,10 @@ import Notas from "./notas/Notas.vue";
 import Pulso from "./pulso/Pulso.vue";
 import Rapido from "./rapido/Rapido.vue";
 import Topo from "./topo/Topo.vue";
+import Widgets from "./widgets/Widgets.vue";
 import { iniciarConfig } from "./config";
 
 await iniciarConfig();
 const telas: Record<string, Component> = { "#area": Area, "#energia": Energia, "#energia-baixo": Energia, "#acervo": Acervo, "#pulso": Pulso, "#config": Configuracoes, "#menu": MenuBandeja, "#agenda": Agenda, "#agenda-baixo": Agenda, "#avisos": Agenda, "#rapido": Rapido, "#rapido-baixo": Rapido, "#topo": Topo, "#dock": Dock, "#iniciar": Iniciar, "#copiados": Copiados, "#captura": Captura, "#gravacao": Gravacao, "#mixer": Mixer, "#mixer-baixo": Mixer, "#encaixe": Encaixe, "#arrumar": Arrumar, "#editor": Editor, "#alternar": Alternar, "#notas": Notas, "#dash": Dash };
 // "#dock-2" em diante são os das outras telas.
-createApp(telas[location.hash] ?? (location.hash.startsWith("#dock-") ? Dock : Ilha)).mount("#app");
+createApp(telas[location.hash] ?? (location.hash.startsWith("#dock-") ? Dock : location.hash.startsWith("#widgets") ? Widgets : Ilha)).mount("#app");

@@ -70,7 +70,7 @@
     <td valign="top">
       <img src="docs/icons/dashboard.svg" width="28" alt=""><br>
       <b>Dashboard</b><br>
-      <code>Win</code> + <code>W</code>: apps, clima, som, brilho, player, uso do PC, links e as próximas notas numa tela só.
+      <code>Win</code> + <code>W</code>: apps, clima, som, brilho, player, uso do PC, links e as próximas notas numa tela só. E <b>widgets na área de trabalho</b>: relógio, clima, música, PC, notas, calendário e atalhos, em três tamanhos, onde você soltar.
     </td>
     <td valign="top">
       <img src="docs/icons/painel.svg" width="28" alt=""><br>
@@ -109,7 +109,7 @@
     <td valign="top">
       <img src="docs/icons/temas.svg" width="28" alt=""><br>
       <b>Temas que são só uma pasta</b><br>
-      Vidro, Pixel, Frieren, Matte, Terminal de campanha e Neon da chuva. Tema novo é um <code>tema.json</code> e um <code>tema.css</code>, sem compilar: salvou, a tela muda. Os ícones dos apps podem seguir as cores, virar pixel art no tema de pixel, ou ser trocados um por um no dock.
+      Vidro, Pixel, Frieren, Matte, Terminal de campanha, Neon da chuva e <b>Camaleão</b>, que pega as cores do papel de parede. Tema novo é um <code>tema.json</code> e um <code>tema.css</code>, sem compilar: salvou, a tela muda. Os ícones dos apps podem seguir as cores, virar pixel art no tema de pixel, ou ser trocados um por um no dock.
     </td>
   </tr>
   <tr>
@@ -290,6 +290,7 @@ O navegador embutido é um processo à parte e pode ser derrubado por programa q
 
 - O Vitral não tem servidor, conta nem telemetria. Preferências, notas e temas ficam em `%APPDATA%\dev.vitral.app`.
 - Saem do PC só a coordenada arredondada (~1 km) pro **Open-Meteo**, pra previsão, e pro **OpenStreetMap**, pro nome da cidade, se a localização for automática. Também sai o texto digitado na busca de cidade.
+- Três vezes por dia o Vitral pergunta ao **GitHub** se saiu versão nova, e só baixa quando você manda. Quando alguém procura por dinheiro no Iniciar, a lista de cotações vem da **[Frankfurter](https://frankfurter.dev)**, com os números do Banco Central Europeu: o valor procurado não sai do PC. Os dois se desligam nas configurações.
 - Um arquivo aberto de dentro de um ZIP, RAR ou 7z vira uma cópia em `%TEMP%\Vitral`, apagada na próxima vez que o Vitral abre. A senha de um compactado fica só na memória.
 - Os **copiados** ficam em `%APPDATA%\dev.vitral.app\copiados`, cifrados para o seu usuário do Windows (DPAPI). Dá pra apagar tudo, dizer por quantos dias guardar e quais apps ignorar.
 - A **lista de arquivos** da busca tem só nomes, fica em `%LOCALAPPDATA%\dev.vitral.app\indice` e não sai do PC.

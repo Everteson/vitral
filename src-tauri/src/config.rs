@@ -10,7 +10,7 @@ pub struct Config {
     pub tema: String,
     /// Ícones dos apps: "originais", "estilo" (pixel art no tema pixel) ou "tema" (nas cores dele).
     pub icones: String,
-    pub ilha: Ilha, pub avisos: Avisos, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub som: Som, pub janela: Janela,
+    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub som: Som, pub janela: Janela,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -36,6 +36,43 @@ pub struct Ilha {
 pub struct Avisos {
     /// Junta as do mesmo app, com a quantidade.
     pub agrupar: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub struct Atualizar {
+    /// Pergunta ao GitHub se saiu versão nova, e conta na ilha.
+    pub avisar: bool,
+    /// A última que a ilha já contou.
+    pub vista: String,
+}
+
+/// Os widgets da área de trabalho. Sem nenhum na lista, nada é aberto.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub struct Widgets {
+    pub ligado: bool,
+    /// Não saem do lugar quando a pessoa arrasta.
+    pub travados: bool,
+    pub lista: Vec<Widget>,
+}
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub struct Widget {
+    pub id: String,
+    /// "relogio", "clima", "musica", "pc", "notas", "calendario" ou "atalhos".
+    pub tipo: String,
+    /// A principal é a zero.
+    pub tela: usize,
+    /// O canto dele no espaço livre da tela, em pixels do CSS.
+    pub x: f64,
+    pub y: f64,
+    /// "p", "m" ou "g".
+    pub tam: String,
+    /// O relógio pode ser de "ponteiros".
+    pub estilo: String,
+    /// Os dos atalhos. `None` mostra os do dashboard.
+    pub apps: Option<Vec<crate::apps::App>>,
 }
 
 /// Barra de cima.
@@ -90,6 +127,10 @@ pub struct Iniciar {
     pub recentes: bool,
     /// Procura também nos arquivos.
     pub arquivos: bool,
+    /// Faz contas, converte medidas e cumpre ordens, como "desligar em 1h".
+    pub fazer: bool,
+    /// Busca a cotação na internet quando a pessoa procura por dinheiro.
+    pub moedas: bool,
     /// `None` é quem ainda não escolheu e vê os fixados do Iniciar do Windows.
     pub apps: Option<Vec<crate::apps::App>>,
 }
@@ -322,12 +363,15 @@ pub struct Windows {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Cidade { pub nome: String, pub regiao: String, pub lat: f64, pub lon: f64 }
 
-impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), ilha: Ilha::default(), avisos: Avisos::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), som: Som::default(), janela: Janela::default() } } }
+impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), som: Som::default(), janela: Janela::default() } } }
 impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false, volume: true, copias: true } } }
+impl Default for Widgets { fn default() -> Self { Self { ligado: true, travados: false, lista: vec![] } } }
+impl Default for Widget { fn default() -> Self { Self { id: String::new(), tipo: "relogio".into(), tela: 0, x: 40.0, y: 40.0, tam: "p".into(), estilo: String::new(), apps: None } } }
+impl Default for Atualizar { fn default() -> Self { Self { avisar: true, vista: String::new() } } }
 impl Default for Avisos { fn default() -> Self { Self { agrupar: true } } }
 impl Default for Topo { fn default() -> Self { Self { ligada: true, fixa: false } } }
 impl Default for Dock { fn default() -> Self { Self { ligado: true, modo: "desviar".into(), reservar: false, todas: true, previa: true, lado: "baixo".into(), alinhar: "centro".into(), apps: None } } }
-impl Default for Iniciar { fn default() -> Self { Self { ligado: true, tecla: true, recentes: true, arquivos: true, apps: None } } }
+impl Default for Iniciar { fn default() -> Self { Self { ligado: true, tecla: true, recentes: true, arquivos: true, fazer: true, moedas: true, apps: None } } }
 impl Default for Bandeja { fn default() -> Self { Self { ligada: true, hora: true, escondidos: vec![], ordem: vec![] } } }
 impl Default for Windows { fn default() -> Self { Self { barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, atalhos: false, alt_tab: true, menu_area: true, letras: String::new(), foco_antes: None, silenciamos: None } } }
 impl Default for Acervo { fn default() -> Self { Self { no_lugar: false, tomar: true, saltar: true, ocultos: false, finais: true, vista: "lista".into(), painel: false, tamanhos: false, largura: 1080.0, altura: 680.0 } } }

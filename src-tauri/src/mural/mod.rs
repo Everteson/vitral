@@ -4,7 +4,7 @@ pub mod galeria;
 pub mod riva;
 mod opcoes;
 mod pagina;
-mod tocador;
+pub mod tocador;
 
 use std::{path::PathBuf, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc, Mutex}, thread, time::{Duration, Instant}};
 use serde::Serialize;
@@ -86,6 +86,8 @@ pub fn mural_estado() -> Estado {
 }
 #[tauri::command(async)]
 pub fn mural_galeria(app: AppHandle) -> galeria::Galeria { galeria::ler(&app.state::<Guardada>().ler().mural.pastas) }
+/// A imagem que representa um papel de parede: a do autor, ou o próprio vídeo.
+pub fn miniatura_de(arquivo: &str) -> String { let r = pagina::raiz(std::path::Path::new(arquivo)); da_pasta(arquivo)["preview"].as_str().filter(|n| !n.is_empty() && !n.contains("..")).map(|n| r.join(n)).filter(|p| p.is_file()).map_or_else(|| arquivo.into(), |p| p.to_string_lossy().into_owned()) }
 fn da_pasta(arquivo: &str) -> serde_json::Value { opcoes::projeto(pagina::raiz(std::path::Path::new(arquivo))) }
 #[tauri::command(async)]
 pub fn mural_opcoes(app: AppHandle, arquivo: String) -> Vec<opcoes::Opcao> { opcoes::listar(&da_pasta(&arquivo), app.state::<Guardada>().ler().mural.opcoes.get(&arquivo).unwrap_or(&Default::default())) }

@@ -55,6 +55,17 @@ fn placa(v: &[(String, f64)]) -> (f32, HashMap<u32, f32>, Vec<(String, f32)>) {
     (motores.values().fold(0.0, |a: f64, b| a.max(*b)).min(100.0) as f32, por_pid, tipos)
 }
 
+/// Só a placa de vídeo, de 0 a 1, e os graus dela: para o widget. Quem deixa de perguntar solta o contador na próxima vez.
+pub fn placa_agora() -> Option<(f32, Option<f32>)> {
+    static C: Mutex<Option<(Instant, Contas)>> = Mutex::new(None);
+    let mut c = C.lock().unwrap();
+    if c.as_ref().is_none_or(|(q, _)| q.elapsed().as_secs() > 20) { *c = Some((Instant::now(), Contas::abrir(&["\\GPU Engine(*)\\Utilization Percentage"])?)); std::thread::sleep(std::time::Duration::from_millis(150)) }
+    let (quando, contas) = c.as_mut()?; *quando = Instant::now(); contas.colher();
+    let v = contas.ler(0); if v.is_empty() { return None }
+    let graus = nvidia().and_then(|n| { let mut g = 0u32; (unsafe { (n.graus)(n.placa, 0, &mut g) } == 0).then_some(g as f32) });
+    Some((placa(&v).0 / 100.0, graus))
+}
+
 // ---------- NVIDIA ----------
 /// A biblioteca que vem com o driver da NVIDIA. Só lê, e é a única temperatura que se consegue sem administrador.
 struct Nvidia { biblioteca: HMODULE, placa: *mut c_void, graus: Dois, watts: Um, memoria: Um64, nome: String }

@@ -51,6 +51,8 @@ O que já existe e o que vem depois.
 **6. Menu Iniciar** (tecla `Win`)
 - [x] Fixados (começa com os do Iniciar do Windows), recentes e todos os apps por letra
 - [x] Busca em apps, páginas das configurações e arquivos do índice do Windows, com teclado
+- [x] Busca que responde e faz: contas, medidas, moedas e ordens como "desligar em 1h". `npm run busca` confere
+- [x] Atualizar com um clique, com o instalador conferido pela conta que o GitHub publica
 - [x] Botão direito: fixar no Iniciar ou no dock, abrir como administrador, abrir o local do arquivo
 - [x] Tecla `Win` sozinha, `Win + S`, `Win + Q` e os botões do dock; as outras combinações continuam do Windows
 - [x] Alt + Tab próprio: miniaturas ao vivo, Shift e setas, mouse, `Esc` cancela, e toque rápido troca sem mostrar nada
@@ -59,6 +61,7 @@ O que já existe e o que vem depois.
 
 **8. Temas**
 - [x] Pasta de temas, sem compilar, com a tela mudando ao salvar
+- [x] Camaleão: o vidro nas cores do papel de parede
 - [x] Guia para pessoas e agentes: `TEMAS.md`. `npm run temas` confere os exemplos e o próprio guia
 - [x] Ícones dos apps nas cores do tema, medindo o contraste de cada um
 - [x] Exemplos em `exemplos/temas/`: Matte, Frieren, Terminal de campanha e Neon da chuva
@@ -95,6 +98,8 @@ Cada parte liga e desliga sozinha.
 - [x] Mural: páginas da web, sem internet até a pessoa liberar, e as opções que o autor deixou em cada papel de parede
 - [x] Mural: cenas em 3D, com luz, sombra, reflexo, neblina e passeio de câmera; vídeo dentro de cena, cliques e atalhos
 - [x] Mural: cenas até cinco vezes mais leves na placa de vídeo. `cargo run --release --features medir --example gasto` mostra onde vai o tempo de cada uma
+- [x] Mural: efeito com máscara só desenha onde a máscara está pintada ([`retalho.rs`](../src-tauri/cena/src/retalho.rs)), e trocar de papel de parede não deixa mais o próximo pesado. Nas 107 cenas de prova, 246 ms por quadro viraram 93
+- [x] Widgets na área de trabalho: sete, em três tamanhos, por tela, atrás das janelas. Cobertos, param de trabalhar
 - [x] Mural: cor, encaixe, inverter, velocidade e volume de cada papel de parede
 - [x] Mural: luz volumétrica de ponto e de cone, e cenas com centenas de camadas mais leves
 - [x] Mural: bonecos com os efeitos no lugar em que o autor pintou, coisas penduradas nos ossos, texto com contorno e zoom da câmera

@@ -76,7 +76,7 @@ pub fn desembrulhar(b: &[u8]) -> Result<Nivel> {
 
 /// Na placa de vídeo, pronta para usar.
 #[derive(Clone)]
-pub struct Textura { pub vistas: Vec<ID3D11ShaderResourceView>, /** O tamanho de cada folha: a última de uma animação costuma ser menor. */ pub medidas: Vec<[f32; 2]>, pub l: f32, pub a: f32, pub il: f32, pub ia: f32, pub formato: u32, pub quadros: Vec<Quadro>, /** Repete fora da beirada? */ pub repete: bool, pub lisa: bool, /** Quais canais de uma máscara foram pintados, um bit para cada. */ pub partes: u32, pub filme: Option<std::rc::Rc<crate::filme::Filme>> }
+pub struct Textura { pub vistas: Vec<ID3D11ShaderResourceView>, /** O tamanho de cada folha: a última de uma animação costuma ser menor. */ pub medidas: Vec<[f32; 2]>, pub l: f32, pub a: f32, pub il: f32, pub ia: f32, pub formato: u32, pub quadros: Vec<Quadro>, /** Repete fora da beirada? */ pub repete: bool, pub lisa: bool, /** Quais canais de uma máscara foram pintados, um bit para cada. */ pub partes: u32, /** Só nas máscaras: onde o vermelho não é zero, e onde a direção não é a de ficar parado. */ pub mascara: Option<std::rc::Rc<[crate::retalho::Retalho; 2]>>, pub filme: Option<std::rc::Rc<crate::filme::Filme>> }
 impl Textura {
     pub fn subir(d: &ID3D11Device, c: &ID3D11DeviceContext, t: &Bruta) -> Result<Self> {
         let (f, bloco, passo) = match t.formato { 4 => (DXGI_FORMAT_BC3_UNORM, true, 16), 6 => (DXGI_FORMAT_BC2_UNORM, true, 16), 7 => (DXGI_FORMAT_BC1_UNORM, true, 8), 8 => (DXGI_FORMAT_R8G8_UNORM, false, 2), 9 => (DXGI_FORMAT_R8_UNORM, false, 1), 10 => (DXGI_FORMAT_R16G16_FLOAT, false, 4), 11 => (DXGI_FORMAT_R16_FLOAT, false, 2), 12 => (DXGI_FORMAT_BC7_UNORM, true, 16), _ => (DXGI_FORMAT_R8G8B8A8_UNORM, false, 4) };
@@ -102,14 +102,22 @@ impl Textura {
         }
         // Embrulhada, o tamanho de verdade é o da imagem que saiu.
         let (l, a) = (t.imagens[0][0].l as f32, t.imagens[0][0].a as f32);
-        Ok(Self { vistas, medidas: t.imagens.iter().map(|i| [i[0].l.max(1) as f32, i[0].a.max(1) as f32]).collect(), l: l.max(1.0), a: a.max(1.0), il: (t.il.max(1) as f32).min(l), ia: (t.ia.max(1) as f32).min(a), formato: t.formato, quadros: t.quadros.clone(), repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0, partes: t.marcas >> 20 & 0xF, filme: None })
+        Ok(Self { vistas, medidas: t.imagens.iter().map(|i| [i[0].l.max(1) as f32, i[0].a.max(1) as f32]).collect(), l: l.max(1.0), a: a.max(1.0), il: (t.il.max(1) as f32).min(l), ia: (t.ia.max(1) as f32).min(a), formato: t.formato, quadros: t.quadros.clone(), repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0, partes: t.marcas >> 20 & 0xF, mascara: None, filme: None })
+    }
+    /// Só as sem compressão contam: nas outras, um ponto vazio pode não ser zero.
+    pub fn mascarar(&mut self, t: &Bruta) {
+        let passo = match t.formato { 0 => 4, 8 => 2, 9 => 1, _ => return };
+        if t.video || !t.quadros.is_empty() { return }
+        let (n, area) = (&t.imagens[0][0], (self.il as usize, self.ia as usize));
+        let faz = |f: fn(&[u8]) -> bool| crate::retalho::Retalho::da_mascara(&n.dados, n.l as usize, passo, area, f);
+        self.mascara = Some(std::rc::Rc::new([faz(|p| p[0] != 0), if passo > 1 { faz(|p| p[0] != 127 || p[1] != 127) } else { crate::retalho::Retalho::TUDO }]));
     }
     /// Um vídeo guardado dentro de uma textura.
     pub fn filmar(d: &ID3D11Device, t: &Bruta) -> Result<Self> {
         let i = &t.imagens[0][0]; let (l, a) = (t.il.clamp(1, 8192), t.ia.clamp(1, 8192));
         let f = std::rc::Rc::new(crate::filme::Filme::abrir(d, &i.dados, l, a)?);
         let (l, a) = (l as f32, a as f32);
-        Ok(Self { vistas: vec![f.vista.clone()], medidas: vec![[l, a]], l, a, il: l, ia: a, formato: 0, quadros: vec![], repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0, partes: t.marcas >> 20 & 0xF, filme: Some(f) })
+        Ok(Self { vistas: vec![f.vista.clone()], medidas: vec![[l, a]], l, a, il: l, ia: a, formato: 0, quadros: vec![], repete: t.marcas & 2 == 0, lisa: t.marcas & 1 == 0, partes: t.marcas >> 20 & 0xF, mascara: None, filme: Some(f) })
     }
     /// Uma imagem comum: PNG, JPG, o que o Windows abrir.
     pub fn de_imagem(d: &ID3D11Device, c: &ID3D11DeviceContext, b: &[u8]) -> Result<Self> { let n = desembrulhar(b)?; Self::subir(d, c, &Bruta { formato: 0, marcas: 2, l: n.l, a: n.a, il: n.l, ia: n.a, imagens: vec![vec![n]], quadros: vec![], video: false }) }

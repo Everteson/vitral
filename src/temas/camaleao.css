@@ -1,0 +1,20 @@
+/* As cores vêm do papel de parede: `src-tauri/src/camaleao.rs` monta, e `index.ts` põe em --cam-*. O resto é o vidro. */
+[data-tema="camaleao"] {
+  --texto: var(--cam-texto, #fff);
+  --texto-2: var(--cam-texto2, #ffffffd6);
+  --apagado: color-mix(in srgb, var(--cam-destaque, #fff) 32%, transparent);
+  --botao: color-mix(in srgb, var(--cam-destaque, #fff) 11%, transparent);
+  --botao-foco: color-mix(in srgb, var(--cam-destaque, #fff) 24%, transparent);
+  --campo: color-mix(in srgb, var(--cam-destaque, #fff) 9%, transparent);
+  --separador: color-mix(in srgb, var(--cam-destaque, #fff) 18%, transparent);
+  --apagado-texto: color-mix(in srgb, var(--cam-texto2, #fff) 52%, transparent);
+  --ligado: var(--cam-destaque, #fff);
+  --no-ligado: var(--cam-no-destaque, #2a2140);
+  --placa: linear-gradient(165deg, color-mix(in srgb, var(--cam-alta, #1d172a) 38%, transparent), color-mix(in srgb, var(--cam-baixa, #120e1c) 30%, transparent));
+  --placa-cheia: linear-gradient(165deg, color-mix(in srgb, var(--cam-alta, #1d172a) 66%, transparent), color-mix(in srgb, var(--cam-baixa, #120e1c) 70%, transparent));
+  --placa-media: linear-gradient(165deg, color-mix(in srgb, var(--cam-alta, #1d172a) 50%, transparent), color-mix(in srgb, var(--cam-baixa, #120e1c) 54%, transparent));
+  --menu-fundo: color-mix(in srgb, var(--cam-alta, #2c2638) 95%, transparent);
+  --icone-escuro: var(--cam-icone-escuro, #4a4460);
+  --icone-claro: var(--cam-icone-claro, #fff);
+  --placa-fio: linear-gradient(135deg, color-mix(in srgb, var(--cam-destaque, #fff) 80%, transparent), color-mix(in srgb, var(--cam-destaque, #fff) 26%, transparent) 30%, color-mix(in srgb, var(--cam-segunda, #fff) 18%, transparent) 62%, color-mix(in srgb, var(--cam-segunda, #fff) 65%, transparent));
+}

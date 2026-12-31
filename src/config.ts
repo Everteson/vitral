@@ -11,6 +11,8 @@ export interface PedacoDeTela { corte: "" | "v" | "h"; em: number; partes: Pedac
 export interface Divisao { nome: string; parte: PedacoDeTela }
 /** Os ajustes de um papel de parede. Porcentagens, e o matiz em graus. Encaixe vazio segue o "Encher a tela". */
 export interface Ajuste { brilho: number; contraste: number; saturacao: number; matiz: number; encaixe: "" | "cobrir" | "ajustar" | "esticar" | "centralizar" | "livre"; inverter: boolean; zoom: number; x: number; y: number; velocidade: number; volume: number }
+/** Um widget da área de trabalho. O canto dele é no espaço livre da tela, em pixels do CSS. */
+export interface Widget { id: string; tipo: string; tela: number; x: number; y: number; tam: "p" | "m" | "g"; estilo: string; /** Os dos atalhos. Nulo mostra os do dashboard. */ apps: App[] | null }
 export interface Config {
   tema: string;
   ilha: { retratil: boolean; avisarTroca: boolean; recados: boolean; silencio: boolean; volume: boolean; copias: boolean };
@@ -19,7 +21,9 @@ export interface Config {
   dock: { ligado: boolean; modo: "desviar" | "ocultar" | "fixo"; reservar: boolean; todas: boolean; previa: boolean; lado: "baixo" | "esquerda" | "direita"; alinhar: "inicio" | "centro" | "fim"; apps: App[] | null };
   icones: "originais" | "estilo" | "tema";
   avisos: { agrupar: boolean };
-  iniciar: { ligado: boolean; tecla: boolean; recentes: boolean; arquivos: boolean; apps: App[] | null };
+  atualizar: { avisar: boolean; vista: string };
+  widgets: { ligado: boolean; travados: boolean; lista: Widget[] };
+  iniciar: { ligado: boolean; tecla: boolean; recentes: boolean; arquivos: boolean; fazer: boolean; moedas: boolean; apps: App[] | null };
   bandeja: { ligada: boolean; hora: boolean; escondidos: string[]; ordem: string[] };
   clima: { usarWindows: boolean; cidade: Cidade | null };
   windows: { barra: boolean; atalhos: boolean; altTab: boolean; menuArea: boolean; barraTarefas: "mostrar" | "ocultar" | "esconder" };
@@ -42,7 +46,7 @@ export interface Config {
 }
 export type Parte = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] };
 
-export const padrao: Config = { som: { icone: true, atalhos: false, escondidos: [], modos: [], protegidos: [], abaixar: { ligado: false, nivel: 0.3, oque: "musica" }, regras: { ligado: false, voltar: true, lista: [] } }, encaixe: { ligado: false, arrastar: true, tecla: true, maximizar: true, lembrar: false, vao: 8, divisoes: [], telas: [] }, indice: { ligado: false }, pulso: { tecla: false, historico: false, dias: 30, passo: 1, colunas: [], sensores: false }, mural: { ligado: false, telas: [], pastas: [], pausar: "janela", quadros: 30, encher: true, som: false, volume: 0.3, internet: false, ajustes: {} }, captura: { ligada: false, tecla: true, print: true, salvar: true, editar: false, gravar: true, som: true, mic: false, quadros: 30 }, copiados: { ligado: false, tecla: true, imagens: true, dias: 30, ignorar: [] }, acervo: { noLugar: false, tomar: true, saltar: true, ocultos: false, finais: true, vista: "lista", painel: false, tamanhos: false }, tema: "vidro", icones: "estilo", ilha: { retratil: true, avisarTroca: true, recados: true, silencio: false, volume: true, copias: true }, topo: { ligada: true, fixa: false }, dock: { ligado: true, modo: "desviar", reservar: false, todas: true, previa: true, lado: "baixo", alinhar: "centro", apps: null }, bandeja: { ligada: true, hora: true, escondidos: [], ordem: [] }, avisos: { agrupar: true }, iniciar: { ligado: true, tecla: true, recentes: true, arquivos: true, apps: null }, clima: { usarWindows: true, cidade: null }, windows: { barra: true, atalhos: false, altTab: true, menuArea: true, barraTarefas: "mostrar" }, dash: { nome: "", apps: null, links: null } };
+export const padrao: Config = { som: { icone: true, atalhos: false, escondidos: [], modos: [], protegidos: [], abaixar: { ligado: false, nivel: 0.3, oque: "musica" }, regras: { ligado: false, voltar: true, lista: [] } }, encaixe: { ligado: false, arrastar: true, tecla: true, maximizar: true, lembrar: false, vao: 8, divisoes: [], telas: [] }, indice: { ligado: false }, pulso: { tecla: false, historico: false, dias: 30, passo: 1, colunas: [], sensores: false }, mural: { ligado: false, telas: [], pastas: [], pausar: "janela", quadros: 30, encher: true, som: false, volume: 0.3, internet: false, ajustes: {} }, captura: { ligada: false, tecla: true, print: true, salvar: true, editar: false, gravar: true, som: true, mic: false, quadros: 30 }, copiados: { ligado: false, tecla: true, imagens: true, dias: 30, ignorar: [] }, acervo: { noLugar: false, tomar: true, saltar: true, ocultos: false, finais: true, vista: "lista", painel: false, tamanhos: false }, tema: "vidro", icones: "estilo", ilha: { retratil: true, avisarTroca: true, recados: true, silencio: false, volume: true, copias: true }, topo: { ligada: true, fixa: false }, dock: { ligado: true, modo: "desviar", reservar: false, todas: true, previa: true, lado: "baixo", alinhar: "centro", apps: null }, bandeja: { ligada: true, hora: true, escondidos: [], ordem: [] }, avisos: { agrupar: true }, atualizar: { avisar: true, vista: "" }, widgets: { ligado: true, travados: false, lista: [] }, iniciar: { ligado: true, tecla: true, recentes: true, arquivos: true, fazer: true, moedas: true, apps: null }, clima: { usarWindows: true, cidade: null }, windows: { barra: true, atalhos: false, altTab: true, menuArea: true, barraTarefas: "mostrar" }, dash: { nome: "", apps: null, links: null } };
 export const config = ref<Config>(padrao);
 
 async function receber(c: Config) { config.value = c; await aplicarTema(c.tema); }

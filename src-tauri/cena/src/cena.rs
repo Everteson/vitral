@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashMap}, path::{Path, PathBuf}, rc::Rc};
 use serde_json::{json, Value};
 use windows::{core::*, Win32::Graphics::{Direct3D::*, Direct3D11::*, Dxgi::{Common::*, IDXGIDevice}}};
-use crate::{boneco::{self, Boneco}, mundo::{self, Malha, P3}, pacote::Fonte, particulas::*, roteiro::{Campo, Roteiros, Um}, shader::{self, Combos, Fontes, Pronto, Valor}, texto::{Forma, Letra}, textura::{self, Textura}, valor::*};
+use crate::{boneco::{self, Boneco}, mundo::{self, Malha, P3}, pacote::Fonte, particulas::*, retalho::{em_pixels, Retalho}, roteiro::{Campo, Roteiros, Um}, shader::{self, Combos, Fontes, Pronto, Valor}, texto::{Forma, Letra}, textura::{self, Textura}, valor::*};
 
 #[derive(Clone)]
 struct Alvo { t: ID3D11Texture2D, rtv: ID3D11RenderTargetView, srv: ID3D11ShaderResourceView, l: u32, a: u32 }
@@ -14,7 +14,7 @@ enum Mistura { Tapa, Normal, Soma, /** Texto que ainda vai passar por efeito: o 
 fn mistura(t: &str) -> Mistura { match t { "translucent" => Mistura::Normal, "additive" => Mistura::Soma, _ => Mistura::Tapa } }
 
 struct Etapas { /** Só para medir o gasto. */ #[cfg(feature = "medir")] nome: String, /** Desenha a malha de um modelo. */ modelo: bool, /** Faz conta com as luzes. */ acesa: bool, p: Pronto, vs: ID3D11VertexShader, ps: ID3D11PixelShader, forma: Option<ID3D11InputLayout>, bv: Option<ID3D11Buffer>, bp: Option<ID3D11Buffer>, /** Um bit para cada textura que ele lê de verdade. Muitos declaram a tela inteira e não olham para ela. */ olha: u32 }
-struct Passe { e: Rc<Etapas>, valores: HashMap<String, Vivo>, /** Como o autor chama cada valor, e como o shader chama. */ apelidos: Rc<Vec<(String, String)>>, le: [Option<Le>; 10], alvo: Option<usize>, mistura: Mistura, /** Olha quem está na frente, e fica na frente dos próximos. Só no 3D. */ fundo: (bool, bool), /** Não desenha o lado de dentro. */ corta: bool, /** É só pôr a imagem na tela, sem conta de cor entre as duas. */ simples: bool }
+struct Passe { e: Rc<Etapas>, /** O que ele muda na imagem. Nada é não saber: pode ser tudo. */ mexe: Option<Rc<[Retalho; 2]>>, /** Em que textura está a máscara, e qual dos dois vale. */ rumo: (usize, usize), valores: HashMap<String, Vivo>, /** Como o autor chama cada valor, e como o shader chama. */ apelidos: Rc<Vec<(String, String)>>, le: [Option<Le>; 10], alvo: Option<usize>, mistura: Mistura, /** Olha quem está na frente, e fica na frente dos próximos. Só no 3D. */ fundo: (bool, bool), /** Não desenha o lado de dentro. */ corta: bool, /** É só pôr a imagem na tela, sem conta de cor entre as duas. */ simples: bool }
 enum Comando { Passe(Passe), Copia { de: Option<usize>, para: usize }, Troca(usize, usize) }
 struct Efeito { nome: String, arquivo: String, visivel: Value, /** Um roteiro que mostra e esconde. */ manda: Option<Rc<Mandado>>, folhas: Vec<Alvo>, passos: Vec<Comando> }
 enum Tipo { Imagem { base: Passe, fim: Option<Passe>, efeitos: Vec<Efeito>, /** Vão e volta entre os passes. */ par: Option<[Alvo; 2]>, copia_tela: bool }, Particulas { s: Box<Sistema>, passes: Vec<Option<Passe>> }, Modelo { partes: Vec<(Passe, Rc<Pecas>, usize)>, /** Um por pedaço, só quando os ossos se mexem. */ dobras: Vec<Option<mundo::Dobra>>, sombra: bool, reflete: bool }, Nada }
@@ -31,7 +31,9 @@ struct Luz { camada: usize, tipo: u8, /** Só nas de cone: por fora e por dentro
 /// O que a cena em 3D tem a mais.
 struct Mundo { camera: Option<usize>, olhar: M4, abertura: f32, perto: f32, longe: f32, luzes: Vec<Luz>, ambiente: [Vec<f32>; 2], prof: ID3D11DepthStencilView, /** O facho das luzes que acendem o ar: o shader, a profundidade para ler, e as lâmpadas deste quadro. */ facho: Option<(crate::facho::Facho, ID3D11ShaderResourceView)>, lampadas: Vec<crate::facho::Lampada>, estados: [ID3D11DepthStencilState; 4], corta: ID3D11RasterizerState, folha: Option<Folha3>, /** Para o que se vê de lado, como um anel ou um chão, não borrar. */ finas: [ID3D11SamplerState; 2], /** As luzes deste quadro, prontas para o shader. */ prontas: [Vec<f32>; 7], estampa: Option<(Rc<Textura>, M4)>, /** As mesmas, como os shaders antigos pedem: onde estão, e cor com raio. */ antigas: [Vec<f32>; 3], tres: bool, /** O autor deixa pôr os vazados em ordem de distância? */ separa: bool, passeio: mundo::Passeio, /** Quanto falta para a câmera terminar de trocar de lugar. */ apagada: f32, apaga: Option<Passe>, neblina: [Vec<f32>; 4], espelho: Option<(Alvo, ID3D11DepthStencilView)>, direita: P3, cima: P3, frente: P3 }
 struct Folha3 { prof: ID3D11DepthStencilView, vista: ID3D11ShaderResourceView, estado: ID3D11DepthStencilState, corte: ID3D11RasterizerState, compara: ID3D11SamplerState, passe: Rc<Etapas>, lado: u32 }
-struct Camada { id: i64, pai: Option<i64>, nome: String, origem: Vivo, escala: Vivo, giro: Vivo, cor: Vivo, alfa: Vivo, brilho: Vivo, visivel: bool, usada: bool, fundo: [f32; 2], tam: [f32; 2], desvio: [f32; 2], tela_toda: bool, /** O mouse esbarra nela, e para nela. */ solida: bool, barra: bool, texto: Option<Texto>, boneco: Option<Boneco>, /** O lugar do boneco da mãe em que ela se pendura. */ apoio: Option<String>, tipo: Tipo, /** O quadro em que um roteiro a deixou. */ parado: Option<usize>, /** Qual do par ficou com o resultado. */ pronto: usize, /** De que números e texturas saiu o desenho de base que está no par. Zero é não saber, ou já ter algo por cima. */ base: u64 }
+struct Camada { id: i64, pai: Option<i64>, nome: String, origem: Vivo, escala: Vivo, giro: Vivo, cor: Vivo, alfa: Vivo, brilho: Vivo, visivel: bool, usada: bool, fundo: [f32; 2], tam: [f32; 2], desvio: [f32; 2], tela_toda: bool, /** O mouse esbarra nela, e para nela. */ solida: bool, barra: bool, texto: Option<Texto>, boneco: Option<Boneco>, /** O lugar do boneco da mãe em que ela se pendura. */ apoio: Option<String>, tipo: Tipo, /** O quadro em que um roteiro a deixou. */ parado: Option<usize>, /** Qual do par ficou com o resultado. */ pronto: usize, /** De que números e texturas saiu o desenho de base que está no par. Zero é não saber. */ base: u64, /** Onde cada um do par já não é o desenho de base. */ fora: [Retalho; 2] }
+/// Serve para não refazer o desenho de base quando ele sairia igual.
+struct Receita { conta: u64, /** Ninguém desenhou por cima do que está lá. */ inteira: bool, igual: bool }
 struct Texto { letra: Letra, forma: Forma, alto: i8, agora: String }
 struct Brilho { a: [Alvo; 3], passes: [Passe; 4] }
 
@@ -39,9 +41,9 @@ struct Brilho { a: [Alvo; 3], passes: [Passe; 4] }
 #[derive(Clone, Default)]
 pub struct Agora { pub dt: f32, /** De 0 a 1, do canto de cima à esquerda. */ pub mouse: [f32; 2], /** Graves primeiro, esquerda e direita, 64 cada. */ pub som: Vec<f32> }
 
-pub struct Cena { /** A conta do último desenho de base, para saber se o de agora sai igual. Nada quando não interessa. */ receita: Option<u64>,
+pub struct Cena { /** Nada quando não interessa. */ receita: Option<Receita>,
     d: ID3D11Device, c: ID3D11DeviceContext, camadas: Vec<Camada>, tela: Alvo, copia: Alvo, l: u32, a: u32, vista: M4, fundo: [f32; 4], paralaxe: Option<(f32, f32, f32)>, /** Tamanho da cena inteira, mesmo o que fica fora da tela. */ inteira: [f32; 2], /** Velocidade, força e aspereza do tremor. */ treme: Option<[f32; 3]>, capas: [Option<Rc<Textura>>; 2], parado: Option<usize>, mouse: [f32; 2], cru: [f32; 2], /** O que os efeitos de água sentem: agora e no quadro de antes. */ agua: [[f32; 2]; 2], /** Quem é desenhado primeiro. */ ordem: Vec<usize>, /** A mesma vista, com profundidade: é a das partículas que voam. */ vista_funda: M4, olho: [f32; 3], brilho: Option<Brilho>, tempo: f32, dt: f32, som: Vec<f32>,
-    quadra: ID3D11Buffer, pontos: Option<(ID3D11Buffer, usize)>, indices: Option<(ID3D11Buffer, usize)>, mistura: [ID3D11BlendState; 4], amostra: [ID3D11SamplerState; 4], corte: ID3D11RasterizerState, preta: Rc<Textura>,
+    quadra: ID3D11Buffer, /** Os vértices de tudo, em fila: quanto cabe, e até onde já foi usado. */ pontos: Option<(ID3D11Buffer, usize, usize)>, indices: Option<(ID3D11Buffer, usize, usize)>, mistura: [ID3D11BlendState; 4], amostra: [ID3D11SamplerState; 4], corte: ID3D11RasterizerState, preta: Rc<Textura>,
     /** O que não deu para fazer, para contar a quem usa. */ pub avisos: Vec<String>, pub sons: Vec<Som>, roteiros: Option<Roteiros>, /** Quanto os roteiros custam, o tempo que eles ainda não viram, e se estão no passo econômico. */ folego: (f32, f32, bool), apertado: bool, mandados: Vec<Rc<Mandado>>, ouve: bool, musica: bool, /** Segundos nos roteiros e no quadro inteiro, somados. */ pub gasto: [f32; 2], pais: Vec<Option<usize>>, filmes: Vec<Rc<crate::filme::Filme>>, /** Algum roteiro mexe nos vídeos? */ dirige: bool, /** Atalhos que a pessoa clicou, pelo nome da opção. */ pub abrir_atalhos: Vec<String>, /** Mistura, fundo e corte emprestados do passe final. */ por_cima: Option<(Mistura, (bool, bool), bool)>, /** A camada da vez é de pixels grandes, que não se borram? */ dura: bool, /** Onde os roteiros guardam recordes e afins, e quando foi salvo. */ memoria: Option<PathBuf>, salvou: std::time::Instant, /** Só tocam quando um roteiro manda. */ pub sons_calados: Vec<Som>, /** Sons que os roteiros mandaram tocar ou parar, pela camada do som. */ pub toques: Vec<(usize, bool)>, botao: bool, escutam: Vec<usize>, oficina: Option<Box<Oficina>>, /** Dos modelos, só os pedaços cheios ou só os vazados. */ so_cheios: Option<bool>, mundo: Option<Mundo>, /** A tela com as versões reduzidas, feita quando alguém pede. */ mole: Option<(ID3D11Texture2D, ID3D11ShaderResourceView)>,
 }
 #[derive(Clone, Debug)]
@@ -82,6 +84,13 @@ unsafe fn buffer(d: &ID3D11Device, n: usize, tipo: D3D11_BIND_FLAG, dados: Optio
     d.CreateBuffer(&D3D11_BUFFER_DESC { ByteWidth: n as u32, Usage: if dados.is_some() { D3D11_USAGE_DEFAULT } else { D3D11_USAGE_DYNAMIC }, BindFlags: tipo.0 as u32, CPUAccessFlags: if dados.is_some() { 0 } else { D3D11_CPU_ACCESS_WRITE.0 as u32 }, ..Default::default() }, dados.map(|x| D3D11_SUBRESOURCE_DATA { pSysMem: x.as_ptr() as _, ..Default::default() }).as_ref().map(|x| x as *const _), Some(&mut b))?;
     Ok(b.unwrap())
 }
+/// Escreve depois do que já está lá, e diz onde. Só quando enche é que pede um pacote novo.
+unsafe fn na_fila<T: Copy>(c: &ID3D11DeviceContext, (b, cabe, usado): &mut (ID3D11Buffer, usize, usize), v: &[T]) -> Result<usize> {
+    let novo = *usado == 0 || *usado + v.len() > *cabe; let de = if novo { 0 } else { *usado };
+    let mut m = D3D11_MAPPED_SUBRESOURCE::default(); c.Map(&*b, 0, if novo { D3D11_MAP_WRITE_DISCARD } else { D3D11_MAP_WRITE_NO_OVERWRITE }, 0, Some(&mut m))?;
+    std::ptr::copy_nonoverlapping(v.as_ptr(), (m.pData as *mut T).add(de), v.len()); c.Unmap(&*b, 0);
+    *usado = de + v.len(); Ok(de)
+}
 /// Um vértice serve para tudo: lugar, textura, cor e o que é das partículas.
 const PASSO: usize = 18;
 type Vertice = [f32; PASSO];
@@ -115,7 +124,7 @@ impl Obra<'_> {
     fn textura(&mut self, nome: &str) -> Option<Rc<Textura>> {
         if let Some(t) = self.texturas.get(nome) { return t.clone() }
         let t = self.f.ler(&format!("materials/{nome}.tex")).and_then(|b| textura::abrir(&b)).and_then(|b| {
-            let t = if b.video { Textura::filmar(self.d, &b) } else { Textura::subir(self.d, self.c, &b) };
+            let t = if b.video { Textura::filmar(self.d, &b) } else { Textura::subir(self.d, self.c, &b).map(|mut t| { if nome.contains("masks/") { t.mascarar(&b) } t }) };
             if let Ok(Some(f)) = t.as_ref().map(|t| t.filme.clone()) { self.filmes.push(f) }
             t.map_err(|e| self.avisos.push(format!("{nome}: {}", e.message()))).ok()
         }).map(Rc::new);
@@ -183,7 +192,9 @@ impl Obra<'_> {
             if let Some(v) = acha(extra).or_else(|| acha(m)) { valores.insert(a.nome.clone(), Vivo::novo(&v, self.opcoes, &p)); } else if !p.is_empty() { valores.insert(a.nome.clone(), Vivo::fixo(&p)); }
         }
         let apelidos = Rc::new(t.anotadas.iter().filter(|a| !a.tipo.starts_with("sampler")).flat_map(|a| [&a.material, &a.rotulo].into_iter().filter(|n| !n.is_empty()).map(|n| (n.to_lowercase(), a.nome.clone()))).collect());
-        Ok(Passe { e: self.etapas(nome, combos)?, valores, apelidos, simples: false, le, alvo: None, mistura: mistura(m["blending"].as_str().unwrap_or("normal")), fundo: (m["depthtest"].as_str().map_or(modelo, |x| x == "enabled"), m["depthwrite"].as_str().map_or(modelo, |x| x == "enabled")), corta: modelo && m["cullmode"].as_str() != Some("nocull") })
+        let onde = crate::retalho::quem_manda(nome, &t.frag, |c| combos.get(c) == Some(&1));
+        let mexe = onde.and_then(|(i, _)| match &le[i] { Some(Le::Fixa(t)) => t.mascara.clone(), _ => None });
+        Ok(Passe { mexe, rumo: onde.unwrap_or_default(), e: self.etapas(nome, combos)?, valores, apelidos, simples: false, le, alvo: None, mistura: mistura(m["blending"].as_str().unwrap_or("normal")), fundo: (m["depthtest"].as_str().map_or(modelo, |x| x == "enabled"), m["depthwrite"].as_str().map_or(modelo, |x| x == "enabled")), corta: modelo && m["cullmode"].as_str() != Some("nocull") })
     }
     fn material(&self, nome: &str) -> std::result::Result<Vec<Value>, String> { self.f.json(nome).and_then(|m| m["passes"].as_array().cloned()).filter(|p| !p.is_empty()).ok_or(format!("falta o material {nome}")) }
     fn efeito(&mut self, e: &Value, l: u32, a: u32, eu: i64) -> std::result::Result<Efeito, String> {
@@ -385,7 +396,7 @@ impl Cena {
     }
     fn vazia(j: &Value, id: i64, opcoes: &Value) -> Camada {
         let v = |c: &str, p: &[f32]| Vivo::novo(&j[c], opcoes, p);
-        Camada { id, pai: j["parent"].as_i64(), nome: j["name"].as_str().unwrap_or_default().into(), origem: v("origin", &[0.0; 3]), escala: v("scale", &[1.0; 3]), giro: v("angles", &[0.0; 3]), cor: v("color", &[1.0; 3]), alfa: v("alpha", &[1.0]), brilho: v("brightness", &[1.0]), visivel: sim(&resolver(&j["visible"], opcoes), true) || j.get("visible").is_none(), usada: false, fundo: { let p = numeros(&resolver(&j["parallaxDepth"], opcoes)); [p.first().copied().unwrap_or(1.0), p.get(1).or(p.first()).copied().unwrap_or(1.0)] }, tam: [0.0; 2], desvio: [0.0; 2], tela_toda: false, solida: sim(&resolver(&j["solid"], opcoes), true) || j.get("solid").is_none(), barra: sim(&j["disablepropagation"], false), texto: None, boneco: None, apoio: j["attachment"].as_str().filter(|a| !a.is_empty()).map(Into::into), tipo: Tipo::Nada, pronto: 0, base: 0, parado: None }
+        Camada { id, pai: j["parent"].as_i64(), nome: j["name"].as_str().unwrap_or_default().into(), origem: v("origin", &[0.0; 3]), escala: v("scale", &[1.0; 3]), giro: v("angles", &[0.0; 3]), cor: v("color", &[1.0; 3]), alfa: v("alpha", &[1.0]), brilho: v("brightness", &[1.0]), visivel: sim(&resolver(&j["visible"], opcoes), true) || j.get("visible").is_none(), usada: false, fundo: { let p = numeros(&resolver(&j["parallaxDepth"], opcoes)); [p.first().copied().unwrap_or(1.0), p.get(1).or(p.first()).copied().unwrap_or(1.0)] }, tam: [0.0; 2], desvio: [0.0; 2], tela_toda: false, solida: sim(&resolver(&j["solid"], opcoes), true) || j.get("solid").is_none(), barra: sim(&j["disablepropagation"], false), texto: None, boneco: None, apoio: j["attachment"].as_str().filter(|a| !a.is_empty()).map(Into::into), tipo: Tipo::Nada, pronto: 0, base: 0, fora: [Retalho::NADA, Retalho::TUDO], parado: None }
     }
     fn imagem(o: &mut Obra, q: &mut Camada, j: &Value, nome: &str, cena: [f32; 2], tela: [u32; 2], por_ponto: f32) -> std::result::Result<(), String> {
         let m = o.f.json(nome).ok_or(format!("falta {nome}"))?;
@@ -754,12 +765,12 @@ impl Cena {
                 let uv = match &base.le[0] { Some(Le::Fixa(t)) if t.quadros.is_empty() => [t.il / t.l, t.ia / t.a], _ => [1.0, 1.0] };
                 // Boneco: os efeitos são feitos no desenho parado, onde o autor pintou as máscaras, e só no fim ele se dobra.
                 let plano = malha.is_some() && !*copia_tela;
-                let mut pronto = q.pronto; let mut trocadas = vec![]; let mut direto = false; let mut feita = q.base;
+                let mut pronto = q.pronto; let mut trocadas = vec![]; let mut direto = false; let (mut feita, mut fora) = (q.base, q.fora);
                 if let (Some(par), Some(_)) = (par, fim) {
                     // Já feita antes, por ser usada por outra.
                     if so_rascunho || !q.usada {
-                        feita = 0;
                         let v = Volta { fundo: false, mvp: if *copia_tela { mvp } else { UM }, modelo, cor, antes: None, antes_tam: [1.0; 2], folhas: &[], alvo: (&par[0].rtv, par[0].l, par[0].a), var: Default::default(), mvp_de_verdade: mvp };
+                        let mut refeita = None;
                         if *copia_tela { let cor1 = [1.0; 4]; self.passe(cs, base, &inteira([1.0; 2]), &Volta { cor: cor1, ..v })? } else if let (Some((ps, ix)), false) = (&malha, plano) { self.limpar(&par[0]); self.malha(cs, base, ps, ix, &Volta { mvp: escalar(2.0 / l.max(1.0), 2.0 / a.max(1.0), 1.0), ..v })? } else if base.e.acesa {
                             // Com luz, os cantos vão no lugar deles no mundo, e outra matriz os leva para a folha.
                             self.passe(cs, base, &inteira(uv), &Volta { mvp: vezes(&mover(-d[0] * l, -d[1] * a, 0.0), &escalar(2.0 / l.max(1.0), 2.0 / a.max(1.0), 1.0)), ..v })?
@@ -767,10 +778,14 @@ impl Cena {
                             // Uma imagem parada sai sempre igual: se ninguém desenhou por cima dela, fica a do quadro anterior.
                             let fixa = q.texto.is_none() && base.mistura == Mistura::Tapa && base.le.iter().enumerate().filter(|(i, _)| base.e.olha >> i & 1 == 1).all(|(_, l)| match l { Some(Le::Fixa(t)) => t.filme.is_none(), Some(Le::Preta) | None => true, _ => false });
                             if q.texto.is_some() { self.limpar(&par[0]) }
-                            if fixa { self.receita = Some(q.base) }
-                            let r = self.passe(cs, base, &folha(uv), &v); feita = self.receita.take().unwrap_or(0); r?
+                            if fixa { self.receita = Some(Receita { conta: q.base, inteira: fora[0].vazio(), igual: false }) }
+                            let r = self.passe_em(cs, base, &folha(uv), &v, if fixa { &fora[0] } else { &Retalho::TUDO }); refeita = self.receita.take(); r?
                         }
                         pronto = 0;
+                        let igual = refeita.as_ref().is_some_and(|r| r.igual);
+                        feita = refeita.map_or(0, |r| r.conta); fora = [Retalho::NADA, if igual { fora[1] } else { Retalho::TUDO }];
+                        // Onde os dois do par não são iguais agora.
+                        let mut difere = fora[1];
                         // O último efeito desenha direto na tela, na resolução dela: passar por mais uma folha borraria.
                         let ultimo = efeitos.iter().enumerate().rfind(|(_, e)| e.ligado()).map(|(k, e)| (k, e.passos.len().wrapping_sub(1))).filter(|_| !q.usada && !plano && visivel && !so_rascunho && fim.as_ref().is_some_and(|f| f.simples) && (!*copia_tela || cor == [1.0; 4]));
                         let ef = efeitos.iter().enumerate().filter(|(_, e)| e.ligado());
@@ -779,6 +794,8 @@ impl Cena {
                             // O que se acabou de fazer vira o ponto de partida do próximo quadro.
                             Comando::Troca(x, y) => folhas.swap(*x, *y),
                             Comando::Passe(p) => {
+                                // Máscara muito maior do que a folha é lida pelas cópias menores dela, que se espalham.
+                                let mexe = p.mexe.as_ref().filter(|_| p.alvo.is_none() && p.mistura == Mistura::Tapa && matches!(p.le[0], Some(Le::Antes)) && matches!(&p.le[p.rumo.0], Some(Le::Fixa(t)) if t.il <= par[0].l as f32 * 2.0 && t.ia <= par[0].a as f32 * 2.0)).map_or(Retalho::TUDO, |m| m[p.rumo.1]);
                                 let (al, vira) = match p.alvo { Some(k) => (&folhas[k], false), None => (&par[1 - pronto], true) };
                                 // Quem usa a matriz mexe nos cantos contando em pixels da imagem; os outros já vêm no tamanho da folha.
                                 let mede = !q.tela_toda && p.e.p.vs.valores.iter().any(|v| v.nome == "g_ModelViewProjectionMatrix");
@@ -790,8 +807,14 @@ impl Cena {
                                     continue
                                 }
                                 let (cantos, m, emvp) = if mede { (quadra([-l / 2.0, -a / 2.0, l / 2.0, a / 2.0], [1.0; 2]), escalar(2.0 / l.max(1.0), 2.0 / a.max(1.0), 1.0), mvp) } else { (folha([1.0; 2]), UM, if q.tela_toda { mvp } else { vezes(&escalar(l / 2.0, a / 2.0, 1.0), &mvp) }) };
-                                self.passe(cs, p, &cantos, &Volta { fundo: false, mvp: m, modelo, cor, antes: Some(&par[pronto].srv), antes_tam: [par[pronto].l as f32, par[pronto].a as f32], folhas: &folhas, alvo: (&al.rtv, al.l, al.a), var: Default::default(), mvp_de_verdade: emvp })?;
-                                if vira { pronto = 1 - pronto; if pronto == 0 { feita = 0 } }
+                                if vira {
+                                    if mexe.vazio() { continue }
+                                    let falta = difere.menos(&mexe);
+                                    for f in falta.faixas() { let [x, y, x2, y2] = em_pixels(&f, al.l, al.a); if x2 > x && y2 > y { unsafe { self.c.CopySubresourceRegion(&al.t, 0, x, y, 0, &par[pronto].t, 0, Some(&D3D11_BOX { left: x, top: y, front: 0, right: x2, bottom: y2, back: 1 })) } } }
+                                    difere = mexe; fora[1 - pronto] = fora[pronto].mais(&mexe);
+                                }
+                                self.passe_em(cs, p, &cantos, &Volta { fundo: false, mvp: m, modelo, cor, antes: Some(&par[pronto].srv), antes_tam: [par[pronto].l as f32, par[pronto].a as f32], folhas: &folhas, alvo: (&al.rtv, al.l, al.a), var: Default::default(), mvp_de_verdade: emvp }, &mexe)?;
+                                if vira { pronto = 1 - pronto }
                             }
                         } } if e.passos.iter().any(|p| matches!(p, Comando::Troca(..))) { trocadas.push((k, folhas)) } }
                     }
@@ -800,7 +823,7 @@ impl Cena {
                     let v = Volta { fundo: false, mvp, modelo, cor, antes: None, antes_tam: [1.0; 2], folhas: &[], alvo: no_fim, var: Default::default(), mvp_de_verdade: mvp };
                     if let Some((ps, ix)) = &malha { self.malha(cs, base, ps, ix, &v)? } else { self.passe(cs, base, &inteira(uv), &v)? }
                 }
-                cs[i].pronto = pronto; cs[i].base = feita;
+                cs[i].pronto = pronto; cs[i].base = feita; cs[i].fora = fora;
                 if let Tipo::Imagem { efeitos, .. } = &mut cs[i].tipo { for (k, f) in trocadas { efeitos[k].folhas = f } }
                 Ok(())
             }
@@ -863,18 +886,9 @@ impl Cena {
     fn malha(&mut self, cs: &[Camada], p: &Passe, ps: &[Vertice], ix: &[u32], v: &Volta) -> Result<()> {
         if ix.is_empty() { return Ok(()) }
         unsafe {
-            if self.pontos.as_ref().is_none_or(|b| b.1 < ps.len()) { let n = (ps.len() * 3 / 2).max(1024); self.pontos = Some((buffer(&self.d, n * PASSO * 4, D3D11_BIND_VERTEX_BUFFER, None)?, n)) }
-            if self.indices.as_ref().is_none_or(|b| b.1 < ix.len()) { let n = (ix.len() * 3 / 2).max(1536); self.indices = Some((buffer(&self.d, n * 4, D3D11_BIND_INDEX_BUFFER, None)?, n)) }
-            let (pb, ib) = (self.pontos.as_ref().unwrap().0.clone(), self.indices.as_ref().unwrap().0.clone());
-            self.encher(&pb, std::slice::from_raw_parts(ps.as_ptr() as _, ps.len() * PASSO * 4))?;
-            self.encher(&ib, std::slice::from_raw_parts(ix.as_ptr() as _, ix.len() * 4))?;
             self.preparar(cs, p, v)?;
-            self.c.IASetVertexBuffers(0, 1, Some(&Some(pb)), Some(&(PASSO as u32 * 4)), Some(&0));
-            self.c.IASetIndexBuffer(&ib, DXGI_FORMAT_R32_UINT, 0);
-            self.c.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            self.c.DrawIndexed(ix.len() as u32, 0, 0);
+            self.tracar(ps, ix)?;
             #[cfg(feature = "medir")] crate::medir::marca(&self.c, || format!("malha {} {}x{}", p.e.nome, v.alvo.1, v.alvo.2));
-            self.c.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
         }
         Ok(())
     }
@@ -896,6 +910,37 @@ impl Cena {
             self.c.Draw(4, 0);
             #[cfg(feature = "medir")] crate::medir::marca(&self.c, || format!("{} {}x{}", p.e.nome, g.alvo.1, g.alvo.2));
         }
+        Ok(())
+    }
+    /// Só nas células pedidas. O desenho de base, se mudou, vai inteiro.
+    fn passe_em(&mut self, cs: &[Camada], p: &Passe, v: &[Vertice; 4], g: &Volta, so: &Retalho) -> Result<()> {
+        if *so == Retalho::TUDO { return self.passe(cs, p, v, g) }
+        unsafe {
+            if !self.preparar(cs, p, g)? { return Ok(()) }
+            let so = if self.receita.as_ref().is_some_and(|r| !r.igual) { &Retalho::TUDO } else { so };
+            let (mut ps, mut ix): (Vec<Vertice>, Vec<u32>) = (vec![], vec![]);
+            for f in so.faixas() {
+                let q = em_pixels(&f, g.alvo.1, g.alvo.2); let b = ps.len() as u32;
+                for (x, y) in [(q[0], q[1]), (q[2], q[1]), (q[0], q[3]), (q[2], q[3])] { let (x, y) = (x as f32 / g.alvo.1 as f32, y as f32 / g.alvo.2 as f32); ps.push(std::array::from_fn(|k| v[0][k] + (v[1][k] - v[0][k]) * x + (v[2][k] - v[0][k]) * y)) }
+                ix.extend([b, b + 1, b + 2, b + 2, b + 1, b + 3]);
+            }
+            self.tracar(&ps, &ix)?;
+            #[cfg(feature = "medir")] crate::medir::marca(&self.c, || format!("{} {}x{} em parte", p.e.nome, g.alvo.1, g.alvo.2));
+        }
+        Ok(())
+    }
+    /// Os triângulos entram na fila, depois dos que a placa ainda pode estar lendo. Pedir um pacote novo a cada desenho custava até 1 ms.
+    unsafe fn tracar(&mut self, ps: &[Vertice], ix: &[u32]) -> Result<()> {
+        if ix.is_empty() { return Ok(()) }
+        if self.pontos.as_ref().is_none_or(|b| b.1 < ps.len()) { let n = (ps.len() * 2).max(16384); self.pontos = Some((buffer(&self.d, n * PASSO * 4, D3D11_BIND_VERTEX_BUFFER, None)?, n, 0)) }
+        if self.indices.as_ref().is_none_or(|b| b.1 < ix.len()) { let n = (ix.len() * 2).max(24576); self.indices = Some((buffer(&self.d, n * 4, D3D11_BIND_INDEX_BUFFER, None)?, n, 0)) }
+        let (p, i) = (self.pontos.as_mut().unwrap(), self.indices.as_mut().unwrap());
+        let (dp, di) = (na_fila(&self.c, p, ps)?, na_fila(&self.c, i, ix)?);
+        self.c.IASetVertexBuffers(0, 1, Some(&Some(p.0.clone())), Some(&(PASSO as u32 * 4)), Some(&0));
+        self.c.IASetIndexBuffer(&i.0, DXGI_FORMAT_R32_UINT, 0);
+        self.c.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        self.c.DrawIndexed(ix.len() as u32, di as u32, dp as i32);
+        self.c.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
         Ok(())
     }
     /// Deixa a placa pronta para desenhar. `false` quando o que ia sair já está lá, igual.
@@ -931,12 +976,13 @@ impl Cena {
             for v in &e.valores { let x = self.valor(&v.nome, p, g, &medidas, &quadro); por_no_lugar(&mut d, v, &x) }
             d
         });
-        if let Some(antes) = self.receita {
+        if let Some(antes) = &self.receita {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             numeros.iter().for_each(|d| floats(d).hash(&mut h)); vistas.iter().flatten().for_each(|v| v.as_raw().hash(&mut h));
-            let nova = h.finish().max(1); self.receita = Some(nova);
-            if nova == antes { return Ok(false) }
+            let nova = h.finish().max(1); let (igual, inteira) = (nova == antes.conta, antes.inteira);
+            self.receita = Some(Receita { conta: nova, inteira, igual });
+            if igual && inteira { return Ok(false) }
         }
         // Solta o que ia ser lido antes de escrever nele.
         c.PSSetShaderResources(0, Some(&[const { None }; 10]));

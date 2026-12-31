@@ -108,9 +108,9 @@ mod testes {
     use std::process::{Child, Command, Stdio};
     /// Um processo nosso, para mexer sem encostar em nenhum da pessoa.
     fn cobaia() -> (Child, u32, i64) {
-        let c = Command::new("powershell").args(["-NoProfile", "-Command", "$p = Start-Process ping -ArgumentList '-n 30 127.0.0.1' -PassThru -WindowStyle Hidden; Start-Sleep 30"]).stdout(Stdio::null()).spawn().unwrap();
+        let c = Command::new("powershell").args(["-NoProfile", "-Command", "$p = Start-Process ping -ArgumentList '-n 60 127.0.0.1' -PassThru -WindowStyle Hidden; Start-Sleep 60"]).stdout(Stdio::null()).spawn().unwrap();
         let id = c.id();
-        for _ in 0..60 { std::thread::sleep(std::time::Duration::from_millis(100)); if processos::todos().iter().any(|p| p.pai == id && p.nome.eq_ignore_ascii_case("ping.exe")) { break } }
+        for _ in 0..300 { std::thread::sleep(std::time::Duration::from_millis(100)); if processos::todos().iter().any(|p| p.pai == id && p.nome.eq_ignore_ascii_case("ping.exe")) { break } }
         let criado = processos::todos().iter().find(|p| p.pid == id).unwrap().criado;
         (c, id, criado)
     }

@@ -169,7 +169,7 @@ pub unsafe fn rodar(p: &Pedido, k: &Controle) -> Result<()> {
         if !mostrou && comeco.elapsed() > Duration::from_secs(20) { return Err(falha("Esta página não abriu a tempo.")) }
         if olhou.elapsed() > Duration::from_millis(500) {
             olhou = Instant::now();
-            let agora = mostrou && (a_toa() || p.pausar != "nunca" && tampada(p, p.pausar == "cheia"));
+            let agora = mostrou && (a_toa() || p.pausar != "nunca" && tampada(p.area, p.util, p.pausar == "cheia"));
             if agora != parado { parado = agora; k.parado.store(parado, Relaxed); g.pausar(parado); if ouve { crate::onda::ligar(&nome.0, !parado) } }
         }
         if mostrou { if let Some(o) = k.opcoes.lock().unwrap().take() { g.mudar(raiz(&p.arquivo), &o) } }

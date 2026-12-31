@@ -44,7 +44,7 @@ fn nome_de_pasta(nome: &str) -> String {
 pub fn criar(raiz: &Path, nome: &str, base: &str, ficha: &serde_json::Value) -> io::Result<String> {
     let modelo = if base == "pixel" { include_str!("../../src/temas/pixel.css") } else { include_str!("../../src/temas/vidro.css") };
     let limpo = nome_de_pasta(nome);
-    let id = (1..).map(|n| if n == 1 { limpo.clone() } else { format!("{limpo}-{n}") }).find(|i| !matches!(i.as_str(), "vidro" | "pixel") && !raiz.join(i).exists()).unwrap();
+    let id = (1..).map(|n| if n == 1 { limpo.clone() } else { format!("{limpo}-{n}") }).find(|i| !matches!(i.as_str(), "vidro" | "pixel" | crate::camaleao::NOME) && !raiz.join(i).exists()).unwrap();
     let p = raiz.join(&id);
     fs::create_dir_all(&p)?;
     guia(raiz)?;

@@ -40,6 +40,8 @@ jobs:
         run: |
           npm run build
           npm run temas
+          npm run busca
+          npm run widgets
 
       # O índice de pesquisa do Windows não roda na máquina do GitHub.
       - name: Testes

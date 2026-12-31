@@ -27,7 +27,7 @@ fn main() -> Result<()> { unsafe {
             for w in h.windows(2) { let e = junto.entry(w[1].0.clone()).or_default(); e.0 += 1; e.1 += (w[1].1 - w[0].1) as f64 / x.Frequency as f64 * 1000.0 }
             total += (h.last().unwrap().1 - h[0].1) as f64 / x.Frequency as f64 * 1000.0; quadros += 1;
         }
-        let n = quadros.max(1) as f64; println!("{id} {l}x{a}: placa {:.2} ms, processador {:.2} ms", total / n, cpu / 60.0 * 1000.0);
+        let n = quadros.max(1) as f64; println!("{id} {l}x{a}: placa {:.2} ms, processador {:.2} ms, roteiros {:.2} ms", total / n, cpu / 60.0 * 1000.0, s.gasto[0] / 150.0 * 1000.0);
         if std::env::var("CURTO").is_err() { let mut j: Vec<_> = junto.into_iter().collect(); j.sort_by(|a, b| b.1.1.total_cmp(&a.1.1)); for (k, (q, t)) in j.into_iter().take(80) { println!("   {:6.3} ms  {:4.1}x  {k}", t / n, q as f64 / n) } }
         drop(s); c.ClearState(); c.Flush();
     }

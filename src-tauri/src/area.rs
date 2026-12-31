@@ -20,6 +20,7 @@ struct Mostra { linhas: Vec<Linha>, /** Onde o mouse está, na janela, em pixels
 /// O nosso lugar na lista: não são números do Windows.
 const PAPEL: u32 = 0x1_0001;
 const DO_WINDOWS: u32 = 0x1_0002;
+const WIDGETS: u32 = 0x1_0003;
 
 // ---------- a janela ----------
 static ABERTO: AtomicBool = AtomicBool::new(false);
@@ -132,6 +133,7 @@ fn arrumar(todas: Vec<Linha>, verbos: &HashMap<String, String>, mais: &str) -> V
         else { l.icone = icone_do_registro(&v).unwrap_or_else(|| if v.is_empty() { String::new() } else { "app".into() }); resto.push(l) }
     }
     tela.insert(0, Linha { id: PAPEL, nome: "Papel de parede".into(), icone: "filmadora".into(), ..Default::default() });
+    tela.insert(1, Linha { id: WIDGETS, nome: "Widgets".into(), icone: "painel".into(), ..Default::default() });
     resto.push(Linha { id: DO_WINDOWS, nome: "Menu do Windows".into(), icone: "janelas".into(), separa: !resto.is_empty(), ..Default::default() });
     let mais = vec![Linha { nome: mais.into(), icone: "reticencias".into(), sub: resto, ..Default::default() }];
     editar.extend(novo); terminal.extend(mais);
@@ -190,6 +192,7 @@ fn atender(app: AppHandle, p: POINT) {
     unsafe { match qual {
         0 => {}
         PAPEL => crate::abrir_config_em(&app, "mural"),
+        WIDGETS => crate::abrir_config_em(&app, "widgets"),
         DO_WINDOWS => { let (p, l) = (p, icones()); if let Some((d, l)) = l { let _ = SetForegroundWindow(GetAncestor(d, GA_ROOT)); let _ = PostMessageW(Some(d), WM_CONTEXTMENU, WPARAM(l.0 as usize), LPARAM(((p.y as i16 as u16 as u32) << 16 | p.x as i16 as u16 as u32) as i32 as isize)); } }
         id => {
             let d = icones().map(|x| x.0).unwrap_or_default();
@@ -202,7 +205,7 @@ fn atender(app: AppHandle, p: POINT) {
     } }
 }
 /// Quem desenha os ícones: a vista e a lista dentro dela.
-unsafe fn icones() -> Option<(HWND, HWND)> {
+pub unsafe fn icones() -> Option<(HWND, HWND)> {
     unsafe extern "system" fn uma(h: HWND, l: LPARAM) -> BOOL { if let Ok(d) = FindWindowExW(Some(h), None, w!("SHELLDLL_DefView"), None) { if !d.is_invalid() { *(l.0 as *mut isize) = d.0 as isize; return FALSE } } TRUE }
     let mut d = 0isize; let _ = EnumWindows(Some(uma), LPARAM(&mut d as *mut _ as isize));
     let d = HWND(d as _); if d.is_invalid() { return None }
@@ -285,9 +288,9 @@ mod testes {
         let v: HashMap<String, String> = [("Pasta", "NewFolder"), ("Texto", ".txt"), ("Tela", "Display"), ("Git", "git_gui")].map(|(a, b)| (a.into(), b.into())).into();
         let todas = vec![Linha { sub: vec![Linha { marca: "ponto", ..l(1, "Médios", false) }], ..l(0, "Exibir", false) }, l(4, "Atualizar", false), Linha { apagada: true, ..l(3, "Colar", true) }, Linha { tecla: "Ctrl+Z".into(), ..l(2, "Desfazer", false) }, l(8, "Git", false), Linha { sub: vec![l(21, "Pasta", false), l(30, "Texto", false)], ..l(0, "Novo", true) }, l(91, "Tela", true)];
         let r = arrumar(todas, &v, "Mais opções");
-        assert_eq!(r.iter().map(|l| l.nome.as_str()).collect::<Vec<_>>(), ["Exibir", "Atualizar", "Desfazer", "Novo", "Papel de parede", "Tela", "Mais opções"]);
-        assert_eq!(r.iter().map(|l| l.icone.as_str()).collect::<Vec<_>>(), ["grade", "reiniciar", "desfazer", "mais", "filmadora", "monitor", "reticencias"]);
-        assert_eq!((r[3].sub[1].icone.as_str(), r[6].sub[0].id, r[2].separa, r[1].separa), ("tipo:txt", 8, true, false));
+        assert_eq!(r.iter().map(|l| l.nome.as_str()).collect::<Vec<_>>(), ["Exibir", "Atualizar", "Desfazer", "Novo", "Papel de parede", "Widgets", "Tela", "Mais opções"]);
+        assert_eq!(r.iter().map(|l| l.icone.as_str()).collect::<Vec<_>>(), ["grade", "reiniciar", "desfazer", "mais", "filmadora", "painel", "monitor", "reticencias"]);
+        assert_eq!((r[3].sub[1].icone.as_str(), r[7].sub[0].id, r[2].separa, r[1].separa), ("tipo:txt", 8, true, false));
     }
     /// Lê o menu de verdade, sem escolher nada. `cargo test area -- --ignored --nocapture`
     #[test] #[ignore] fn o_de_verdade() { unsafe {

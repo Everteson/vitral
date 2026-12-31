@@ -22,6 +22,11 @@ export const bases: Record<NomeBase, Ficha> = {
   pixel: { nome: "Pixel", autor: "", base: "pixel", comVidro: false, forca: 0, raioFechada: 0, raioAberta: 0, raioPainel: 0, icones: "pixel", capaPixel: true, degraus: 6 },
 };
 
+/** O vidro nas cores do papel de parede. */
+export const CAMALEAO = "camaleao";
+/** Os que vêm com o app. */
+export const deFabrica: Record<string, Ficha> = { ...bases, [CAMALEAO]: { ...bases.vidro, nome: "Camaleão" } };
+
 /** Limites de cada número da ficha. */
 export const limites: Record<string, [number, number]> = { forca: [0, 1], raioFechada: [0, 18], raioAberta: [0, 40], raioPainel: [0, 26], degraus: [0, 12] };
 
@@ -45,11 +50,11 @@ export function lerFicha(texto: string): { ficha?: Ficha; erros: string[] } {
   return erros.length ? { erros } : { ficha, erros };
 }
 
-export const idValido = (id: string) => /^[a-z0-9][a-z0-9-]{0,39}$/.test(id) && !(id in bases);
+export const idValido = (id: string) => /^[a-z0-9][a-z0-9-]{0,39}$/.test(id) && !(id in deFabrica);
 /** Só o que faria o tema não funcionar. */
 export function conferirCss(id: string, css: string): string[] {
   const erros: string[] = [], limpo = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  if (!idValido(id)) erros.push("o nome da pasta só aceita letras minúsculas sem acento, números e hífen, e não pode ser vidro nem pixel.");
+  if (!idValido(id)) erros.push("o nome da pasta só aceita letras minúsculas sem acento, números e hífen, e não pode ser vidro, pixel nem camaleao.");
   if (limpo.trim() && !new RegExp(`\\[data-tema=["']?${id}["']?\\]`).test(limpo)) erros.push(`tema.css não tem nenhuma regra com [data-tema="${id}"].`);
   if (/@import/i.test(limpo)) erros.push("tema.css não pode usar @import.");
   if (/url\(\s*["']?\s*(?:https?:|\/\/|file:)/i.test(limpo)) erros.push("tema.css não pode buscar nada de fora. Fonte e imagem vão dentro dele, em url(data:...).");

@@ -76,7 +76,7 @@ const AJUDAS: &str = r#"
 float3x3 inverse(float3x3 m) { float3 a = cross(m[1], m[2]), b = cross(m[2], m[0]), c = cross(m[0], m[1]); return transpose(float3x3(a, b, c)) / dot(m[0], a); }
 "#;
 
-pub struct Fontes { vert: String, frag: String, pub anotadas: Vec<Anotada>, pub padroes: Combos }
+pub struct Fontes { vert: String, pub frag: String, pub anotadas: Vec<Anotada>, pub padroes: Combos }
 fn juntar(f: &Fonte, nome: &str, t: &str, r: &mut String, ja: &mut HashSet<String>, fundo: u8) {
     let base = std::path::Path::new(nome).parent().map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
     for l in t.lines() {

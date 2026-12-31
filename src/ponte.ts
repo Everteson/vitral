@@ -40,7 +40,7 @@ interface LadoDaPergunta { tam: number; data: number }
 export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
 export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
 export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
-type Eventos = { icone_mudou: string; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+type Eventos = { icone_mudou: string; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -77,7 +77,8 @@ export const configAbrir = () => mandar("config_abrir");
 export const sair = () => mandar("sair");
 export const painelAlternar = (qual: "agenda" | "rapido" | "dash" | "avisos" | "notas" | "mixer" | "energia", embaixo = false) => mandar("painel_alternar", { qual, embaixo });
 export const perfilLer = () => (noApp ? invoke<Perfil>("perfil_ler") : Promise.resolve({ nome: "Pessoa", foto: null, ligadoMs: 18000000 }));
-export const sistemaLer = () => (noApp ? invoke<Medida[]>("sistema_ler") : Promise.resolve([{ nome: "CPU", uso: 0.24 }, { nome: "RAM", uso: 0.43 }]));
+/** `placa`: com a de vídeo também. */
+export const sistemaLer = (placa = false) => (noApp ? invoke<Medida[]>("sistema_ler", { placa }) : Promise.resolve([{ nome: "CPU", uso: 0.24 }, { nome: "RAM", uso: 0.43 }]));
 export const appsListar = () => (noApp ? invoke<App[]>("apps_listar") : Promise.resolve([]));
 export const appsSugerir = () => (noApp ? invoke<App[]>("apps_sugerir") : Promise.resolve([]));
 export const iconeTrocar = (id: string) => mandar("icone_trocar", { id });
@@ -87,8 +88,21 @@ export const appIcone = (id: string) => (noApp ? invoke<string | null>("app_icon
 /** Uma linha do menu da área de trabalho. O ícone é um nosso, ou o endereço de um de fora. */
 export interface LinhaDaArea { id: number; nome: string; tecla: string; sub: LinhaDaArea[]; marca: "" | "certo" | "ponto"; apagada: boolean; separa: boolean; icone: string }
 export interface MenuDaArea { linhas: LinhaDaArea[]; x: number; y: number; direita: boolean; ao_lado: boolean }
+/** As cores que o papel de parede dá, em `#rrggbb`. */
+export type Paleta = Record<"destaque" | "no_destaque" | "segunda" | "texto" | "texto2" | "alta" | "baixa" | "icone_escuro" | "icone_claro", string>;
+export const camaleaoLer = () => (noApp ? invoke<Paleta>("camaleao_ler") : Promise.resolve(null));
+export interface EstadoAtualizar { aqui: string; nova: { versao: string; notas: string } | null; fazendo: "" | "olhando" | "baixando"; erro: string; olhou: boolean; instalado: boolean }
+export const atualizarLer = () => (noApp ? invoke<EstadoAtualizar>("atualizar_ler") : Promise.resolve(null));
+export const atualizarOlhar = () => mandar("atualizar_olhar");
+export const atualizarInstalar = () => mandar("atualizar_instalar");
+/** O espaço livre de cada tela, a principal primeiro. */
+export const widgetsTelas = () => (noApp ? invoke<{ largura: number; altura: number }[]>("widgets_telas") : Promise.resolve([{ largura: innerWidth, altura: innerHeight }]));
+export const widgetsVistos = () => (noApp ? invoke<boolean>("widgets_vistos") : Promise.resolve(true));
+/** Em que tela o mouse está, e onde nela. */
+export const widgetsMouse = () => (noApp ? invoke<[number, number, number] | null>("widgets_mouse") : Promise.resolve(null));
 export const areaPronta = () => mandar("area_pronta");
 export const areaEscolher = (id: number) => mandar("area_escolher", { id });
+export const configAbrirEm = (secao: string) => mandar("config_abrir_em", { secao });
 export const configSecao = () => (noApp ? invoke<string | null>("config_secao") : Promise.resolve(null));
 /** Os tempos são em segundos, e zero é nunca. O que falta vem em milésimos. */
 export interface EstadoDaEnergia { bateria: { nivel: number; carregando: boolean; faltam: number | null } | null; modo: "" | "economia" | "equilibrado" | "desempenho"; planos: { id: string; nome: string; atual: boolean }[]; tela: number | null; sono: number | null; acordado: boolean; acordadoFalta: number | null; agendado: string | null; agendadoFalta: number | null; cpu: number | null; placa: number | null }

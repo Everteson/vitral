@@ -10,6 +10,7 @@ pub mod medir;
 pub mod mundo;
 pub mod pacote;
 pub mod particulas;
+pub mod retalho;
 pub mod roteiro;
 pub mod shader;
 pub mod texto;

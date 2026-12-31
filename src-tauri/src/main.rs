@@ -4,11 +4,13 @@ mod alternador;
 mod apps;
 mod area;
 mod atalhos;
+mod atualizar;
 mod avisos;
 mod bandeja;
 mod barra;
 mod beirada;
 mod brilho;
+mod camaleao;
 mod captura;
 mod config;
 mod copiados;
@@ -37,6 +39,7 @@ mod topo;
 mod vidro;
 mod vigia;
 mod volume;
+mod widgets;
 
 use std::{sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, thread, time::{Duration, Instant}};
 use tauri::{image::Image, include_image, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}, AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -73,13 +76,13 @@ fn vidro(janela: WebviewWindow, cartoes: Vec<Cartao>, forca: f32, ms: u32, com_v
         let (h, escala, nome) = (h.0 as isize, escala as f32, janela.label().to_string());
         let v = app.state::<Vidro>();
         if !v.tem(&nome) {
-            moldura::tirar(HWND(h as _), match Lado::de(&nome) { Some(Lado::Topo) => Modo::NoTopo, Some(_) => Modo::SemFoco, None if nome == alternador::NOME || nome == encaixe::PARTES || nome == captura::gravar::NOME || nome == encaixe::ESCOLHA && encaixe::pelo_mouse() => Modo::SemFoco, None if nome == "config" => Modo::Estica, None => Modo::Comum });
+            moldura::tirar(HWND(h as _), match Lado::de(&nome) { Some(Lado::Topo) => Modo::NoTopo, Some(_) => Modo::SemFoco, None if widgets::qual(&nome).is_some() || nome == alternador::NOME || nome == encaixe::PARTES || nome == captura::gravar::NOME || nome == encaixe::ESCOLHA && encaixe::pelo_mouse() => Modo::SemFoco, None if nome == "config" => Modo::Estica, None => Modo::Comum });
             if let Err(e) = v.anexar(&nome, h as _) { return eprintln!("vidro: {e}") }
         }
         let pecas: &[Cartao] = if com_vidro { &cartoes } else { &[] };
         let geracao = match v.mover(&nome, escala, pecas, forca, ms) { Ok(g) => g, Err(e) => return eprintln!("vidro: {e}") };
         // Na beirada da tela, o que está entre um grupo e outro continua clicável. Nos painéis, o vão é do painel.
-        let areas = if nome == "ilha" || Lado::de(&nome).is_some() { cartoes } else { cartoes.into_iter().reduce(unir).into_iter().collect() };
+        let areas = if nome == "ilha" || Lado::de(&nome).is_some() || widgets::qual(&nome).is_some() { cartoes } else { cartoes.into_iter().reduce(unir).into_iter().collect() };
         if areas.is_empty() { return }
         v.recortar(&nome, h as _, escala, &areas, geracao, ms == 0);
         if ms == 0 { return }
@@ -109,7 +112,7 @@ fn config_ler(cfg: State<config::Guardada>) -> config::Config { cfg.ler() }
 fn config_mudar(app: AppHandle, cfg: State<config::Guardada>, parte: serde_json::Value) -> Resposta<()> {
     let nova = cfg.mudar(parte).map_err(texto)?;
     let app2 = app.clone();
-    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2); area::acertar(&app2) });
+    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2); area::acertar(&app2); widgets::acertar(&app2) });
     app.emit("config", nova).map_err(texto)
 }
 
@@ -125,6 +128,7 @@ fn mostrar(janela: WebviewWindow) -> Resposta<()> {
     if let Some(l) = Lado::de(janela.label()) { return beirada::mostrar(l, &janela).map_err(texto) }
     if captura::e_nossa(janela.label()) { return captura::mostrar(&janela) }
     if janela.label() == captura::gravar::NOME { return captura::gravar::mostrar(&janela) }
+    if let Some(i) = widgets::qual(janela.label()) { return widgets::mostrar(i, &janela).map_err(texto) }
     // Fechou antes de aparecer: não volta.
     if janela.label() == iniciar::NOME && !iniciar::aberto() || janela.label() == copiados::NOME && !copiados::aberto() || janela.label() == area::NOME && !area::aberto() { return Ok(()) }
     if janela.label() == encaixe::ESCOLHA && encaixe::pelo_mouse() { return encaixe::mostrar_escolha(janela.hwnd().map_err(texto)?) }
@@ -181,10 +185,10 @@ fn iniciar_alternar(app: AppHandle, janela: WebviewWindow) { iniciar::alternar(&
 fn notas_ler(notas: State<notas::Notas>) -> Vec<notas::Nota> { notas.ler() }
 
 #[tauri::command]
-fn nota_criar(notas: State<notas::Notas>, dia: String, hora: String, texto: String) -> Resposta<Vec<notas::Nota>> { notas.criar(dia, hora, texto).map_err(crate::texto) }
+fn nota_criar(app: AppHandle, notas: State<notas::Notas>, dia: String, hora: String, texto: String) -> Resposta<Vec<notas::Nota>> { let v = notas.criar(dia, hora, texto).map_err(crate::texto)?; let _ = app.emit("notas", &v); Ok(v) }
 
 #[tauri::command]
-fn nota_apagar(notas: State<notas::Notas>, id: u64) -> Resposta<Vec<notas::Nota>> { notas.apagar(id).map_err(texto) }
+fn nota_apagar(app: AppHandle, notas: State<notas::Notas>, id: u64) -> Resposta<Vec<notas::Nota>> { let v = notas.apagar(id).map_err(texto)?; let _ = app.emit("notas", &v); Ok(v) }
 
 #[tauri::command]
 fn painel_alternar(app: AppHandle, qual: String, embaixo: bool) -> Resposta<()> {
@@ -196,7 +200,12 @@ fn painel_alternar(app: AppHandle, qual: String, embaixo: bool) -> Resposta<()> 
 fn perfil_ler() -> sistema::Perfil { sistema::perfil() }
 
 #[tauri::command(async)]
-fn sistema_ler(g: tauri::State<config::Guardada>) -> Vec<sistema::Medida> { sistema::ler(if g.ler().pulso.sensores { pulso::servico::sensores(true).0 } else { None }) }
+fn sistema_ler(g: tauri::State<config::Guardada>, placa: Option<bool>) -> Vec<sistema::Medida> {
+    let mut v = sistema::ler(if g.ler().pulso.sensores { pulso::servico::sensores(true).0 } else { None });
+    // Antes dos discos.
+    if let Some((uso, graus)) = placa.unwrap_or(false).then(pulso::maquina::placa_agora).flatten() { v.insert(v.iter().position(|m| m.nome.ends_with(':')).unwrap_or(v.len()), sistema::Medida { nome: "GPU".into(), uso, graus }) }
+    v
+}
 
 #[tauri::command(async)]
 fn apps_listar() -> Resposta<Vec<apps::App>> { apps::listar().map_err(texto) }
@@ -323,13 +332,13 @@ fn sair(app: AppHandle) { app.exit(0) }
 fn avisos_ler() -> Resposta<Vec<avisos::Aviso>> { avisos::ler() }
 
 #[tauri::command(async)]
-fn aviso_fechar(id: u32) -> Resposta<()> { if captura::e_recado(id) { return Ok(()) } avisos::fechar(id) }
+fn aviso_fechar(id: u32) -> Resposta<()> { if captura::e_recado(id) || id == atualizar::RECADO { return Ok(()) } avisos::fechar(id) }
 
 #[tauri::command(async)]
 fn avisos_limpar() -> Resposta<()> { avisos::limpar() }
 
 #[tauri::command(async)]
-fn aviso_abrir(app: AppHandle, id: u32, qual: Option<usize>) -> Resposta<()> { if captura::e_recado(id) { return captura::do_recado(&app, id, qual) } avisos::abrir(id, qual) }
+fn aviso_abrir(app: AppHandle, id: u32, qual: Option<usize>) -> Resposta<()> { if id == atualizar::RECADO { return atualizar::do_recado(&app, qual) } if captura::e_recado(id) { return captura::do_recado(&app, id, qual) } avisos::abrir(id, qual) }
 
 #[tauri::command(async)]
 fn aviso_responder(id: u32, texto: String) -> Resposta<()> { avisos::responder(id, &texto) }
@@ -377,10 +386,12 @@ fn abrir_painel(app: &AppHandle, nome: &'static str, rota: &'static str, titulo:
 }
 
 /// Em que parte as configurações abrem, até a tela buscar.
-static SECAO: Mutex<Option<&'static str>> = Mutex::new(None);
+static SECAO: Mutex<Option<String>> = Mutex::new(None);
 #[tauri::command]
-fn config_secao() -> Option<&'static str> { SECAO.lock().unwrap().take() }
-pub fn abrir_config_em(app: &AppHandle, secao: &'static str) { *SECAO.lock().unwrap() = Some(secao); let _ = app.emit_to("config", "config-secao", ()); abrir_config(app) }
+fn config_secao() -> Option<String> { SECAO.lock().unwrap().take() }
+#[tauri::command(async)]
+fn config_abrir_em(app: AppHandle, secao: String) { abrir_config_em(&app, &secao) }
+pub fn abrir_config_em(app: &AppHandle, secao: &str) { *SECAO.lock().unwrap() = Some(secao.into()); let _ = app.emit_to("config", "config-secao", ()); abrir_config(app) }
 fn abrir_config(app: &AppHandle) {
     if let Some(j) = app.get_webview_window("config") { let _ = j.set_focus(); return }
     let c = app.state::<config::Guardada>().ler().janela;
@@ -522,14 +533,14 @@ fn main() {
             let nossa = acervo::e_nossa(c.webview_label());
             thread::spawn(move || volta.respond(if nossa { acervo::visto::atender(&pedido) } else { acervo::visto::nada() }));
         })
-        .invoke_handler(tauri::generate_handler![area::area_pronta, area::area_escolher, config_secao, plano::plano_ler, plano::plano_mudar, bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::mural_opcoes, mural::mural_opcao, mural::mural_ajuste, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_gerente_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
+        .invoke_handler(tauri::generate_handler![widgets::widgets_telas, widgets::widgets_vistos, widgets::widgets_mouse, config_abrir_em, camaleao::camaleao_ler, atualizar::atualizar_ler, atualizar::atualizar_olhar, atualizar::atualizar_instalar, area::area_pronta, area::area_escolher, config_secao, plano::plano_ler, plano::plano_mudar, bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::mural_opcoes, mural::mural_opcao, mural::mural_ajuste, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_gerente_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
         .on_window_event(|j, e| match e {
             WindowEvent::Resized(_) if acervo::e_nossa(j.label()) => acervo::mudou_tamanho(j),
             WindowEvent::Resized(_) if j.label() == pulso::NOME => pulso::mudou_tamanho(j),
             WindowEvent::CloseRequested { .. } if j.label() == "config" => fechando_config(j),
             WindowEvent::CloseRequested { .. } if j.label() == pulso::NOME => pulso::fechando(j),
             WindowEvent::CloseRequested { .. } if acervo::e_nossa(j.label()) => acervo::fechando(j),
-            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if j.label() == iniciar::NOME { iniciar::fechou() } if j.label() == area::NOME { area::fechou() } if j.label() == pulso::NOME { pulso::fechou() } if j.label() == copiados::NOME { copiados::fechou() } if captura::e_nossa(j.label()) { captura::fechou(j.label()) } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
+            WindowEvent::Destroyed => { j.state::<Vidro>().soltar(j.label()); onda::ligar(j.label(), false); if let Some(l) = Lado::de(j.label()) { beirada::fechou(l) } if let Some(i) = widgets::qual(j.label()) { widgets::fechou(i) } if j.label() == iniciar::NOME { iniciar::fechou() } if j.label() == area::NOME { area::fechou() } if j.label() == pulso::NOME { pulso::fechou() } if j.label() == copiados::NOME { copiados::fechou() } if captura::e_nossa(j.label()) { captura::fechou(j.label()) } if acervo::e_nossa(j.label()) { acervo::fechou(j.label()) } }
             WindowEvent::Focused(false) if matches!(j.label(), "agenda" | "rapido" | "dash" | "avisos" | "notas" | "mixer" | "painel-energia" | MENU | iniciar::NOME | copiados::NOME | area::NOME | encaixe::ESCOLHA) => fechar_se_saiu(j),
             _ => {}
         })
@@ -560,6 +571,10 @@ fn main() {
             copiados::iniciar(app.handle().clone());
             copiados::acertar(app.handle());
             area::iniciar(app.handle().clone());
+            atualizar::vigiar(app.handle().clone());
+            widgets::acertar(app.handle());
+            widgets::vigiar(app.handle().clone());
+            camaleao::vigiar(app.handle().clone());
             area::acertar(app.handle());
             captura::acertar(app.handle());
             indice::iniciar(app.handle().clone());

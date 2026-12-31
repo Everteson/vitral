@@ -67,7 +67,7 @@ pub(super) unsafe fn na_area(o: POINT) -> bool {
 
 // ---------- quando parar ----------
 /// Bloqueado, a área de trabalho é outra. Na economia de bateria, também não.
-pub(super) unsafe fn a_toa() -> bool {
+pub unsafe fn a_toa() -> bool {
     if APAGADA.load(Relaxed) { return true }
     let mut s = SYSTEM_POWER_STATUS::default();
     if GetSystemPowerStatus(&mut s).is_ok() && s.SystemStatusFlag == 1 { return true }
@@ -75,8 +75,8 @@ pub(super) unsafe fn a_toa() -> bool {
 }
 fn cobre(r: RECT, t: RECT) -> bool { r.left <= t.left && r.top <= t.top && r.right >= t.right && r.bottom >= t.bottom }
 /// Tem uma janela tampando esta tela? `so_cheia` ignora a maximizada comum.
-pub(super) unsafe fn tampada(p: &Pedido, so_cheia: bool) -> bool {
-    struct Procura<'a> { p: &'a Pedido, so_cheia: bool, achou: bool }
+pub unsafe fn tampada(area: RECT, util: RECT, so_cheia: bool) -> bool {
+    struct Procura { area: RECT, util: RECT, so_cheia: bool, achou: bool }
     unsafe extern "system" fn uma(h: HWND, l: LPARAM) -> BOOL {
         let q = &mut *(l.0 as *mut Procura);
         if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() { return TRUE }
@@ -86,7 +86,7 @@ pub(super) unsafe fn tampada(p: &Pedido, so_cheia: bool) -> bool {
         let mut r = RECT::default();
         if GetWindowRect(h, &mut r).is_err() { return TRUE }
         let maximizada = IsZoomed(h).as_bool();
-        let tampa = cobre(r, q.p.area) && !(q.so_cheia && maximizada && estilo.contains(WS_THICKFRAME)) || !q.so_cheia && maximizada && cobre(r, q.p.util);
+        let tampa = cobre(r, q.area) && !(q.so_cheia && maximizada && estilo.contains(WS_THICKFRAME)) || !q.so_cheia && maximizada && cobre(r, q.util);
         if !tampa { return TRUE }
         let (mut c, mut nome) = (0u32, [0u16; 64]);
         let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut c as *mut _ as *mut c_void, 4);
@@ -95,7 +95,7 @@ pub(super) unsafe fn tampada(p: &Pedido, so_cheia: bool) -> bool {
         q.achou = true;
         FALSE
     }
-    let mut q = Procura { p, so_cheia, achou: false };
+    let mut q = Procura { area, util, so_cheia, achou: false };
     let _ = EnumWindows(Some(uma), LPARAM(&mut q as *mut _ as isize));
     q.achou
 }
@@ -317,7 +317,7 @@ unsafe fn rodar(p: &Pedido, k: &Controle) -> Result<()> {
         if olhou.elapsed() > Duration::from_millis(500) {
             olhou = Instant::now();
             // O primeiro quadro aparece sempre: melhor a imagem parada que o fundo preto.
-            let agora = mostrou && (a_toa() || p.pausar != "nunca" && tampada(p, p.pausar == "cheia"));
+            let agora = mostrou && (a_toa() || p.pausar != "nunca" && tampada(p.area, p.util, p.pausar == "cheia"));
             if agora != parado { parado = agora; k.parado.store(parado, Relaxed); fita.pausar(parado)?; if !parado { ritmo.proximo = Instant::now() } }
         }
         if let Some(novo) = k.ajuste.lock().unwrap().take() { fita.ajustar(&novo, p.volume)?; cp.a = novo; de_novo = mostrou; }
