@@ -94,6 +94,7 @@ Cada parte liga e desliga sozinha.
 - [x] Menu do Vitral na bandeja com ícones e a cara do tema, ícones dos apps em pixel art no tema de pixel, e trocar o ícone de um app pelo dock
 - [x] Mural: páginas da web, sem internet até a pessoa liberar, e as opções que o autor deixou em cada papel de parede
 - [x] Mural: cenas em 3D, com luz, sombra, reflexo, neblina e passeio de câmera; vídeo dentro de cena, cliques e atalhos
+- [x] Mural: cenas até cinco vezes mais leves na placa de vídeo. `cargo run --release --features medir --example gasto` mostra onde vai o tempo de cada uma
 - [x] Mural: cor, encaixe, inverter, velocidade e volume de cada papel de parede
 - [x] Mural: luz volumétrica de ponto e de cone, e cenas com centenas de camadas mais leves
 - [x] Mural: bonecos com os efeitos no lugar em que o autor pintou, coisas penduradas nos ossos, texto com contorno e zoom da câmera

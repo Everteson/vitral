@@ -5,6 +5,8 @@ pub mod boneco;
 pub mod cena;
 pub mod facho;
 pub mod filme;
+#[cfg(feature = "medir")]
+pub mod medir;
 pub mod mundo;
 pub mod pacote;
 pub mod particulas;
