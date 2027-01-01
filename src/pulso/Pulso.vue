@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // O gerenciador de tarefas: o que pesa, o que aconteceu, e quem está usando o quê.
+import { marcarLente } from "../cartoes";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
 import { mudar } from "../config";
 import Icone, { type NomeIcone } from "../Icone.vue";
@@ -28,7 +29,7 @@ const atual = computed(() => telas.find((t) => t.id === tela.value) ?? telas[0])
 const maximizada = ref(false), campo = ref<HTMLInputElement>(), caixa = ref<HTMLElement>();
 const trocar = (id: string) => { if (tela.value !== id) busca.value = ""; tela.value = id; };
 const vidro = () => moverVidro([{ x: 0, y: 0, w: innerWidth, h: innerHeight, r: tema.value.raioPainel }], 1, 0, tema.value.comVidro);
-watch([tema, maximizada], () => nextTick(vidro));
+watch([tema, maximizada], () => nextTick(vidro)); marcarLente(); ouvir("vidro", () => void vidro());
 watch(pergunta, async (p) => { if (p) { await nextTick(); caixa.value?.querySelector<HTMLElement>("[data-foco]")?.focus(); } });
 async function olharAlvo() { const a = await pulsoAlvo(); if (a) { alvo.value = a; tela.value = "quem"; } }
 function tecla(e: KeyboardEvent) {

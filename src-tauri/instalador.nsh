@@ -116,6 +116,9 @@ Var RivaCaixa
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro FecharComCalma
+  ${If} $UpdateMode <> 1
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --sem-tarefa'
+  ${EndIf}
   ; O serviço do Pulso mora em Program Files: tirar pede a aprovação do Windows. Numa atualização ele fica.
   ${If} $UpdateMode <> 1
     ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\VitralPulso" "ImagePath"

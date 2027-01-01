@@ -2,11 +2,14 @@
 import { computed, onMounted, ref } from "vue";
 import { config, mudar } from "../config";
 import Icone from "../Icone.vue";
-import { temaCriar, temasPasta } from "../ponte";
+import { lenteMudar, temaCriar, temasPasta } from "../ponte";
 import Escolha from "./Escolha.vue";
+import Linha from "./Linha.vue";
 import { carregarTodos, problemas, tema, temas } from "../temas";
 
-const nome = ref(""), erro = ref("");
+const nome = ref(""), erro = ref(""), erroLente = ref("");
+/** Ao ligar, o Vitral mede a tela por uns dois segundos e desiste se ela ficar lenta. */
+const trocarLente = (sim: boolean) => { if (sim) erroLente.value = "Medindo se a tela continua lisa…"; return lenteMudar(sim).then(() => { erroLente.value = ""; }, (e) => { erroLente.value = `Não liguei: ${e}`; }); };
 onMounted(carregarTodos);
 /** Copia o tema de fábrica mais próximo do que está em uso, já aplica e abre a pasta. */
 async function criar() {
@@ -38,6 +41,8 @@ const sobreIcones = computed(() => ({
   </div>
 
   <Escolha class="icones-apps" nome="Ícones dos apps" :sobre="sobreIcones" :valor="config.icones" :opcoes="[{ id: 'originais', nome: 'Originais' }, { id: 'estilo', nome: 'Estilo do tema' }, { id: 'tema', nome: 'Cores do tema' }]" @trocar="(icones) => mudar({ icones })" />
+  <Linha class="icones-apps" chave nome="Borda curva no vidro" :sobre="tema.comVidro ? 'O que está atrás dobra na borda, como numa lente. Usa um pouco mais da placa de vídeo.' : 'Só aparece nos temas de vidro, e este não é um deles.'" :ligada="config.lente" @trocar="trocarLente" />
+  <p v-if="erroLente" class="fontes">{{ erroLente }}</p>
 
   <h3>Criar um tema</h3>
   <div class="grupo">

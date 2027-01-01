@@ -59,7 +59,13 @@ const PASSO: Duration = Duration::from_millis(80);
 
 /// O que o vigia sabe do dock de uma tela.
 #[derive(Clone, Copy, Default)]
-struct Olho { seguidas: u32, longe: u32, perto: bool, livre: bool, livre_canto: bool }
+struct Olho { seguidas: u32, longe: u32, sumindo: u32, perto: bool, livre: bool, livre_canto: bool }
+
+/// Guarda o que passou a valer e diz se algo mudou. Os dois podem mudar na mesma volta, e isso ainda é uma mudança.
+fn trocou(dock: &AtomicBool, canto: &AtomicBool, tem_canto: bool, v: bool, vc: bool) -> bool {
+    let (a, b) = (dock.swap(v, Relaxed) != v, tem_canto && canto.swap(vc, Relaxed) != vc);
+    a || b
+}
 
 pub fn iniciar(app: AppHandle) {
     thread::spawn(move || {
@@ -67,15 +73,18 @@ pub fn iniciar(app: AppHandle) {
         let (mut volta, mut olhos, mut fixo, mut beira) = (0u32, [Olho::default(); N], false, Beira::Baixo);
         let dizer = |l: Lado, v: bool, vc: bool| {
             let q = l.qual();
-            if VISIVEL[q].swap(v, Relaxed) != v | (l == Lado::Dock && CANTO.swap(vc, Relaxed) != vc) { let _ = app.emit_to(l.nome(), "dock-visivel", (v, vc)); }
+            if trocou(&VISIVEL[q], &CANTO, l == Lado::Dock, v, vc) { let _ = app.emit_to(l.nome(), "dock-visivel", (v, vc)); }
         };
         loop {
             thread::sleep(PASSO);
             // Em tela cheia a janela dele nem aparece: descansa, e a tela para de ler também.
-            for l in Lado::DOCKS { if beirada::janela(l).is_none() || vigia::tapada(l) { olhos[l.qual()] = Olho::default(); dizer(l, false, false); } }
-            let vivos: Vec<(Lado, HWND, RECT)> = Lado::DOCKS.into_iter().filter(|l| !vigia::tapada(*l)).filter_map(|l| Some((l, beirada::janela(l)?, beirada::tela(l)?.toda))).collect();
+            // A não ser que a pessoa queira chamar o dock com o mouse: aí ele fica de olho só na beirada.
+            let chama = vigia::chama_na_cheia(&app);
+            for l in Lado::DOCKS { if beirada::janela(l).is_none() || vigia::tapada(l) && !chama { olhos[l.qual()] = Olho::default(); dizer(l, false, false); } }
+            let vivos: Vec<(Lado, HWND, RECT)> = Lado::DOCKS.into_iter().filter(|l| chama || !vigia::tapada(*l)).filter_map(|l| Some((l, beirada::janela(l)?, beirada::tela(l)?.toda))).collect();
             if vivos.is_empty() { volta = 0; thread::sleep(PASSO * 5); continue }
-            if volta % 4 == 0 {
+            let parado = vivos.iter().all(|(l, ..)| vigia::tapada(*l) && !olhos[l.qual()].perto);
+            if parado { volta = 0 } else if volta % 4 == 0 {
                 let brutas = unsafe { abertas() };
                 let c = app.state::<Guardada>().ler();
                 for (l, h, _) in &vivos {
@@ -91,15 +100,18 @@ pub fn iniciar(app: AppHandle) {
                 // Todos, mesmo o que está escondido: quando ele voltar já mostra o certo.
                 if mudou { for l in Lado::DOCKS { if beirada::janela(l).is_some() { let _ = app.emit_to(l.nome(), "dock-itens", novos.clone()); } } }
             }
-            volta = volta.wrapping_add(1);
+            if !parado { volta = volta.wrapping_add(1) }
             for (l, h, t) in vivos {
-                let o = &mut olhos[l.qual()];
+                let (o, cheia) = (&mut olhos[l.qual()], vigia::tapada(l));
                 let dentro = unsafe { mouse(t, beira, na_tela(l, h), o.perto) } || o.perto && l == Lado::Dock && crate::painel_de_baixo(&app);
                 o.seguidas = if dentro { o.seguidas + 1 } else { 0 };
                 o.longe = if dentro { 0 } else { o.longe + 1 };
-                o.perto = if o.perto { o.longe < 8 } else { o.seguidas >= 3 };
-                let fica = fixo || o.perto || SEGURO[l.qual()].load(Relaxed) || crate::iniciar::aberto_em(l);
-                dizer(l, fica || o.livre, fica || o.livre_canto);
+                o.perto = if o.perto { o.longe < 8 } else { o.seguidas >= 3 && (!cheia || vigia::pode_chamar()) };
+                let fica = fixo && !cheia || o.perto || SEGURO[l.qual()].load(Relaxed) || crate::iniciar::aberto_em(l);
+                // Em tela cheia a janela só existe enquanto é chamada, e espera a saída dele terminar para se esconder.
+                o.sumindo = if fica { 0 } else { o.sumindo.saturating_add(1) };
+                if cheia { unsafe { match IsWindowVisible(h).as_bool() { false if fica => vigia::trazer_por_cima(h), true if o.sumindo == 8 => { let _ = ShowWindowAsync(h, SW_HIDE); } _ => {} } } }
+                dizer(l, fica || o.livre && !cheia, fica || o.livre_canto && !cheia);
             }
         }
     });
@@ -279,6 +291,12 @@ pub fn teclar(teclas: &[VIRTUAL_KEY]) {
 mod testes {
     use super::*;
     fn app(id: &str) -> App { App { id: id.into(), nome: id.to_uppercase() } }
+    #[test]
+    fn avisa_quando_os_dois_somem_juntos() {
+        let (d, c) = (AtomicBool::new(false), AtomicBool::new(false));
+        let dizer = |v, vc| trocou(&d, &c, true, v, vc);
+        assert_eq!([dizer(true, true), dizer(true, true), dizer(false, false), dizer(false, false), dizer(false, true), dizer(true, false)], [true, false, true, false, true, true]);
+    }
     #[test]
     fn fixados_primeiro_e_janelas_no_seu_app() {
         let abertas = [Aberta { h: 7, titulo: "a".into(), app: app("solto") }, Aberta { h: 8, titulo: "b".into(), app: app("CHROME") }, Aberta { h: 9, titulo: "c".into(), app: app("chrome") }];

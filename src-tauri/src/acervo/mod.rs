@@ -107,6 +107,30 @@ fn abrir_ou_trazer(onde: &str, marcados: &[String]) -> String {
 }
 fn marcar(janela: &str, onde: &str, nomes: &[String]) { if let Some(a) = APP.get() { let _ = a.emit_to(janela, "marcar", (onde, nomes)); } }
 fn a_vista(janela: &str) -> bool { JANELAS.lock().unwrap().get_or_insert_default().get(janela).is_some_and(|j| j.h != 0 && unsafe { IsWindowVisible(HWND(j.h as _)).as_bool() }) }
+/// Nascendo todas no meio, a nova tamparia a anterior por inteiro. Como no Windows, ela vem um pouco para o lado e para baixo.
+fn ao_lado_das_outras(j: &WebviewWindow) {
+    let (Ok(p), Ok(t), Ok(Some(m)), Ok(e)) = (j.outer_position(), j.outer_size(), j.current_monitor(), j.scale_factor()) else { return };
+    let outras: Vec<(i32, i32)> = JANELAS.lock().unwrap().iter().flatten().filter(|(_, o)| o.h != 0).filter_map(|(_, o)| unsafe {
+        let (h, mut r) = (HWND(o.h as _), RECT::default());
+        (IsWindowVisible(h).as_bool() && GetWindowRect(h, &mut r).is_ok()).then_some((r.left, r.top))
+    }).collect();
+    let u = *m.work_area();
+    let fim = (u.position.x + u.size.width as i32 - t.width as i32, u.position.y + u.size.height as i32 - t.height as i32);
+    let (x, y) = lugar_livre((p.x, p.y), &outras, (32.0 * e) as i32, (u.position.x, u.position.y), fim);
+    if (x, y) != (p.x, p.y) { let _ = j.set_position(tauri::PhysicalPosition::new(x, y)); }
+}
+/// Desce em degraus até achar onde ninguém começa. Chegando na beirada, recomeça do alto.
+fn lugar_livre(quero: (i32, i32), outras: &[(i32, i32)], passo: i32, comeco: (i32, i32), fim: (i32, i32)) -> (i32, i32) {
+    let livre = |(x, y): (i32, i32)| !outras.iter().any(|o| (o.0 - x).abs() < passo / 2 && (o.1 - y).abs() < passo / 2);
+    let mut p = quero;
+    for _ in 0..60 {
+        if livre(p) { return p }
+        p = (p.0 + passo, p.1 + passo);
+        if p.0 > fim.0 { p.0 = comeco.0 }
+        if p.1 > fim.1 { p.1 = comeco.1 }
+    }
+    quero
+}
 /// Devolve o nome da janela, que ainda vai nascer.
 fn abrir(comeco: Comeco) -> String {
     static CONTA: AtomicU32 = AtomicU32::new(1);
@@ -124,7 +148,7 @@ fn abrir(comeco: Comeco) -> String {
             .transparent(true).decorations(false).shadow(false).visible(false)
             .disable_drag_drop_handler().additional_browser_args(NAVEGADOR).build();
         match feita {
-            Ok(j) => { if let (Ok(h), Some(e)) = (j.hwnd(), JANELAS.lock().unwrap().get_or_insert_default().get_mut(&nome)) { e.h = h.0 as isize }
+            Ok(j) => { ao_lado_das_outras(&j); if let (Ok(h), Some(e)) = (j.hwnd(), JANELAS.lock().unwrap().get_or_insert_default().get_mut(&nome)) { e.h = h.0 as isize }
                 let alvo = j.clone(); let _ = j.run_on_main_thread(move || arrasto::receber(&alvo)); }
             Err(e) => { eprintln!("{nome}: {e}"); fechou(&nome) }
         }
@@ -152,14 +176,18 @@ pub fn fechando(j: &tauri::Window) {
 /// O vidro de janela comum: ela inteira, com os cantos do próprio Windows. Roda na thread da janela.
 pub fn vidro(janela: &WebviewWindow, cartoes: &[Cartao], forca: f32, com_vidro: bool) -> Result<()> {
     let (Ok(h), nome, v) = (janela.hwnd(), janela.label(), janela.state::<Vidro>()) else { return Ok(()) };
-    if !v.tem(nome) { v.anexar(nome, h.0)? }
+    if !v.tem(nome) { v.anexar(nome, h.0, false)? }
     let canto = if cartoes.first().is_some_and(|c| c.r > 0.0) { DWMWCP_ROUND } else { DWMWCP_DONOTROUND };
     unsafe {
         let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &canto as *const _ as _, 4);
         // O fio de luz da borda é nosso.
         let _ = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, &DWMWA_COLOR_NONE as *const _ as _, 4);
     }
-    v.cobrir(nome, com_vidro.then_some(forca))
+    // O Windows arredonda em 8, e em nada quando o tema é de canto reto.
+    let escala = janela.scale_factor().unwrap_or(1.0) as f32;
+    v.cobrir(nome, com_vidro.then_some(forca), if canto == DWMWCP_ROUND { 8.0 * escala } else { 0.0 }, escala)?;
+    v.acertar_lentes(false, false);
+    Ok(())
 }
 
 // ---------- o que a tela pede ----------
@@ -270,3 +298,17 @@ pub fn acervo_janela(janela: WebviewWindow, acao: String) -> Resposta<()> {
 }
 #[tauri::command]
 pub fn acervo_titulo(janela: WebviewWindow, titulo: String) -> Resposta<()> { janela.set_title(&titulo).map_err(crate::texto) }
+
+#[cfg(test)]
+mod testes_das_janelas {
+    use super::lugar_livre;
+    #[test] fn a_nova_nao_tampa_a_anterior() {
+        let (a, b) = ((0, 0), (1440, 560));
+        assert_eq!(lugar_livre((720, 279), &[], 32, a, b), (720, 279));
+        assert_eq!(lugar_livre((720, 279), &[(720, 279)], 32, a, b), (752, 311));
+        assert_eq!(lugar_livre((720, 279), &[(720, 279), (752, 311)], 32, a, b), (784, 343));
+        // No fim da tela, volta para o alto; e numa que ocupa tudo, fica onde der.
+        assert_eq!(lugar_livre((720, 550), &[(720, 550)], 32, a, b), (752, 0));
+        assert_eq!(lugar_livre((0, 0), &[(0, 0)], 32, a, (0, 0)), (0, 0));
+    }
+}

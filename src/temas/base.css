@@ -10,6 +10,9 @@ svg { display: block; fill: currentColor }
 .placa { isolation: isolate; color: var(--texto); background: var(--placa); clip-path: var(--placa-recorte) }
 .placa::before { content: ""; position: absolute; z-index: -1; inset: 3px; background: var(--placa-dentro); clip-path: var(--placa-recorte) }
 .placa::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1px; background: var(--placa-fio); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none }
+/* Borda curva: a tinta passa para a peça de dentro, que afina na beirada, e a luz pega em cima e embaixo. As amostras de tema ficam de fora. */
+:root[data-lente] .placa:not(.amostra *) { background: none; box-shadow: inset 0 0 14px -6px #ffffff4d, inset 1.5px 1.5px 1px -0.5px #ffffff99, inset -1.5px -1.5px 1px -0.5px #ffffff66 }
+:root[data-lente] .placa:not(.amostra *)::before { inset: 0; border-radius: inherit; background: var(--placa); mask: linear-gradient(90deg, #0004, #0009 9px, #000 22px calc(100% - 22px), #0009 calc(100% - 9px), #0004) intersect, linear-gradient(#0004, #0009 9px, #000 22px calc(100% - 22px), #0009 calc(100% - 9px), #0004) }
 button { width: 28px; height: 28px; border-radius: var(--raio-botao); background: var(--botao); transition: background 0.15s, scale 0.15s }
 button:hover { background: var(--botao-foco) }
 button:active { scale: 0.96 }

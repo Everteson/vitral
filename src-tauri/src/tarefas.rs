@@ -9,6 +9,10 @@ use crate::{bandeja, config::Guardada, partida};
 const GUARDA: &str = "--devolver-barra=";
 static ESCONDER: AtomicBool = AtomicBool::new(false);
 static TEM_GUARDA: AtomicBool = AtomicBool::new(false);
+/// O Windows já tinha mostrado a barra quando a escondemos na abertura?
+static VISTA: AtomicBool = AtomicBool::new(false);
+static ASSUMIU: AtomicBool = AtomicBool::new(false);
+pub fn ja_vista() -> bool { VISTA.load(Relaxed) }
 
 fn estado() -> u32 { let mut d = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, ..Default::default() }; unsafe { SHAppBarMessage(ABM_GETSTATE, &mut d) as u32 } }
 fn mudar_estado(e: u32) {
@@ -44,10 +48,26 @@ pub fn acertar(app: &AppHandle) {
         let _ = cfg.mudar(serde_json::json!({ "windows": { "barraAntes": null } }));
     }
 }
+/// No login, a barra some assim que o Explorer a mostra, em vez de esperar as nossas telas ficarem prontas. A guarda vem antes.
+pub fn esconder_cedo() {
+    let Some(c) = std::env::var_os("APPDATA").map(|p| std::path::Path::new(&p).join("dev.vitral.app").join("config.json")) else { return };
+    let w = Guardada::abrir(c).ler().windows;
+    let ("esconder", Some(antes)) = (w.barra_tarefas.as_str(), w.barra_antes) else { return };
+    guardar(antes);
+    thread::spawn(|| {
+        let t = std::time::Instant::now();
+        while !ASSUMIU.load(Relaxed) && t.elapsed() < Duration::from_secs(90) {
+            // Sem esperar resposta: o Explorer ainda está subindo e pode demorar a atender.
+            for h in todas() { unsafe { if IsWindowVisible(h).as_bool() { VISTA.store(true, Relaxed); let _ = ShowWindowAsync(h, SW_HIDE); } } }
+            thread::sleep(Duration::from_millis(30));
+        }
+    });
+}
 /// O Windows traz a barra de volta quando o Iniciar abre ou chega aviso.
 pub fn vigiar(app: AppHandle) {
     thread::spawn(move || {
         acertar(&app);
+        ASSUMIU.store(true, Relaxed);
         loop { thread::sleep(Duration::from_millis(if ESCONDER.load(Relaxed) { 150 } else { 600 })); if ESCONDER.load(Relaxed) { mostrar(false) } }
     });
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Rabiscar a captura: caneta, marca-texto, seta, caixa, texto e borrar. Copia e salva só quando a pessoa pede.
+import { marcarLente } from "../cartoes";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import Icone, { type NomeIcone } from "../Icone.vue";
 import { editorImagem, editorLer, editorUsar, fecharJanela, mostrarJanela, moverVidro, ouvir, type NoEditor } from "../ponte";
@@ -8,7 +9,7 @@ import { cores, letra, pintar, type Ferramenta, type Rabisco } from "./rabisco";
 
 // Janela comum, que se estica: o vidro cobre ela inteira, como no Acervo.
 const vidro = () => moverVidro([{ x: 0, y: 0, w: innerWidth, h: innerHeight, r: tema.value.raioPainel }], 1, 0, tema.value.comVidro);
-watch(tema, () => void vidro());
+watch(tema, () => void vidro()); marcarLente(); ouvir("vidro", () => void vidro());
 const tela = ref<HTMLCanvasElement>(), quadro = ref<HTMLElement>(), nota = ref<HTMLTextAreaElement>(), dados = ref<NoEditor>(), fundo = shallowRef<ImageBitmap>();
 const feitos = ref<Rabisco[]>([]), voltados = ref<Rabisco[]>([]), agora = shallowRef<Rabisco | null>(null), ferramenta = ref<Ferramenta>("seta"), cor = ref(cores[0]), grosso = ref(5), dizer = ref(""), fazendo = ref(false), escrevendo = ref<{ x: number; y: number; texto: string } | null>(null), zoom = ref(1);
 const ferramentas: { id: Ferramenta; nome: string; icone: NomeIcone; tecla: string }[] = [{ id: "seta", nome: "Seta", icone: "seta", tecla: "1" }, { id: "caixa", nome: "Caixa", icone: "quadrado", tecla: "2" }, { id: "caneta", nome: "Caneta", icone: "lapis", tecla: "3" }, { id: "marca", nome: "Marca-texto", icone: "marcador", tecla: "4" }, { id: "texto", nome: "Texto", icone: "texto", tecla: "5" }, { id: "borrar", nome: "Borrar", icone: "borrar", tecla: "6" }];

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // A janela do Acervo, o nosso explorador de arquivos: abas em cima, barra, lateral e a pasta. O plano está em `docs/acervo.md`.
+import { marcarLente } from "../cartoes";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { config, mudar } from "../config";
 import Icone, { type NomeIcone } from "../Icone.vue";
@@ -34,7 +35,7 @@ const caminho = computed(() => (atual.value ? passo(atual.value).caminho : ""));
 // ---------- janela ----------
 // Borrão cheio, em qualquer tema: com menos, o texto de trás aparece nítido no meio dos nomes.
 const vidro = () => moverVidro([{ x: 0, y: 0, w: innerWidth, h: innerHeight, r: tema.value.raioPainel }], 1, 0, tema.value.comVidro);
-watch(tema, vidro);
+watch(tema, vidro); marcarLente(); ouvir("vidro", () => void vidro());
 watch(() => nomeDe(caminho.value), (n) => { if (atual.value) void acervoTitulo(n); });
 async function fechar(id = atualId.value) { if (!fecharAba(id)) await acervoJanela("fechar"); }
 onMounted(async () => {

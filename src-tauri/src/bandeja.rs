@@ -32,9 +32,13 @@ pub fn barra_real() -> Option<HWND> {
 }
 
 pub fn iniciar(app: AppHandle) {
-    thread::spawn(move || loop {
+    thread::spawn(move || {
+        // No login, o Explorer ainda está montando a barra dele: a nossa só entra na frente depois.
+        if crate::partida::sozinho() { thread::sleep(Duration::from_secs(2)) }
+        loop {
         if app.state::<Guardada>().ler().bandeja.ligada { if let Err(e) = unsafe { receber(&app) } { eprintln!("bandeja: {e}"); thread::sleep(Duration::from_secs(10)) } }
         thread::sleep(Duration::from_millis(500));
+        }
     });
 }
 

@@ -3,6 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
 import { config, mudar, type Widget } from "../config";
 import Icone from "../Icone.vue";
+import { marcarLente } from "../cartoes";
 import { configAbrirEm, mostrarJanela, moverVidro, ouvir, widgetsMouse, widgetsTelas, widgetsVistos, type Cartao } from "../ponte";
 import { tema } from "../temas";
 import Atalhos from "./Atalhos.vue";
@@ -24,6 +25,7 @@ const guardar = (lista: Widget[]) => mudar({ widgets: { lista } });
 const trocar = (id: string, m: Partial<Widget>) => guardar(config.value.widgets.lista.map((w) => (w.id === id ? { ...w, ...m } : w)));
 
 // ---------- o vidro e o mouse acompanham os cartões ----------
+marcarLente();
 const caixaDoMenu = ref<HTMLElement>(); let apareceu = false, pedido = 0, antes = "";
 async function levar() {
   const v: Cartao[] = daqui.value.map((w) => { const [l, a] = medida(w.tam); return { x: w.x, y: w.y, w: l, h: a, r: tema.value.raioPainel }; });
@@ -35,7 +37,7 @@ async function levar() {
 const pedir = () => { cancelAnimationFrame(pedido); pedido = requestAnimationFrame(() => void levar()); };
 watch([daqui, tema, menu], async () => { await nextTick(); if (apareceu) pedir(); else void levar(); }, { immediate: true });
 const mediu = () => { espaco.value = { largura: innerWidth, altura: innerHeight }; };
-onMounted(async () => { addEventListener("resize", mediu); ouvir("widgets-vistos", (v) => (vivo.value = v)); vivo.value = await widgetsVistos(); });
+onMounted(async () => { addEventListener("resize", mediu); ouvir("vidro", () => { antes = ""; pedir(); }); ouvir("widgets-vistos", (v) => (vivo.value = v)); vivo.value = await widgetsVistos(); });
 onBeforeUnmount(() => { removeEventListener("resize", mediu); clearTimeout(fecha); });
 
 // ---------- arrastar ----------

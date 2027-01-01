@@ -1,8 +1,8 @@
 //! Olha o mouse e a tela cheia, para a ilha saber quando aparecer.
 //! Lê a posição do cursor em vez de instalar um gancho de mouse, que antitrapaça de jogo estranha.
-use std::{sync::{atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::Relaxed}, Mutex}, thread, time::Duration};
+use std::{sync::{atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::Relaxed}, Mutex}, thread, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, Manager};
-use windows::Win32::{Foundation::*, Graphics::{Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}, Gdi::*}, System::SystemInformation::GetTickCount64, UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON}, WindowsAndMessaging::*}};
+use windows::Win32::{Foundation::*, Graphics::{Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}, Gdi::*}, System::SystemInformation::GetTickCount64, UI::{Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN}, HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON}, WindowsAndMessaging::*}};
 use crate::{beirada::{self, Lado}, config::Guardada, onda, vidro::Vidro};
 
 static COBERTA: AtomicBool = AtomicBool::new(false);
@@ -13,12 +13,31 @@ pub fn coberta() -> bool { COBERTA.load(Relaxed) }
 static CHEIAS: Mutex<Vec<(isize, isize)>> = Mutex::new(vec![]);
 /// O dock desta tela tem que sumir?
 pub fn tapada(l: Lado) -> bool { if l == Lado::Topo { return coberta() } beirada::tela(l).is_some_and(|t| CHEIAS.lock().unwrap().iter().any(|c| c.0 == t.id)) }
+/// A tela em que esta janela está tem alguém em tela cheia?
+pub fn tomada(h: HWND) -> bool { let m = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }.0 as isize; CHEIAS.lock().unwrap().iter().any(|c| c.0 == m) }
+/// Em tela cheia, a pessoa pediu para o mouse na beirada ainda chamar o dock e a ilha?
+pub fn chama_na_cheia(app: &AppHandle) -> bool { app.state::<Guardada>().ler().windows.tela_cheia == "mouse" }
+/// Jogo que esconde o mouse está usando ele para mirar, e no que é dono da placa de vídeo nada nosso apareceria.
+pub fn pode_chamar() -> bool {
+    unsafe {
+        let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+        GetCursorInfo(&mut c).is_ok() && c.flags.0 & CURSOR_SHOWING.0 != 0 && SHQueryUserNotificationState().is_ok_and(|s| s != QUNS_RUNNING_D3D_FULL_SCREEN)
+    }
+}
+/// Mostra por cima de tudo sem tomar o foco: o app em tela cheia continua sendo o da vez.
+pub fn trazer_por_cima(h: HWND) { unsafe { let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS); } }
+/// Dock, ilha e painéis, que não têm moldura. O foco neles não quer dizer que a pessoa saiu do app em tela cheia.
+unsafe fn nossa_solta(f: HWND) -> bool {
+    let mut pid = 0;
+    GetWindowThreadProcessId(f, Some(&mut pid));
+    pid == std::process::id() && !WINDOW_STYLE(GetWindowLongPtrW(f, GWL_STYLE) as u32).contains(WS_THICKFRAME)
+}
 unsafe fn ver_cheias(ilha: HWND) {
     let f = GetForegroundWindow();
     let mut v = CHEIAS.lock().unwrap();
     let m = MonitorFromWindow(f, MONITOR_DEFAULTTONULL);
     // Clique no nosso dock, no Iniciar ou na área de trabalho não diz nada sobre quem está na frente.
-    if !f.is_invalid() && !m.is_invalid() && f != ilha && !beirada::janelas().any(|b| b == f) && !sem_opiniao(f) {
+    if !f.is_invalid() && !m.is_invalid() && f != ilha && !nossa_solta(f) && !sem_opiniao(f) {
         v.retain(|c| c.0 != m.0 as isize);
         if ocupa(f, m) { v.push((m.0 as isize, f.0 as isize)) }
     }
@@ -29,11 +48,14 @@ const FOLGA: i32 = 14;
 const PASSO: Duration = Duration::from_millis(80);
 /// Olhadas seguidas com o mouse na beirada para a ilha aparecer. No canto de uma janela maximizada, onde fica o X dela, o dobro.
 const PARADO: u32 = 3;
+/// A ilha espera 0,7 s e leva meio segundo para sair. Em tela cheia, só depois disso a janela dela se esconde.
+const SAINDO: Duration = Duration::from_millis(1400);
 
 pub fn iniciar(app: AppHandle, ilha: isize) {
     thread::spawn(move || {
         let (mut coberta, mut perto, mut seguidas, mut volta) = (false, false, 0u32, 0u32);
         let mut focos = [HWND::default(); 2];
+        let mut saiu: Option<Instant> = None;
         let mut tapadas = Lado::DOCKS.map(|l| (l, false));
         loop {
             thread::sleep(PASSO);
@@ -41,11 +63,15 @@ pub fn iniciar(app: AppHandle, ilha: isize) {
             if crate::captura::aberta() { continue }
             let h = HWND(ilha as _);
             if volta % 12 == 0 {
-                let cheia = unsafe { tela_cheia(h) };
+                let cheia = unsafe { tela_cheia(h, coberta) };
                 if cheia != coberta {
                     coberta = cheia;
                     COBERTA.store(cheia, Relaxed);
-                    if cheia { onda::ligar("ilha", false) }
+                    saiu = None;
+                    if cheia {
+                        onda::ligar("ilha", false);
+                        if perto { (perto, seguidas) = (false, 0); let _ = app.emit("perto", false); }
+                    }
                     // Voltar com SHOWNOACTIVATE não rouba o foco de ninguém.
                     for j in std::iter::once(h).chain(beirada::janela(Lado::Topo)) { unsafe { let _ = ShowWindowAsync(j, if cheia { SW_HIDE } else { SW_SHOWNOACTIVATE }); } }
                 }
@@ -60,13 +86,21 @@ pub fn iniciar(app: AppHandle, ilha: isize) {
             unsafe { devolver_foco(h, &mut focos) };
             let v = app.state::<Vidro>();
             // A barra que aparece com a ilha fica enquanto o mouse anda por ela, ou com um painel dela aberto.
-            let meio = unsafe { mouse_na_zona(h, v.area("ilha")) };
-            let canto = if meio || perto || coberta { None } else { unsafe { mouse_no_canto(&app) } };
-            let dentro = !coberta && (meio || canto.is_some() || perto && !app.state::<Guardada>().ler().topo.fixa && (unsafe { mouse_na_barra(v.area("topo")) } || crate::painel_de_cima(&app)));
+            let chama = !coberta || chama_na_cheia(&app);
+            // Em tela cheia a janela está escondida: o lugar em que a ilha ficaria não conta, só a beirada.
+            let meio = chama && unsafe { mouse_na_zona(h, if coberta && !perto { None } else { v.area("ilha") }) };
+            let canto = if meio || perto || !chama { None } else { unsafe { mouse_no_canto(&app) } };
+            let dentro = chama && (meio || canto.is_some() || perto && (coberta || !app.state::<Guardada>().ler().topo.fixa) && (unsafe { mouse_na_barra(v.area("topo")) } || crate::painel_de_cima(&app)));
             seguidas = if dentro { seguidas + 1 } else { 0 };
             // Para entrar, o mouse precisa parar ali um instante; só passar pelo topo não conta.
-            let agora = if perto { dentro } else { seguidas >= canto.unwrap_or(PARADO) };
-            if agora != perto { perto = agora; let _ = app.emit("perto", perto); }
+            let agora = if perto { dentro } else { seguidas >= canto.unwrap_or(PARADO) && (!coberta || pode_chamar()) };
+            let as_duas = || std::iter::once(h).chain(beirada::janela(Lado::Topo));
+            if agora != perto {
+                perto = agora;
+                if coberta { saiu = (!perto).then(Instant::now); if perto { as_duas().for_each(trazer_por_cima) } }
+                let _ = app.emit("perto", perto);
+            }
+            if coberta && saiu.is_some_and(|t| t.elapsed() > SAINDO) { saiu = None; for j in as_duas() { unsafe { let _ = ShowWindowAsync(j, SW_HIDE); } } }
         }
     });
 }
@@ -163,9 +197,10 @@ fn na_zona(x: i32, y: i32, largura: i32, area: Option<[i32; 4]>, arrastando: boo
 }
 
 /// Alguma janela ocupa o monitor inteiro da ilha (jogo, vídeo)?
-unsafe fn tela_cheia(ilha: HWND) -> bool {
+unsafe fn tela_cheia(ilha: HWND, antes: bool) -> bool {
     let f = GetForegroundWindow();
-    if f.is_invalid() || f == ilha || sem_opiniao(f) { return false }
+    if f.is_invalid() || sem_opiniao(f) { return false }
+    if f == ilha || nossa_solta(f) { return antes && tomada(ilha) }
     let m = MonitorFromWindow(ilha, MONITOR_DEFAULTTOPRIMARY);
     MonitorFromWindow(f, MONITOR_DEFAULTTONULL) == m && ocupa(f, m)
 }

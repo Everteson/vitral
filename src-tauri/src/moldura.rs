@@ -60,7 +60,7 @@ unsafe extern "system" fn mensagem(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _i
         }
         // Ao reservar o topo para a barra, o Explorer empurra as outras janelas para baixo. A tela principal começa sempre no zero.
         WM_WINDOWPOSCHANGING if modo == Modo::NoTopo as usize => { (*(lp.0 as *mut WINDOWPOS)).y = 0; DefSubclassProc(h, msg, wp, lp) }
-        WM_SHOWWINDOW => { let r = DefSubclassProc(h, msg, wp, lp); limpar(h); r }
+        WM_SHOWWINDOW => { let r = DefSubclassProc(h, msg, wp, lp); limpar(h); if wp.0 != 0 { crate::vidro::apareceu() } r }
         _ => DefSubclassProc(h, msg, wp, lp),
     }
 }

@@ -26,6 +26,8 @@ pub fn acertar(app: &AppHandle) {
         }
     }
 }
+/// Com um programa por cima de tudo, a janela dos widgets não está à vista. Vale sim para qualquer outra.
+pub fn a_vista(nome: &str) -> bool { qual(nome).is_none_or(|i| VISTAS[i].load(Relaxed)) }
 pub fn fechou(i: usize) { JANELAS[i].store(0, Relaxed); VISTAS[i].store(true, Relaxed) }
 /// Já desenhou: aparece no lugar dela, sem tirar o foco de ninguém.
 pub fn mostrar(i: usize, j: &WebviewWindow) -> tauri::Result<()> {

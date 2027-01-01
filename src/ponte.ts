@@ -1,7 +1,7 @@
 // Conversa com o Rust. Fora do app (navegador, durante o desenho da tela) usa dados de exemplo.
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview, type DragDropEvent } from "@tauri-apps/api/webview";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { Evento } from "./agenda/itens";
 import type { NomeIcone } from "./Icone.vue";
 import type { Ajuste, App, Config, Parte } from "./config";
@@ -41,7 +41,7 @@ interface LadoDaPergunta { tam: number; data: number }
 export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
 export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
 export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
-type Eventos = { icone_mudou: string; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+type Eventos = { icone_mudou: string; vidro: null; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -193,6 +193,9 @@ export const copiadosLevar = (id: number) => invoke<void>("copiados_levar", { id
 export const iniciarAlternar = () => mandar("iniciar_alternar");
 export const partidaLer = () => (noApp ? invoke<boolean>("partida_ler") : Promise.resolve(false));
 export const partidaMudar = (ligar: boolean) => mandar("partida_mudar", { ligar });
+export const partidaCedo = (sim: boolean) => mandar("partida_cedo", { sim });
+/** A borda curva do vidro. Recusa se este Windows não aceita. */
+export const lenteMudar = (sim: boolean) => mandar("lente_mudar", { sim });
 export const alternarMiniaturas = (vez: number, lugares: { h: number; x: number; y: number; w: number; a: number }[]) => mandar("alternar_miniaturas", { vez, lugares });
 export const alternarIr = (i: number) => mandar("alternar_ir", { i });
 export const alternarEscolher = (i: number) => mandar("alternar_escolher", { i });
@@ -266,7 +269,8 @@ export const acervoDisco = (acao: "formatar" | "ejetar", disco: string) => soNoA
 export const acervoTitulo = (titulo: string) => mandar("acervo_titulo", { titulo });
 export const mostrarJanela = () => mandar("mostrar");
 export const fecharJanela = () => mandar("fechar");
-export function ouvir<E extends keyof Eventos>(evento: E, fn: (v: Eventos[E]) => void) { if (noApp) void listen<Eventos[E]>(evento, (e) => fn(e.payload)); }
+/** Só os avisos para todos e os desta janela. O `listen` solto ouve também os das outras, e o dock de uma tela seguia o da outra. */
+export function ouvir<E extends keyof Eventos>(evento: E, fn: (v: Eventos[E]) => void) { if (noApp) void getCurrentWebviewWindow().listen<Eventos[E]>(evento, (e) => fn(e.payload)); }
 
 // ---------- Mural ----------
 export interface EstadoDoMural { telas: { largura: number; altura: number; estado: "tocando" | "parado" | "abrindo" | ""; erro: string }[]; engine: boolean; riva: boolean }

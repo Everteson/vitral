@@ -162,7 +162,7 @@ flowchart LR
 - O **vidro** não é CSS: o `backdrop-filter` só enxerga a própria página. Quem borra é o Windows, numa camada embaixo de uma tela web transparente. A tela avisa onde está cada cartão e o Rust move a peça de vidro com a mesma curva da animação.
 - As **telas** não conhecem o tema. Elas usam variáveis, e o tema só troca os valores.
 - A **música** chega por evento, e o resto olha poucas coisas por segundo: parado, o app inteiro mediu de 0 a 0,3% de CPU.
-- Em **jogo ou vídeo em tela cheia** tudo some, e os atalhos voltam a ser os do Windows.
+- Em **jogo ou vídeo em tela cheia** tudo some, e os atalhos voltam a ser os do Windows. Nas configurações dá para o mouse na beirada chamar o dock e a ilha mesmo assim.
 - A **barra de tarefas** volta sozinha se o Vitral fechar ou travar: uma segunda cópia dele, sem janela, só espera por isso.
 
 ## Instalação
@@ -172,7 +172,7 @@ flowchart LR
 > [!NOTE]
 > O Vitral ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**. O código está todo aqui, e o instalador é gerado pelo GitHub Actions a partir dele.
 
-<img src="docs/icons/ligar.svg" width="20" alt=""> **Iniciar com o Windows:** é uma caixinha no instalador. Depois, dá pra mudar em **Configurações → Windows**.
+<img src="docs/icons/ligar.svg" width="20" alt=""> **Iniciar com o Windows:** é uma caixinha no instalador. Depois, dá pra mudar em **Configurações → Windows**. Ele não entra na fila dos outros programas: abre junto com a área de trabalho.
 
 <img src="docs/icons/comando.svg" width="20" alt=""> **Compilar** (Node 24, Rust estável com MSVC, Build Tools do Visual Studio 2022)
 
@@ -280,6 +280,7 @@ Nada é injetado em outros programas, e tudo volta ao normal.
 | Recentes no menu do dock | lê as listas que a barra do Windows já mostra, sem mudar nada | não muda nada |
 | Relógio e volume da barra | janela invisível por cima, sem injeção | ao fechar o Vitral |
 | Iniciar com o Windows | uma linha em `HKCU\...\Run`, só pro seu usuário | ao desligar a opção ou desinstalar |
+| Abrir antes dos outros programas | uma tarefa de login, "Vitral de (seu usuário)", sem administrador | ao desligar a opção ou desinstalar |
 | Acesso rápido e recentes | o que é aberto ou fixado no Acervo entra nas listas do Windows | pelo botão direito, no Acervo ou no Explorer |
 
 O navegador embutido é um processo à parte e pode ser derrubado por programa que se injeta nele, como o RivaTuner. O Vitral percebe e se reabre sozinho, até 3 vezes seguidas.

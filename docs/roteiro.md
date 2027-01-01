@@ -5,9 +5,9 @@ O que já existe e o que vem depois.
 **1. Ilha**
 - [x] Música atual, capa, controles, tempo e onda do som real
 - [x] Vidro com transparência ajustável (`forca` em `src/temas/index.ts`)
-- [ ] Refração curva na borda, estilo iOS (ver `docs/vidro.md`)
+- [x] Refração curva na borda, estilo iOS, com opção (ver `docs/vidro.md`)
 - [x] Retrátil: aparece com o mouse no topo da tela e quando a música troca
-- [x] Some em jogo ou vídeo em tela cheia
+- [x] Some em jogo ou vídeo em tela cheia, ou vem só com o mouse na beirada (com opção)
 - [x] Notificação nova do Windows desce na ilha, e o balão dele fica quieto
 - [x] Volume na ilha, com as teclas do teclado, no lugar do balão do Windows
 - [ ] Timer na ilha
@@ -47,7 +47,8 @@ O que já existe e o que vem depois.
 - [x] Prévia das janelas ao vivo
 - [ ] Contador de notificação no ícone
 - [x] Barra do Windows: mostrar, ocultar sozinha ou esconder, e devolver sempre, até se o Vitral travar
-- [ ] Testar com LoL e CoD antes de esconder a barra por padrão
+- [x] Testado com LoL e CoD com a barra escondida
+- [x] Abre por uma tarefa de login, na frente da fila do Windows, e a barra some antes de as nossas telas ficarem prontas
 
 **6. Menu Iniciar** (tecla `Win`)
 - [x] Fixados (começa com os do Iniciar do Windows), recentes e todos os apps por letra

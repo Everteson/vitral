@@ -68,7 +68,9 @@ pub fn ler() -> Vec<Item> {
             v.push(Item { id: format!("{letra}:{nome}"), ligado: ligado(raiz, "StartupFolder", &nome), do_pc: raiz == HKEY_LOCAL_MACHINE, admin: raiz == HKEY_LOCAL_MACHINE, origem: "pasta", app: String::new(), sumiu: alvo.contains(":\\") && !Path::new(&alvo).exists(), nome: f.file_stem().unwrap().to_string_lossy().into_owned(), comando: f.to_string_lossy().into_owned(), exe: alvo });
         }
     }
-    v.extend(tarefas().unwrap_or_default());
+    // A do Vitral é o outro caminho do item dele no registro, que já está na lista e manda nos dois.
+    let nossa = format!("t:\\{}", crate::partida::nome_da_tarefa());
+    v.extend(tarefas().unwrap_or_default().into_iter().filter(|i| i.id != nossa));
     v.extend(da_loja());
     v.sort_by_key(|i| i.nome.to_lowercase());
     v
