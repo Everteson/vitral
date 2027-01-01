@@ -3,6 +3,7 @@ import type { Component } from "vue";
 import type { NomeIcone } from "../Icone.vue";
 import { secoes as nomes } from "./nomes";
 import Acervo from "./Acervo.vue";
+import Agenda from "./Agenda.vue";
 import Aparencia from "./Aparencia.vue";
 import Atualizar from "./Atualizar.vue";
 import Avisos from "./Avisos.vue";
@@ -40,6 +41,7 @@ const telas: Record<(typeof nomes)[number]["id"], Component> = {
   bandeja: Bandeja,
   dash: Dash,
   clima: Clima,
+  agenda: Agenda,
   windows: Windows,
   atualizar: Atualizar,
 };

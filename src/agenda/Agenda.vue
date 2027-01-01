@@ -4,7 +4,7 @@ import { esperar, usarPainel } from "../cartoes";
 import { config } from "../config";
 import Avisos from "./Avisos.vue";
 import Calendario from "./Calendario.vue";
-import { carregar } from "./notas";
+import { carregar, olhar, seguir } from "./notas";
 import Relogio from "./Relogio.vue";
 import Tempo from "./Tempo.vue";
 
@@ -14,7 +14,7 @@ const embaixo = location.hash.endsWith("-baixo");
 const soAvisos = location.hash === "#avisos", comAvisos = soAvisos || embaixo || !config.value.topo.ligada;
 const raiz = ref<HTMLElement>();
 usarPainel(raiz);
-if (!soAvisos) void esperar(carregar());
+if (!soAvisos) { seguir(); void esperar(carregar()); olhar(); }
 </script>
 
 <template>

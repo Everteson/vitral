@@ -1,27 +1,16 @@
 import { ref } from "vue";
-import { notaApagar, notaCriar, notasLer, type Nota } from "../ponte";
+import { agendasEventos, agendasOlhar, notaApagar, notaCriar, notasLer, ouvir, type Nota } from "../ponte";
+import { chave, type Evento } from "./itens";
 
-export const notas = ref<Nota[]>([]);
-export const carregar = async () => { notas.value = await notasLer(); };
+export * from "./itens";
+export const notas = ref<Nota[]>([]), eventos = ref<Evento[]>([]);
+export const carregar = async () => { [notas.value, eventos.value] = await Promise.all([notasLer(), agendasEventos().catch(() => [])]); };
+/** Para a janela que fica aberta: o que mudar em outra chega aqui. */
+export function seguir() { ouvir("notas", (v) => (notas.value = v)); ouvir("eventos", (v) => (eventos.value = v)); }
+/** Ao abrir um painel, pergunta se há evento novo. Quem manda na pressa é o Rust. */
+export const olhar = () => void agendasOlhar(false);
 export const criar = async (dia: string, hora: string, texto: string) => { notas.value = await notaCriar(dia, hora, texto); };
 export const apagar = async (id: number) => { notas.value = await notaApagar(id); };
-
-/** Data local em AAAA-MM-DD. O toISOString daria o dia de Londres. */
-export const chave = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const deChave = (c: string) => { const [a, m, d] = c.split("-").map(Number); return new Date(a, m - 1, d); };
-/** "Hoje", "Amanhã", "sexta, 1 jan". */
-export function nomeDoDia(dia: string) {
-  const d = deChave(dia), longe = Math.round((d.getTime() - deChave(chave(new Date())).getTime()) / 86400000);
-  if (longe === 0) return "Hoje";
-  if (longe === 1) return "Amanhã";
-  if (longe === -1) return "Ontem";
-  return `${d.toLocaleDateString("pt-BR", { weekday: "long" }).replace("-feira", "")}, ${d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "").replace(" de ", " ")}`;
-}
-/** "Hoje, 14:00", "Amanhã", "4 jan, 09:30". */
-export function quando(n: Nota) {
-  const nome = nomeDoDia(n.dia), curto = nome.includes(",") ? nome.split(", ")[1] : nome;
-  return [curto, n.hora].filter(Boolean).join(", ");
-}
 
 /** Aceita 9, 930, 9:30, 9h30. Vazio é o dia todo; o que não for hora volta nulo. */
 export function lerHora(t: string) {

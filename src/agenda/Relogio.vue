@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import Icone from "../Icone.vue";
-import { chave, maiuscula, notas, quando } from "./notas";
+import { eventos, maiuscula, notas, proximos, quando } from "./notas";
 
 const agora = ref(new Date());
 const bate = window.setInterval(() => (agora.value = new Date()), 1000);
@@ -13,11 +13,11 @@ const hora = computed(() => agora.value.toLocaleTimeString("pt-BR", { hour: "2-d
 const data = computed(() => maiuscula(agora.value.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })));
 const giro = computed(() => { const s = agora.value.getSeconds(), m = agora.value.getMinutes() + s / 60; return { h: (h.value % 12) * 30 + m / 2, m: m * 6, s: s * 6 }; });
 
-/** A próxima nota de hoje em diante; as de hoje com hora já passada não contam. */
+/** A próxima nota ou evento. A conta é por minuto, não por segundo. */
 const proxima = computed(() => {
-  const hoje = chave(agora.value);
-  const n = notas.value.find((n) => n.dia > hoje || (n.dia === hoje && (!n.hora || n.hora >= hora.value)));
-  return n ? { texto: n.texto, quando: quando(n) } : null;
+  void hora.value;
+  const d = new Date(), n = proximos(notas.value, eventos.value, d, 1)[0];
+  return n ? { texto: n.texto, quando: quando(n, d) } : null;
 });
 </script>
 

@@ -1,24 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { apagar, carregar, chave, criar, lerDia, lerHora, maiuscula, nomeDoDia, notas } from "../agenda/notas";
+import { apagar, carregar, chave, corDe, criar, dica, doDia, eventos, lerDia, lerHora, maiuscula, nomeDoDia, notas, olhar, seguir, type Item } from "../agenda/notas";
 import { esperar, usarPainel } from "../cartoes";
 import Icone from "../Icone.vue";
 
 const raiz = ref<HTMLElement>(), campo = ref<HTMLInputElement>();
 usarPainel(raiz);
-void esperar(carregar());
+seguir(); void esperar(carregar()); olhar();
 onMounted(() => window.setTimeout(() => campo.value?.focus(), 400));
 
 const texto = ref(""), dia = ref(""), hora = ref(""), erro = ref("");
 const hoje = chave(new Date());
 const grupos = computed(() => {
-  const v: { dia: string; nome: string; antiga: boolean; notas: typeof notas.value }[] = [];
-  // As que já passaram ficam no fim, da mais nova para a mais velha.
-  for (const n of [...notas.value.filter((n) => n.dia >= hoje), ...notas.value.filter((n) => n.dia < hoje).reverse()]) {
-    const u = v.at(-1);
-    if (u?.dia === n.dia) u.notas.push(n); else v.push({ dia: n.dia, nome: maiuscula(nomeDoDia(n.dia)), antiga: n.dia < hoje, notas: [n] });
-  }
-  return v;
+  const dias = new Set(notas.value.map((n) => n.dia)), d = new Date();
+  // Os eventos entram por duas semanas: mais do que isso é com o calendário.
+  for (let i = 0; i < 14; i++, d.setDate(d.getDate() + 1)) { const c = chave(d); if (eventos.value.some((e) => e.dia <= c && e.ateDia >= c)) dias.add(c); }
+  // Os dias que já passaram ficam no fim, do mais novo para o mais velho.
+  const ordem = [...dias].sort(), v = [...ordem.filter((c) => c >= hoje), ...ordem.filter((c) => c < hoje).reverse()];
+  return v.map((dia): { dia: string; nome: string; antiga: boolean; notas: Item[] } => ({ dia, nome: maiuscula(nomeDoDia(dia)), antiga: dia < hoje, notas: doDia(notas.value, dia < hoje ? [] : eventos.value, dia) }));
 });
 /** Mostra o que entendeu do dia digitado, antes de salvar. */
 const entendi = computed(() => { const d = lerDia(dia.value); return dia.value.trim() && d ? maiuscula(nomeDoDia(d)) : ""; });
@@ -33,7 +32,7 @@ async function salvar() {
 <template>
   <div ref="raiz" class="coluna" @contextmenu.prevent>
     <article class="notas placa" data-cartao>
-      <h1>Notas</h1>
+      <h1>{{ eventos.length ? "Notas e agenda" : "Notas" }}</h1>
       <form @submit.prevent="salvar">
         <input ref="campo" v-model="texto" class="inteiro" type="text" maxlength="200" placeholder="O que é para lembrar?" aria-label="Nota" />
         <input v-model="dia" type="text" maxlength="12" placeholder="Hoje" aria-label="Dia" />
@@ -44,7 +43,7 @@ async function salvar() {
       <div v-if="grupos.length" class="lista-notas">
         <section v-for="g in grupos" :key="g.dia" :class="{ antiga: g.antiga }">
           <h2>{{ g.nome }}</h2>
-          <p v-for="n in g.notas" :key="n.id"><time v-if="n.hora">{{ n.hora }}</time><span>{{ n.texto }}</span><button :aria-label="`Apagar ${n.texto}`" @click="apagar(n.id)"><Icone nome="fechar" :tamanho="12" /></button></p>
+          <p v-for="n in g.notas" :key="n.chave" :title="n.evento && dica(n)"><i v-if="n.evento" class="da-agenda" :style="{ background: corDe(n.evento.cor) }" /><time v-if="n.hora">{{ n.hora }}</time><span>{{ n.texto }}</span><button v-if="n.nota !== undefined" :aria-label="`Apagar ${n.texto}`" @click="apagar(n.nota)"><Icone nome="fechar" :tamanho="12" /></button></p>
         </section>
       </div>
       <p v-else class="fraco">Nenhuma nota ainda.</p>

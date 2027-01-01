@@ -17,6 +17,7 @@ O que já existe e o que vem depois.
 
 **3. Painéis**
 - [x] Agenda: notificações, relógio, calendário com nota por dia, clima por hora
+- [x] Google Agenda e outras por endereço iCal, só leitura, nas notas, no calendário, no dashboard e nos widgets
 - [x] Abre no clique do relógio da barra do Windows
 - [x] Painel rápido: luz noturna, legendas, não perturbe, volume, saída de som, brilho por monitor
 - [x] Relógio da barra abre a agenda; volume da barra abre o painel rápido

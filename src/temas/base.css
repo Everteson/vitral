@@ -25,3 +25,10 @@ button:disabled { opacity: 0.35; pointer-events: none }
 .coluna .fraco { font-size: var(--letra-2); color: var(--texto-2) }
 .coluna :is(button, input):focus-visible { outline: 2px solid var(--ligado); outline-offset: -2px }
 .ligado { text-shadow: none }
+
+/* A agenda de onde veio o evento, e as bolinhas dos dias com alguma coisa. */
+.da-agenda { flex: none; align-self: center; width: 3px; height: 14px; border-radius: 2px }
+.marcas { position: absolute; bottom: 3px; left: 50%; display: flex; gap: 2px; translate: -50% 0; pointer-events: none }
+.marcas i { width: 4px; height: 4px; border-radius: 50% }
+/* No dia de hoje o fundo é a cor de destaque: a bolinha usa a cor do número, para não sumir. */
+:is(.hoje, .atual) > .marcas i { background: currentColor !important }

@@ -1,0 +1,21 @@
+// `npm run agenda`: confere a ordem, a hora de sair da lista e as bolinhas das notas com os eventos de fora.
+import assert from "node:assert/strict";
+import { dica, doDia, marcas, proximos, quando } from "../src/agenda/itens.ts";
+const ev = (texto, dia, hora = "", ateDia = dia, ateHora = hora, cor = 0) => ({ texto, dia, hora, ateDia, ateHora, local: "", agenda: "Casa", cor }), nota = (id, dia, hora, texto) => ({ id, dia, hora, texto });
+const as = (h, m = 0) => new Date(2027, 0, 4, h, m), nomes = (l) => l.map((i) => i.texto);
+const notas = [nota(1, "2027-01-04", "09:00", "n9"), nota(2, "2027-01-04", "", "n hoje"), nota(3, "2027-01-05", "08:00", "n amanhã")];
+const eventos = [ev("viagem", "2027-01-02", "", "2027-01-06", "", 1), ev("aula", "2027-01-04", "14:00", "2027-01-04", "15:00"), ev("feriado", "2027-01-04"), ev("festa", "2027-01-04", "22:00", "2027-01-04", "24:00"), ev("virada", "2027-01-04", "23:00", "2027-01-05", "02:00", 2), ev("velho", "2027-01-03", "10:00", "2027-01-03", "11:00"), ev("longe", "2027-03-01", "10:00", "2027-03-01", "11:00")];
+assert.deepEqual(nomes(proximos(notas, eventos, as(8))), ["n hoje", "feriado", "n9", "aula", "festa", "virada", "viagem", "n amanhã", "longe"]);
+assert.deepEqual(nomes(proximos(notas, eventos, as(14, 20), 3)), ["n hoje", "feriado", "aula"], "a aula fica até acabar, e a nota das 9 já saiu");
+assert.ok(!nomes(proximos(notas, eventos, as(15))).includes("aula"), "acabou às 15");
+assert.ok(nomes(proximos(notas, eventos, as(23, 59))).includes("festa"), "até a meia-noite");
+const lembrete = [ev("remédio", "2027-01-04", "10:00")]; assert.equal(proximos([], lembrete, as(10)).length, 1); assert.equal(proximos([], lembrete, as(10, 1)).length, 0);
+assert.deepEqual(doDia(notas, eventos, "2027-01-05").map((i) => [i.texto, i.hora]), [["viagem", ""], ["virada", ""], ["n amanhã", "08:00"]], "no segundo dia, sem a hora do começo");
+const em = (i, d) => quando({ dia: eventos[i].dia, hora: eventos[i].hora, evento: eventos[i] }, d);
+assert.deepEqual([em(1, as(8)), em(1, as(14, 20)), em(0, as(8)), em(2, as(8)), em(3, as(22, 30)), em(4, as(23, 30)), em(6, as(8))], ["Hoje, 14:00", "Até 15:00", "Até 6 jan", "Hoje", "Até meia-noite", "Até amanhã", "1 mar, 10:00"]);
+assert.equal(em(0, new Date(2027, 0, 6, 9)), "Até hoje"); assert.equal(quando({ dia: "2027-01-05", hora: "08:00" }, as(8)), "Amanhã, 08:00");
+const m = marcas(notas, eventos, "2027-01-01", "2027-01-31");
+assert.equal(m.get("2027-01-04").length, 3, "no máximo três"); assert.equal(m.get("2027-01-06").length, 1); assert.ok(!m.has("2027-01-07") && !m.has("2027-03-01"));
+assert.equal(new Set(m.get("2027-01-04")).size, 3, "sem repetir a cor");
+assert.equal(dica(doDia([], [ev("aula", "2027-01-04", "14:00", "2027-01-04", "15:00")], "2027-01-04")[0]), "aula\n14:00 às 15:00\nCasa");
+console.log("agenda: tudo certo");

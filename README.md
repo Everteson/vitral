@@ -104,7 +104,7 @@
     <td valign="top">
       <img src="docs/icons/agenda.svg" width="28" alt=""><br>
       <b>Agenda e notas</b><br>
-      Relógio, calendário com nota por dia e a previsão por hora. A nota aceita "amanhã", "sexta" ou "28/12".
+      Relógio, calendário com nota por dia e a previsão por hora. A nota aceita "amanhã", "sexta" ou "28/12". E mostra os próximos eventos do <b>Google Agenda</b>, ou de outra que dê um endereço iCal, sem conta nem login.
     </td>
     <td valign="top">
       <img src="docs/icons/temas.svg" width="28" alt=""><br>
@@ -288,6 +288,7 @@ O navegador embutido é um processo à parte e pode ser derrubado por programa q
 
 <img src="docs/icons/privacidade.svg" width="20" alt="">
 
+- O endereço secreto da agenda vale como senha: ele e os eventos ficam cifrados pelo Windows, fora do arquivo de preferências, e só são lidos. Nada é escrito na sua agenda.
 - O Vitral não tem servidor, conta nem telemetria. Preferências, notas e temas ficam em `%APPDATA%\dev.vitral.app`.
 - Saem do PC só a coordenada arredondada (~1 km) pro **Open-Meteo**, pra previsão, e pro **OpenStreetMap**, pro nome da cidade, se a localização for automática. Também sai o texto digitado na busca de cidade.
 - Três vezes por dia o Vitral pergunta ao **GitHub** se saiu versão nova, e só baixa quando você manda. Quando alguém procura por dinheiro no Iniciar, a lista de cotações vem da **[Frankfurter](https://frankfurter.dev)**, com os números do Banco Central Europeu: o valor procurado não sai do PC. Os dois se desligam nas configurações.

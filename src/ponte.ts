@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview, type DragDropEvent } from "@tauri-apps/api/webview";
+import type { Evento } from "./agenda/itens";
 import type { NomeIcone } from "./Icone.vue";
 import type { Ajuste, App, Config, Parte } from "./config";
 import type { Copiado } from "./copiados/lista";
@@ -40,7 +41,7 @@ interface LadoDaPergunta { tam: number; data: number }
 export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
 export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
 export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
-type Eventos = { icone_mudou: string; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+type Eventos = { icone_mudou: string; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -58,6 +59,15 @@ export const localNome = (lat: number, lon: number) => (noApp ? invoke<string | 
 export const notasLer = () => (noApp ? invoke<Nota[]>("notas_ler") : Promise.resolve(provisorias));
 export const notaCriar = (dia: string, hora: string, texto: string) => (noApp ? invoke<Nota[]>("nota_criar", { dia, hora, texto }) : Promise.resolve((provisorias = [...provisorias, { id: Date.now(), dia, hora, texto }])));
 export const notaApagar = (id: number) => (noApp ? invoke<Nota[]>("nota_apagar", { id }) : Promise.resolve((provisorias = provisorias.filter((n) => n.id !== id))));
+/** O endereço dela não volta para a tela. */
+export interface AgendaDeFora { id: number; nome: string; cor: number; ligada: boolean; quantos: number; quando: number; erro: string }
+export const agendasLer = () => (noApp ? invoke<AgendaDeFora[]>("agendas_ler") : Promise.resolve([]));
+export const agendasEventos = () => (noApp ? invoke<Evento[]>("agendas_eventos") : Promise.resolve([]));
+export const agendasPor = (endereco: string) => mandar("agendas_por", { endereco });
+export const agendasMudar = (id: number, m: { ligada?: boolean; cor?: number; nome?: string }) => mandar("agendas_mudar", { id, ...m });
+export const agendasTirar = (id: number) => mandar("agendas_tirar", { id });
+export const agendasOlhar = (ja: boolean) => mandar("agendas_olhar", { ja });
+export const agendasSite = () => mandar("agendas_site");
 export const avisosLer = () => (noApp ? invoke<Aviso[]>("avisos_ler") : Promise.resolve([]));
 export const avisoFechar = (id: number) => mandar("aviso_fechar", { id });
 export const avisosLimpar = () => mandar("avisos_limpar");

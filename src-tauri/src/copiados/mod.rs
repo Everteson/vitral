@@ -7,6 +7,7 @@ use serde::Serialize;
 use tauri::{ipc::Response, AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::{core::*, Win32::{Foundation::*, System::{DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*, Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT}, Threading::*}, UI::{Input::KeyboardAndMouse::*, Shell::HDROP, WindowsAndMessaging::*}}};
 use crate::{acervo::{arrasto, prancheta::{bloco, caminhos, lista as em_lista, Aberta}}, apps, atalhos, beirada, config::Guardada, vigia, Resposta};
+pub use guarda::{cifrar, decifrar};
 use guarda::{Guarda, Item, Partes, Tipo, LETRAS};
 
 pub const NOME: &str = "copiados";

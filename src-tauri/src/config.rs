@@ -10,7 +10,7 @@ pub struct Config {
     pub tema: String,
     /// Ícones dos apps: "originais", "estilo" (pixel art no tema pixel) ou "tema" (nas cores dele).
     pub icones: String,
-    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub som: Som, pub janela: Janela,
+    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub agendas: Agendas, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub som: Som, pub janela: Janela,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -73,6 +73,15 @@ pub struct Widget {
     pub estilo: String,
     /// Os dos atalhos. `None` mostra os do dashboard.
     pub apps: Option<Vec<crate::apps::App>>,
+}
+
+/// As agendas de fora. Os endereços delas não ficam aqui: valem como senha, e este arquivo não é cifrado.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub struct Agendas {
+    pub ligado: bool,
+    /// De quanto em quanto tempo pergunta se mudou algo.
+    pub minutos: u32,
 }
 
 /// Barra de cima.
@@ -363,11 +372,12 @@ pub struct Windows {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Cidade { pub nome: String, pub regiao: String, pub lat: f64, pub lon: f64 }
 
-impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), som: Som::default(), janela: Janela::default() } } }
+impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), agendas: Agendas::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), som: Som::default(), janela: Janela::default() } } }
 impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false, volume: true, copias: true } } }
 impl Default for Widgets { fn default() -> Self { Self { ligado: true, travados: false, lista: vec![] } } }
 impl Default for Widget { fn default() -> Self { Self { id: String::new(), tipo: "relogio".into(), tela: 0, x: 40.0, y: 40.0, tam: "p".into(), estilo: String::new(), apps: None } } }
 impl Default for Atualizar { fn default() -> Self { Self { avisar: true, vista: String::new() } } }
+impl Default for Agendas { fn default() -> Self { Self { ligado: true, minutos: 15 } } }
 impl Default for Avisos { fn default() -> Self { Self { agrupar: true } } }
 impl Default for Topo { fn default() -> Self { Self { ligada: true, fixa: false } } }
 impl Default for Dock { fn default() -> Self { Self { ligado: true, modo: "desviar".into(), reservar: false, todas: true, previa: true, lado: "baixo".into(), alinhar: "centro".into(), apps: None } } }

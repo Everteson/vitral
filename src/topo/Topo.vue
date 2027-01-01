@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Barra de cima: energia e notas à esquerda; rede, som, hora e avisos à direita. A ilha e o microfone ficam no meio, em outra janela.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { carregar, chave, notas } from "../agenda/notas";
+import { carregar, chave, doDia, eventos, notas } from "../agenda/notas";
 import { animarVidro, estiloDe } from "../cartoes";
 import { config } from "../config";
 import { opcoesEnergia, type Acao } from "../energia";
@@ -49,7 +49,7 @@ watch(visivel, (v) => {
   bate = window.setInterval(tique, 1000);
 }, { immediate: true });
 
-const deHoje = computed(() => { const h = hora.value; return h ? notas.value.filter((n) => n.dia === chave(new Date())).length : 0; });
+const deHoje = computed(() => { const h = hora.value; return h ? doDia(notas.value, eventos.value, chave(new Date())).length : 0; });
 
 /** A roda muda o volume e o botão do meio cala, como na barra do Windows. O número aparece só enquanto mexe. */
 const numero = ref(false), mandarVolume = suave((v: number) => somMudar({ volume: v, mudo: false }));

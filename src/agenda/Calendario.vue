@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import Icone from "../Icone.vue";
-import { apagar, chave, criar, deChave, lerHora, maiuscula, notas } from "./notas";
+import { apagar, chave, corDe, criar, deChave, dica, doDia as itensDoDia, eventos, lerHora, maiuscula, marcas, notas } from "./notas";
 
 /** Com a barra de cima, quem escreve é o painel de notas; aqui só se vê as do dia. */
 defineProps<{ escrever: boolean }>();
@@ -15,12 +15,12 @@ const escolhido = ref(hoje.value);
 const mes = ref(deChave(hoje.value.slice(0, 8) + "01"));
 const titulo = computed(() => maiuscula(mes.value.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).replace(" de ", " ")));
 const semana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const comNota = computed(() => new Set(notas.value.map((n) => n.dia)));
 const dias = computed(() => {
   const a = mes.value.getFullYear(), m = mes.value.getMonth(), antes = new Date(a, m, 1).getDay();
   return Array.from({ length: 42 }, (_, i) => { const d = new Date(a, m, i - antes + 1); return { id: chave(d), n: d.getDate(), fora: d.getMonth() !== m }; });
 });
-const doDia = computed(() => notas.value.filter((n) => n.dia === escolhido.value));
+const bolinhas = computed(() => marcas(notas.value, eventos.value, dias.value[0].id, dias.value[41].id));
+const doDia = computed(() => itensDoDia(notas.value, eventos.value, escolhido.value));
 const nomeDia = computed(() => deChave(escolhido.value).toLocaleDateString("pt-BR", { day: "numeric", month: "long" }));
 
 const texto = ref(""), hora = ref(""), erro = ref("");
@@ -45,10 +45,10 @@ async function salvar() {
     </header>
     <div class="grade">
       <small v-for="s in semana" :key="s">{{ s }}</small>
-      <button v-for="d in dias" :key="d.id" :class="{ fora: d.fora, atual: d.id === hoje, escolhido: d.id === escolhido, nota: comNota.has(d.id) }" :aria-pressed="d.id === escolhido" @click="escolher(d)">{{ d.n }}</button>
+      <button v-for="d in dias" :key="d.id" :class="{ fora: d.fora, atual: d.id === hoje, escolhido: d.id === escolhido }" :aria-pressed="d.id === escolhido" @click="escolher(d)">{{ d.n }}<span v-if="bolinhas.has(d.id)" class="marcas"><i v-for="c in bolinhas.get(d.id)" :key="c" :style="{ background: c }" /></span></button>
     </div>
     <ul v-if="doDia.length">
-      <li v-for="n in doDia" :key="n.id"><time>{{ n.hora || "Dia todo" }}</time><span :title="n.texto">{{ n.texto }}</span><button :aria-label="`Apagar ${n.texto}`" @click="apagar(n.id)"><Icone nome="fechar" :tamanho="12" /></button></li>
+      <li v-for="n in doDia" :key="n.chave"><i v-if="n.evento" class="da-agenda" :style="{ background: corDe(n.evento.cor) }" /><time>{{ n.hora || "Dia todo" }}</time><span :title="dica(n)">{{ n.texto }}</span><button v-if="n.nota !== undefined" :aria-label="`Apagar ${n.texto}`" @click="apagar(n.nota)"><Icone nome="fechar" :tamanho="12" /></button></li>
     </ul>
     <form v-if="escrever" @submit.prevent="salvar">
       <input v-model="hora" class="hora" type="text" maxlength="5" placeholder="Hora" aria-label="Hora" />
@@ -73,7 +73,7 @@ async function salvar() {
 .grade .escolhido { box-shadow: inset 0 0 0 1.5px var(--ligado) }
 .grade .atual { background: var(--ligado); color: var(--no-ligado); text-shadow: none; font-weight: 600 }
 .grade .atual:hover { background: var(--ligado) }
-.grade .nota::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: var(--raio-botao); background: var(--alerta) }
+.grade .marcas { bottom: 4px }
 .calendario ul { max-height: 108px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--apagado) transparent }
 .calendario li { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 10px; background: var(--campo); border-radius: var(--raio-campo) }
 .calendario li + li { margin-top: 3px }

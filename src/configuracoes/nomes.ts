@@ -18,6 +18,7 @@ export const secoes = [
   { id: "bandeja", nome: "Bandeja", icone: "bandeja" },
   { id: "dash", nome: "Dashboard", icone: "painel" },
   { id: "clima", nome: "Clima", icone: "clima" },
+  { id: "agenda", nome: "Agenda", icone: "agenda" },
   { id: "windows", nome: "Windows", icone: "janelas" },
   { id: "atualizar", nome: "Atualização", icone: "baixar" },
 ] as const satisfies { id: string; nome: string; icone: NomeIcone }[];
