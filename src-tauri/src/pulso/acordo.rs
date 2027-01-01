@@ -2,7 +2,9 @@
 use serde::{Deserialize, Serialize};
 
 /// Muda quando um pedido muda. Diferente do que está instalado, a tela oferece atualizar.
-pub const VERSAO: u32 = 3;
+pub const VERSAO: u32 = 4;
+/// A primeira que conta quadros.
+#[allow(dead_code)] pub const CONTA_QUADROS: u32 = 4;
 /// O mais antigo que ainda entende todos os pedidos de hoje: até a pessoa aprovar a troca, ele continua servindo.
 #[allow(dead_code)] pub const SERVE: u32 = 2;
 pub const CANO: &str = r"\\.\pipe\vitral-pulso";
@@ -19,6 +21,8 @@ pub enum Pedido {
     Medir,
     /// Só a temperatura e a energia, para o histórico: sem contar rede nem disco, quase não custa.
     Sensores,
+    /// Quantos quadros por segundo um programa entrega.
+    Quadros { pid: u32 },
     /// Quem tem abertos estes arquivos. Responde números de processo, e nunca o que há dentro.
     Preso { caminhos: Vec<String> },
     Encerrar { alvos: Vec<(u32, i64)>, filhos: bool },
@@ -32,7 +36,7 @@ pub struct Trafego { pub le: u64, pub grava: u64, pub desce: u64, pub sobe: u64 
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct Medida { pub trafego: Vec<(u32, Trafego)>, pub graus: Option<f32>, pub watts: Option<f32>, /** Por que não veio temperatura. */ pub falta: String, /** Graus de cada núcleo. Nos Ryzen, de cada bloco de núcleos. */ #[serde(default)] pub nucleos: Vec<f32>, #[serde(default)] pub blocos: bool }
 #[derive(Serialize, Deserialize, Debug)]
-pub enum Volta { Versao(u32), Medida(Medida), /** Um por caminho. Nulo quando não deu para olhar. */ Presos(Vec<Option<Vec<u32>>>), Fim(super::mexer::Fim), Feito, Erro(String) }
+pub enum Volta { Versao(u32), Medida(Medida), Quadros(Option<f32>), /** Um por caminho. Nulo quando não deu para olhar. */ Presos(Vec<Option<Vec<u32>>>), Fim(super::mexer::Fim), Feito, Erro(String) }
 
 #[cfg(test)]
 mod testes {

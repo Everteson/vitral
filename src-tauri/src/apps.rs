@@ -127,8 +127,18 @@ fn endereco(id: &str) -> HSTRING { HSTRING::from(id.strip_prefix(ARQUIVO).map(St
 pub fn abrir(id: &str) { if id == crate::pulso::APP { return crate::pulso::abrir() } if crate::acervo::assumir(id) { return } unsafe { ShellExecuteW(None, w!("open"), &endereco(id), None, None, SW_SHOWNORMAL); } }
 
 static ICONES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+const GRANDE: &str = "grande:";
+fn esquecer(id: &str) { if let Some(v) = ICONES.lock().unwrap().as_mut() { v.remove(id); v.remove(&format!("{GRANDE}{id}")); } }
 /// PNG em endereço `data:`. Guardado, porque o Windows demora para montar cada um. O que falhou não se guarda: na partida do PC ele falha à toa.
 pub fn icone(id: &str) -> Option<String> {
+    // O mesmo ícone, para desenhar grande na tela. Quem não tem um desenho grande fica com o comum.
+    if let Some(comum) = id.strip_prefix(GRANDE) {
+        if let Some(i) = ICONES.lock().unwrap().get_or_insert_default().get(id) { return Some(i.clone()) }
+        let feito = if comum.starts_with("tipo:") || comum == crate::pulso::APP || proprio(comum).is_some() { None } else { unsafe { desenhar_grande(comum) }.ok().flatten() };
+        let feito = feito.or_else(|| icone(comum))?;
+        ICONES.lock().unwrap().get_or_insert_default().insert(id.into(), feito.clone());
+        return Some(feito)
+    }
     if let Some(i) = ICONES.lock().unwrap().get_or_insert_default().get(id) { return Some(i.clone()) }
     if let Some(i) = proprio(id) { ICONES.lock().unwrap().get_or_insert_default().insert(id.into(), i.clone()); return Some(i) }
     let feito = match id.strip_prefix("tipo:") { Some(t) => crate::acervo::icones::do_tipo(t), None if id == crate::pulso::APP => Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(include_bytes!("../icons/pulso.png")))), None => unsafe { desenhar(id) }.ok() }?;
@@ -157,12 +167,12 @@ pub fn trocar_icone(id: &str) -> std::result::Result<bool, String> {
     let Some(png) = png else { return Ok(false) };
     let a = pasta.join(nome_do_proprio(id));
     std::fs::create_dir_all(pasta).and_then(|_| std::fs::write(&a, png)).map_err(|e| e.to_string())?;
-    if let Some(v) = ICONES.lock().unwrap().as_mut() { v.remove(id); }
+    esquecer(id);
     Ok(true)
 }
 pub fn voltar_icone(id: &str) -> std::result::Result<(), String> {
     if let Some(p) = PROPRIOS.get() { match std::fs::remove_file(p.join(nome_do_proprio(id))) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()), _ => {} } }
-    if let Some(v) = ICONES.lock().unwrap().as_mut() { v.remove(id); }
+    esquecer(id);
     Ok(())
 }
 unsafe fn escolher_imagem() -> Result<Option<Vec<u8>>> {
@@ -197,6 +207,25 @@ unsafe fn desenhar(id: &str) -> Result<String> {
     let r = em_png(mapa, LADO);
     let _ = DeleteObject(mapa.into());
     r
+}
+
+/// `None` quando o Windows só tem um pequeno e devolve ele perdido no meio do quadrado.
+unsafe fn desenhar_grande(id: &str) -> Result<Option<String>> {
+    const LADO: i32 = 192;
+    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    let f: IShellItemImageFactory = SHCreateItemFromParsingName(&endereco(id), None)?;
+    let mapa = f.GetImage(SIZE { cx: LADO, cy: LADO }, SIIGBF_ICONONLY)?;
+    let px = pontos(mapa, LADO, LADO);
+    let _ = DeleteObject(mapa.into());
+    let px = px?;
+    if !enche(&px, LADO as usize) { return Ok(None) }
+    Ok(Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png_de(&px, LADO as u32)?))))
+}
+/// O desenho ocupa pelo menos metade do quadrado, na largura ou na altura.
+fn enche(px: &[u8], lado: usize) -> bool {
+    let (mut x, mut y) = ((lado, 0), (lado, 0));
+    for (n, p) in px.chunks_exact(4).enumerate() { if p[3] > 20 { let (a, b) = (n % lado, n / lado); x = (x.0.min(a), x.1.max(a)); y = (y.0.min(b), y.1.max(b)); } }
+    x.1 >= x.0 && y.1 >= y.0 && (x.1 - x.0).max(y.1 - y.0) * 2 >= lado
 }
 
 /// Um ícone que outro programa tem na mão.
@@ -247,6 +276,10 @@ fn ajustar_cores(px: &mut [u8]) {
 
 #[cfg(test)]
 mod testes {
+    #[test] fn icone_pequeno_no_meio_do_grande_nao_serve() {
+        let faz = |de: usize, ate: usize| { let mut p = vec![0u8; 100 * 100 * 4]; for y in de..ate { for x in de..ate { p[(y * 100 + x) * 4 + 3] = 255 } } p };
+        assert!(super::enche(&faz(5, 95), 100)); assert!(!super::enche(&faz(38, 62), 100)); assert!(!super::enche(&faz(0, 0), 100));
+    }
     #[test] fn icone_escolhido_fica_inteiro_no_quadrado() {
         let (q, l) = super::quadrado(&[9u8; 4 * 2 * 4], 4, 2); assert_eq!(l, 4); assert!(q[..16].iter().all(|x| *x == 0) && q[16..48].iter().all(|x| *x == 9) && q[48..].iter().all(|x| *x == 0));
         assert_eq!(super::nome_do_proprio("a"), "af63dc4c8601ec8c.png"); assert_ne!(super::nome_do_proprio("a"), super::nome_do_proprio("b"));

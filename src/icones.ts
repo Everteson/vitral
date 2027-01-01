@@ -5,6 +5,8 @@ import { appIcone, ouvir } from "./ponte";
 
 /** Segundos até cada nova tentativa. Depois da última é porque não tem mesmo. */
 export const ESPERAS = [1, 3, 8, 20, 60, 300];
+/** O mesmo ícone com mais pontos, para quem desenha grande. */
+export const GRANDE = "grande:";
 export const icones = reactive(new Map<string, string | null>());
 const pedidos = new Map<string, Promise<void>>();
 
@@ -14,7 +16,7 @@ async function tentar(id: string, vez: number): Promise<void> {
   else if (vez < ESPERAS.length) setTimeout(() => void tentar(id, vez + 1), ESPERAS[vez] * 1000);
 }
 // A pessoa trocou o ícone de um app: quem já mostrava pede de novo.
-ouvir("icone_mudou", (id) => { if (pedidos.has(id)) void tentar(id, 0); });
+ouvir("icone_mudou", (id) => { for (const x of [id, GRANDE + id]) if (pedidos.has(x)) void tentar(x, 0); });
 /** Termina na primeira resposta, tendo ícone ou não. */
 export function pedirIcone(id: string): Promise<void> {
   let p = pedidos.get(id);

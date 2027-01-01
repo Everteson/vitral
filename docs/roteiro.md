@@ -108,3 +108,18 @@ Cada parte liga e desliga sozinha.
 - [x] Mural: luz volumétrica do sol, recorte de luz e ossos em modelo 3D. Conferidos no Engine com 19 cenas de prova feitas aqui, porque nenhuma das 72 do PC usa
 - [x] Pulso: abrir no lugar do `taskmgr`, e temperatura por núcleo
 - [ ] Pulso: provar os sensores num Intel de verdade, e as ventoinhas da placa-mãe. Regras e partes em [`gerenciador.md`](gerenciador.md)
+
+## Palco, o PC pelo controle
+
+- [x] Abre quando o controle liga, e fecha quando ele desliga, com opção para cada um
+- [x] Início com o que foi usado por último, jogos da Steam, Riot, Epic, GOG e Xbox com capa e tempo jogado, e apps
+- [x] Painel do botão Xbox por cima de qualquer programa: volume, brilho, som, microfone, trocar de app e energia
+- [x] Modo mouse, com o teclado na tela do Windows
+- [x] Busca com teclado próprio
+- [ ] Assistir: Stremio, YouTube, Crunchyroll e Netflix, com "continuar assistindo"
+- [ ] Ajustes por jogo: tela, som e botões
+- [x] FPS, placa de vídeo, processador e gravação no painel, e contador no canto do jogo
+- [x] Jogo em tela cheia exclusiva: o painel o devolve para ela ao fechar. Conferido com [`tela_cheia.rs`](../src-tauri/examples/tela_cheia.rs)
+- [ ] Salvar os últimos 30 segundos, e o Discord no painel
+- [ ] Controles que não falam XInput (PlayStation e Switch)
+- [ ] Sons, tempo de jogo por semana e dois controles

@@ -69,8 +69,8 @@ async function limpar() { avisos.value = []; await avisosLimpar().catch((e) => (
 .avisos .abrir { display: flex; align-items: flex-start; gap: 10px; width: 100%; height: auto; padding: 8px 34px 8px 10px; background: var(--campo); border-radius: var(--raio-campo) }
 .avisos .abrir:hover { background: var(--botao) }
 .avisos .abrir:active { scale: 1 }
-.avisos .abrir > :is(img, svg) { flex: none; margin-top: 2px }
-.avisos .abrir span { display: block; flex: 1; min-width: 0; line-height: 1.35 }
+.avisos .abrir > :is(img, svg, .icone-de-app) { flex: none; margin-top: 2px }
+.avisos .abrir > span:not(.icone-de-app) { display: block; flex: 1; min-width: 0; line-height: 1.35 }
 .avisos .abrir small { display: block; font-size: var(--letra-2); color: var(--texto-2) }
 .avisos .abrir b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600 }
 .avisos .abrir i { display: -webkit-box; overflow: hidden; font-style: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }

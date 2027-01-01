@@ -1,7 +1,7 @@
 {
   "name": "vitral",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "temas": "node scripts/conferir-tema.mjs",
     "busca": "node scripts/conferir-busca.mjs",
     "widgets": "node scripts/conferir-widgets.mjs",
-    "agenda": "node scripts/conferir-agenda.mjs"
+    "agenda": "node scripts/conferir-agenda.mjs",
+    "palco": "node scripts/conferir-palco.mjs"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^6.0.0",

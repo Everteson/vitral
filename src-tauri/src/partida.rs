@@ -106,7 +106,7 @@ pub fn acertar(cedo: bool) -> std::result::Result<(), String> {
 }
 fn e_meu(linha: &str, exe: &str) -> bool { linha.to_lowercase().starts_with(&format!("\"{}\"", exe.to_lowercase())) }
 /// `vitral --sem-tarefa`: o desinstalador pede, para não sobrar nada.
-pub fn pediram_sem_tarefa() -> bool { let sim = tem("--sem-tarefa"); if sim { tirar_tarefa(&nome_da_tarefa()) } sim }
+pub fn pediram_sem_tarefa() -> bool { let sim = tem("--sem-tarefa"); if sim { tirar_tarefa(&nome_da_tarefa()); crate::palco::desinstalou() } sim }
 
 /// Ligado junto com o Windows, o Vitral pode chegar antes da barra de tarefas, e quase tudo aqui conversa com ela.
 /// Enquanto espera, a barra já some para quem a esconde, antes de qualquer tela nossa existir.

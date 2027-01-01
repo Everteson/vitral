@@ -16,12 +16,12 @@ const PEDACO: u64 = 2 << 20;
 const INTEIRO: u64 = 300 << 20;
 
 static VISTOS: Mutex<VecDeque<(String, PathBuf)>> = Mutex::new(VecDeque::new());
-fn endereco(p: &Path) -> String {
+pub fn endereco(p: &Path) -> String {
     let mut v = VISTOS.lock().unwrap();
     if let Some((c, _)) = v.iter().find(|(_, q)| q == p) { return format!("http://acervo.localhost/{c}") }
     let chave = format!("{:016x}{:016x}", RandomState::new().build_hasher().finish(), RandomState::new().build_hasher().finish());
     v.push_back((chave.clone(), p.into()));
-    if v.len() > 60 { v.pop_front(); }
+    if v.len() > 600 { v.pop_front(); }
     format!("http://acervo.localhost/{chave}")
 }
 fn final_de(p: &Path) -> String { p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() }

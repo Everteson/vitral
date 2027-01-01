@@ -41,7 +41,7 @@ interface LadoDaPergunta { tam: number; data: number }
 export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
 export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
 export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
-type Eventos = { icone_mudou: string; vidro: null; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+type Eventos = { palco: EstadoDoPalco; contador: Medidas; "palco-botao": string; icone_mudou: string; vidro: null; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -271,6 +271,27 @@ export const mostrarJanela = () => mandar("mostrar");
 export const fecharJanela = () => mandar("fechar");
 /** Só os avisos para todos e os desta janela. O `listen` solto ouve também os das outras, e o dock de uma tela seguia o da outra. */
 export function ouvir<E extends keyof Eventos>(evento: E, fn: (v: Eventos[E]) => void) { if (noApp) void getCurrentWebviewWindow().listen<Eventos[E]>(evento, (e) => fn(e.payload)); }
+
+// ---------- Palco ----------
+export interface Jogo { id: string; nome: string; loja: string; icone: string; capa: string | null; fundo: string | null; logo: string | null; deitada: string | null; minutos: number | null; ultima: number | null; pasta: string; mouse: boolean }
+/** `painel` é só a parte que abre por cima de um programa, e `frente` é esse programa. */
+export interface EstadoDoPalco { painel: boolean; ligado: boolean; bateria: number | null; mouse: boolean; exclusivo: boolean; frente: [number, string] | null }
+const palcoExemplo: EstadoDoPalco = { painel: false, ligado: true, bateria: 2, mouse: false, exclusivo: false, frente: null };
+/** De 0 a 1. Sem quadros, `falta` diz se não há o serviço do Pulso ou se ele é de antes. */
+export interface Medidas { fps: number | null; falta: "sem" | "velho" | null; placa: number | null; grausPlaca: number | null; processador: number | null; grausProcessador: number | null }
+export const palcoMedidas = () => (noApp ? invoke<Medidas>("palco_medidas") : Promise.resolve<Medidas>({ fps: 87, falta: null, placa: 0.67, grausPlaca: 61, processador: 0.32, grausProcessador: 58 }));
+export const palcoGravar = () => (noApp ? invoke<void>("palco_gravar") : Promise.resolve());
+export const contadorPronto = () => mandar("contador_pronto");
+export const palcoAbrir = () => mandar("palco_abrir");
+export const palcoPronto = () => (noApp ? invoke<EstadoDoPalco>("palco_pronto") : Promise.resolve(palcoExemplo));
+export const palcoMostrar = () => mandar("palco_mostrar");
+export const palcoEsconder = () => mandar("palco_esconder");
+export const palcoInteiro = () => mandar("palco_inteiro");
+export const palcoMouse = (sim: boolean) => mandar("palco_mouse", { sim });
+export const palcoJogos = () => (noApp ? invoke<Jogo[]>("palco_jogos") : Promise.resolve<Jogo[]>([{ id: "a", nome: "Um jogo de exemplo", loja: "Steam", icone: "", capa: null, fundo: null, logo: null, deitada: null, minutos: 393, ultima: Date.now() / 1000 - 9e4, pasta: "", mouse: false }]));
+export const palcoJogar = (id: string, mouse: boolean) => (noApp ? invoke<void>("palco_jogar", { id, mouse }) : Promise.resolve());
+export const palcoFecharPrograma = () => mandar("palco_fechar_programa");
+export const palcoIr = (h: number) => mandar("palco_ir", { h });
 
 // ---------- Mural ----------
 export interface EstadoDoMural { telas: { largura: number; altura: number; estado: "tocando" | "parado" | "abrindo" | ""; erro: string }[]; engine: boolean; riva: boolean }

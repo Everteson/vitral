@@ -13,6 +13,7 @@ export const secoes = [
   { id: "captura", nome: "Captura", icone: "captura" },
   { id: "copiados", nome: "Copiados", icone: "copiar" },
   { id: "encaixe", nome: "Encaixe", icone: "encaixe" },
+  { id: "palco", nome: "Palco", icone: "controle" },
   { id: "pulso", nome: "Pulso", icone: "pulso" },
   { id: "som", nome: "Som", icone: "volume" },
   { id: "bandeja", nome: "Bandeja", icone: "bandeja" },

@@ -198,6 +198,11 @@ pub fn sensores(fechado: bool) -> Sensores {
     if s.is_none_or(|(g, w)| g.or(w).is_none()) { *SEM.lock().unwrap() = Some(Instant::now()) }
     s.unwrap_or_default()
 }
+/// Os quadros por segundo de um programa, sem fazer ninguém esperar, ou por que não dá para saber.
+pub fn quadros(pid: u32) -> (Option<f32>, Option<&'static str>) {
+    if !pronta() { return (None, if instalado() { None } else { Some("sem") }) }
+    match DELE.load(SeqCst) { 0 => (None, None), v if v < super::acordo::CONTA_QUADROS => (None, Some("velho")), _ => (match pedir(&Pedido::Quadros { pid }) { Some(Volta::Quadros(q)) => q, _ => None }, None) }
+}
 /// Ninguém pede nada há um tempo: larga, e o serviço sai sozinho.
 pub fn faxina() { if super::aberta() { return } let parada = |q: &Option<Instant>| q.is_none_or(|q| q.elapsed() > Duration::from_secs(20)); if let Ok(mut g) = CONVERSA.try_lock() { if parada(&USADA.lock().unwrap()) { g.0 = None } } }
 /// A última resposta que chegou.
@@ -238,7 +243,7 @@ pub fn pedir(p: &Pedido) -> Option<Volta> {
         if c.sai.write_all(&linha).is_ok() && respondeu(&c.sai, if matches!(p, Pedido::Encerrar { .. } | Pedido::Preso { .. }) { 10 } else { 3 }) && c.entra.read_line(&mut volta).is_ok_and(|n| n > 0) { if let Ok(v) = serde_json::from_str(&volta) { *USADA.lock().unwrap() = Some(Instant::now()); return Some(v) } }
         // A conversa caiu. Pedido que muda alguma coisa não se repete às cegas.
         g.0 = None;
-        if !matches!(p, Pedido::Ola | Pedido::Medir | Pedido::Sensores | Pedido::Preso { .. }) { return None }
+        if !matches!(p, Pedido::Ola | Pedido::Medir | Pedido::Sensores | Pedido::Quadros { .. } | Pedido::Preso { .. }) { return None }
     }
     None
 }
@@ -257,5 +262,13 @@ mod testes {
     }
     /// Como o histórico faz, com a janela fechada. Precisa do serviço instalado. `cargo test de_fechado -- --ignored --nocapture`
     #[test] #[ignore] fn sensores_de_fechado() { let v: Vec<_> = (0..5).map(|_| { super::faxina(); let s = super::sensores(true); std::thread::sleep(std::time::Duration::from_secs(5)); s }).collect(); println!("{v:?}"); assert!(v[1..].iter().all(|s| s.0.is_some())); }
+    /// Com o serviço instalado e o jogo de mentira compilado. `cargo test quadros_de_verdade -- --ignored --nocapture`
+    #[test] #[ignore] fn quadros_de_verdade() {
+        let (e, d) = (std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join("examples/tela_cheia.exe"), std::env::temp_dir().join("vitral-tela-cheia.txt"));
+        let mut j = std::process::Command::new(e).args(["8", d.to_str().unwrap(), "12", "sem"]).spawn().unwrap();
+        let v: Vec<_> = (0..7).map(|_| { std::thread::sleep(std::time::Duration::from_secs(1)); super::quadros(j.id()) }).collect();
+        let _ = j.wait(); println!("{v:?}"); println!("{}", std::fs::read_to_string(&d).unwrap()); let _ = std::fs::remove_file(d);
+        assert!(v.last().unwrap().0.is_some_and(|q| q > 20.0));
+    }
     #[test] fn a_conta_e_so_numero() { assert!(super::e_conta(&super::conta().unwrap()) && !super::e_conta("S-1-5)(A;;GA;;;WD") && !super::e_conta("")); }
 }

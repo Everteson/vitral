@@ -22,15 +22,20 @@ pub fn aberta() -> bool { atual().is_some() }
 /// A pessoa marcou a área: aparece a barra, e só o botão começa.
 pub fn preparar(app: &AppHandle, tela: Tela, area: RECT) {
     if aberta() { return }
+    let r = nova(app, tela, area);
+    moldura(r, tela.toda);
+    let ((x, y), e) = (lugar(r, tela.util, tela.escala()), tela.escala());
+    crate::abrir_painel(app, NOME, "gravacao", "Gravação do Vitral", TAMANHO, move |j| j.skip_taskbar(true).always_on_top(true).focused(false).position(x as f64 / e, y as f64 / e));
+}
+/// Pedida pelo controle, no meio de um jogo: a tela inteira, sem barra nem moldura por cima dele.
+pub fn preparar_quieta(app: &AppHandle, tela: Tela) { if !aberta() { let t = tela.toda; nova(app, tela, RECT { left: 0, top: 0, right: t.right - t.left, bottom: t.bottom - t.top }); } }
+fn nova(app: &AppHandle, tela: Tela, area: RECT) -> RECT {
     let c = app.state::<Guardada>().ler().captura;
     let (l, a) = (tela.toda.right - tela.toda.left, tela.toda.bottom - tela.toda.top);
     let r = filme::area_boa(area, l, a);
     let r = RECT { left: r.left + tela.toda.left, top: r.top + tela.toda.top, right: r.right + tela.toda.left, bottom: r.bottom + tela.toda.top };
-    let s = Arc::new(Sessao { tela, area: r, fase: AtomicU8::new(PRONTA), desde: Mutex::new(Instant::now()), descartar: false.into(), k: Controle { som: c.som.into(), mic: c.mic.into(), ..Default::default() } });
-    *ATUAL.lock().unwrap() = Some(s.clone());
-    moldura(s.area, tela.toda);
-    let ((x, y), e) = (lugar(r, tela.util, tela.escala()), tela.escala());
-    crate::abrir_painel(app, NOME, "gravacao", "Gravação do Vitral", TAMANHO, move |j| j.skip_taskbar(true).always_on_top(true).focused(false).position(x as f64 / e, y as f64 / e));
+    *ATUAL.lock().unwrap() = Some(Arc::new(Sessao { tela, area: r, fase: AtomicU8::new(PRONTA), desde: Mutex::new(Instant::now()), descartar: false.into(), k: Controle { som: c.som.into(), mic: c.mic.into(), ..Default::default() } }));
+    r
 }
 /// Embaixo da área; sem espaço, em cima dela; e se ela ocupa tudo, dentro, no alto.
 fn lugar(r: RECT, t: RECT, e: f64) -> (i32, i32) {

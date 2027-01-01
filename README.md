@@ -7,7 +7,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=rust&logoColor=FFFFFF">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=tauri&logoColor=FFFFFF">
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-8B7CF6?style=for-the-badge&labelColor=2A2140&logo=vuedotjs&logoColor=FFFFFF">
-  <img alt="Instalador de 4,6 MB" src="https://img.shields.io/badge/instalador-4%2C6%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
+  <img alt="Instalador de 4,8 MB" src="https://img.shields.io/badge/instalador-4%2C8%20MB-5FD4C4?style=for-the-badge&labelColor=2A2140">
   <a href="https://github.com/Everteson/vitral/releases/latest"><img alt="Baixar" src="https://img.shields.io/github/v/release/Everteson/vitral?style=for-the-badge&label=baixar&color=FF9F8A&labelColor=2A2140"></a>
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFD98A?style=for-the-badge&labelColor=2A2140"></a>
 </p>
@@ -121,7 +121,14 @@
     <td valign="top">
       <img src="docs/icons/leve.svg" width="28" alt=""><br>
       <b>Leve de propósito</b><br>
-      Instalador de ~4,6 MB e ~250 MB de RAM com tudo ligado, até o Mural. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
+      Instalador de ~4,8 MB e ~250 MB de RAM com tudo ligado, até o Mural. Usa o WebView2 que já vem no Windows, sem Electron, e <b>cada parte liga e desliga sozinha</b>.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" colspan="3">
+      <img src="docs/icons/palco.svg" width="28" alt=""><br>
+      <b>Palco, o PC pelo controle</b><br>
+      Ligou o controle, a tela vira um console: <b>os jogos da Steam, Riot, Epic, GOG e Xbox num lugar só</b>, com capa e tempo jogado, junto com os seus apps. O botão Xbox abre um painel por cima do jogo, com FPS, temperatura, volume, gravação e troca de app. E o direcional vira mouse para o resto do Windows. Vem desligado.
     </td>
   </tr>
 </table>
@@ -265,6 +272,7 @@ Nada é injetado em outros programas, e tudo volta ao normal.
 | Win + Shift + S e Print Screen | o mesmo gancho de teclado. A foto sai pela GDI, e o texto é lido pelo leitor do próprio Windows, sem internet | ao desligar a opção ou fechar o Vitral |
 | Procurar no PC inteiro | lê os nomes das pastas uma vez e depois acompanha pelo diário do disco (USN), só leitura e sem administrador. O botão "Ler agora", opcional, lê a tabela de nomes do disco (MFT) como administrador, uma vez só, com a sua aprovação | ao desligar a opção, e a lista é apagada |
 | Pulso | lê os processos e os contadores do Windows. Encerrar programa de administrador, mexer em serviço e na inicialização de todas as contas pede a aprovação do Windows a cada vez. O modo administrador, desligado de fábrica, instala um serviço em `Program Files` que só roda com o Pulso aberto. Abrir no lugar do Gerenciador do Windows, também desligado de fábrica, anota esse arquivo na chave `taskmgr.exe` do *Image File Execution Options* | "Desligar" tira o serviço e a anotação, e a desinstalação também; ao desligar a opção, o `Ctrl + Shift + Esc` volta a ser do Windows. O histórico fica em `%LOCALAPPDATA%` até você apagar |
+| Palco | lê o controle pelo XInput, que é do próprio Windows, e só quando a opção está ligada. Os jogos vêm dos arquivos que a Steam, a Riot, a Epic, a GOG e o Xbox deixam no PC, sem internet e sem conta. O modo mouse move a seta e clica como um mouse comum, e nunca dentro de um jogo sem você pedir. O FPS é contado pelo próprio Windows, e precisa do modo administrador do Pulso. Jogo em tela cheia exclusiva sai dela para o painel aparecer, e volta com `Alt` `Enter` quando ele fecha | o botão Xbox volta para a barra de jogos do Windows ao desligar a opção ou desinstalar |
 | Mural | uma janela dentro da do Windows, abaixo dos ícones, o vídeo decodificado na placa de vídeo pelo Media Foundation e as cenas desenhadas com Direct3D 11, em qualquer placa. Os do Wallpaper Engine são só lidos da pasta da Steam, e as cenas usam também os shaders da instalação dele, que precisa estar no PC: nada disso vem com o Vitral. Os roteiros das cenas rodam num motor de JavaScript isolado, sem disco nem rede; o que eles pedem para lembrar, como um recorde, o Vitral guarda em `%LOCALAPPDATA%`. Um botão de cena só abre o programa ou o site que você escolheu nas opções, e só com o seu clique. As páginas rodam no WebView2, num perfil separado e sem internet, até você liberar. Quem tem o RivaTuner pode pôr o Vitral entre os ignorados dele, com a sua aprovação | ao desligar a opção ou fechar o Vitral, volta o papel de parede do Windows. O arquivo na pasta do RivaTuner fica |
 | Gravação de tela | `Windows.Graphics.Capture` para a imagem, WASAPI para o som, e o codificador da placa de vídeo ou do Windows para o MP4 | não muda nada |
 | Encaixe de janelas | ouve quando uma janela começa a ser arrastada ou aparece, e muda o lugar dela com `SetWindowPos`. Com o mouse no botão de maximizar, esconde o menu de divisões do Windows e mostra o nosso | ao desligar a opção ou fechar o Vitral. As janelas ficam onde estão |

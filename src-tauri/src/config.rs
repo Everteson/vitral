@@ -12,7 +12,7 @@ pub struct Config {
     pub icones: String,
     /// O que está atrás do vidro dobra na borda, como numa lente.
     pub lente: bool,
-    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub agendas: Agendas, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub som: Som, pub janela: Janela,
+    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub agendas: Agendas, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub palco: Palco, pub som: Som, pub janela: Janela,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -345,6 +345,31 @@ pub struct Copiados {
     pub ignorar: Vec<crate::apps::App>,
 }
 
+/// O PC pelo controle. Desligado, o controle nem é lido.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Palco {
+    pub ligado: bool,
+    /// Abre quando o controle liga.
+    pub abrir: bool,
+    /// Fecha quando ele desliga, se o Palco está na frente.
+    pub fechar: bool,
+    /// O botão Xbox abre o painel, no lugar da barra de jogos do Windows.
+    pub botao: bool,
+    /// Como a barra de jogos estava antes de mexermos.
+    pub barra_antes: Option<u32>,
+    pub vibrar: bool,
+    /// O contador de quadros no canto do jogo.
+    pub fps: bool,
+    /// Em qual tela abre: 0 é a principal.
+    pub tela: usize,
+    /// Os apps da aba dele. Sem escolha, são os do dock.
+    pub apps: Option<Vec<crate::apps::App>>,
+    /// Jogos que a pessoa não quer ver.
+    pub escondidos: Vec<String>,
+    /// O que foi aberto por ele, e quando (segundos desde 1970).
+    pub usos: std::collections::BTreeMap<String, u64>,
+}
 /// O que o Vitral substitui no Windows.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(default, rename_all = "camelCase")]
@@ -378,7 +403,8 @@ pub struct Windows {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Cidade { pub nome: String, pub regiao: String, pub lat: f64, pub lon: f64 }
 
-impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), lente: false, ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), agendas: Agendas::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), som: Som::default(), janela: Janela::default() } } }
+impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), lente: false, ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), agendas: Agendas::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), palco: Palco::default(), som: Som::default(), janela: Janela::default() } } }
+impl Default for Palco { fn default() -> Self { Self { ligado: false, abrir: true, fechar: true, botao: true, barra_antes: None, vibrar: true, fps: false, tela: 0, apps: None, escondidos: vec![], usos: Default::default() } } }
 impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false, volume: true, copias: true } } }
 impl Default for Widgets { fn default() -> Self { Self { ligado: true, travados: false, lista: vec![] } } }
 impl Default for Widget { fn default() -> Self { Self { id: String::new(), tipo: "relogio".into(), tela: 0, x: 40.0, y: 40.0, tam: "p".into(), estilo: String::new(), apps: None } } }

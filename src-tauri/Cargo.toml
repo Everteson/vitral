@@ -1,6 +1,6 @@
 [package]
 name = "vitral"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2021"
 description = "Desktop de vidro para o Windows 11"
 license = "MIT"
@@ -31,6 +31,10 @@ jiff = "1"
 rarchive = "0.1"
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sevenz-rust2 = { version = "0.30.0", default-features = false, features = ["compress"] }
+
+# Só para o jogo de mentira de `examples/tela_cheia.rs`.
+[dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Graphics_Direct3D12"] }
 
 [profile.release]
 opt-level = "s"

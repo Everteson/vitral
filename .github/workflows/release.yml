@@ -43,6 +43,7 @@ jobs:
           npm run busca
           npm run widgets
           npm run agenda
+          npm run palco
 
       # O índice de pesquisa do Windows não roda na máquina do GitHub.
       - name: Testes

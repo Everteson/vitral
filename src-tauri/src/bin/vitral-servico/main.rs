@@ -7,6 +7,7 @@
 mod cano;
 mod gerente;
 mod kernel;
+mod quadros;
 mod rastro;
 
 use std::{sync::{atomic::{AtomicBool, AtomicIsize, Ordering::SeqCst}, OnceLock}, thread, time::{Duration, Instant}};
@@ -32,8 +33,9 @@ unsafe extern "system" fn comecar(_: u32, _: *mut PWSTR) {
         dizer(SERVICE_RUNNING);
         // Sem ninguém há meio minuto, ele sai. Quem abre de novo é o Pulso.
         let mut sozinho = Instant::now();
-        while !PARAR.load(SeqCst) && sozinho.elapsed() < Duration::from_secs(30) { thread::sleep(Duration::from_millis(250)); rastro::conferir(); if cano::ligados() > 0 { sozinho = Instant::now() } }
+        while !PARAR.load(SeqCst) && sozinho.elapsed() < Duration::from_secs(30) { thread::sleep(Duration::from_millis(250)); rastro::conferir(); quadros::conferir(); if cano::ligados() > 0 { sozinho = Instant::now() } }
         rastro::desligar();
+        quadros::desligar();
     }
     dizer(SERVICE_STOPPED);
 }

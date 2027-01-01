@@ -17,6 +17,7 @@ import Encaixe from "./Encaixe.vue";
 import Ilha from "./Ilha.vue";
 import Iniciar from "./Iniciar.vue";
 import Mural from "./Mural.vue";
+import Palco from "./Palco.vue";
 import Pulso from "./Pulso.vue";
 import Som from "./Som.vue";
 import Topo from "./Topo.vue";
@@ -36,6 +37,7 @@ const telas: Record<(typeof nomes)[number]["id"], Component> = {
   captura: Captura,
   copiados: Copiados,
   encaixe: Encaixe,
+  palco: Palco,
   pulso: Pulso,
   som: Som,
   bandeja: Bandeja,

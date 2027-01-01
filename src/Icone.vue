@@ -2,13 +2,15 @@
 import { computed } from "vue";
 import { tema } from "./temas";
 
-export type NomeIcone = "pulso" | "globo" | "filmadora" | "gravar" | "parar" | "relogio" | "dividir" | "caixa" | "telaCheia" | "detalhes" | "casa" | "recortar" | "copiar" | "colar" | "renomear" | "desfazer" | "refazer" | "ejetar" | "reticencias" | "pasta" | "disco" | "lista" | "grade" | "minimizar" | "maximizar" | "restaurar" | "subir" | "app" | "nota" | "voltar" | "avancar" | "tocar" | "pausar" | "aparencia" | "ilha" | "clima" | "local" | "fechar" | "sol" | "lua" | "parcial" | "chuva" | "tempestade" | "neve" | "neblina" | "gota" | "vento" | "agenda" | "esquerda" | "direita" | "mais" | "aviso" | "janelas" | "volume" | "mudo" | "fone" | "monitor" | "legenda" | "luz" | "transmitir" | "compartilhar" | "acessibilidade" | "energia" | "engrenagem" | "silencio" | "cima" | "baixo" | "sair" | "painel" | "captura" | "baixar" | "terminal" | "calculadora" | "grafico" | "lixeira" | "cadeado" | "reiniciar" | "topo" | "tarefa" | "mic" | "micMudo" | "wifi" | "cabo" | "semRede" | "bluetooth" | "bateria" | "busca" | "fixar" | "dock" | "bandeja" | "seta" | "quadrado" | "marcador" | "texto" | "borrar" | "lapis" | "encaixe";
+export type NomeIcone = "controle" | "rato" | "pulso" | "globo" | "filmadora" | "gravar" | "parar" | "relogio" | "dividir" | "caixa" | "telaCheia" | "detalhes" | "casa" | "recortar" | "copiar" | "colar" | "renomear" | "desfazer" | "refazer" | "ejetar" | "reticencias" | "pasta" | "disco" | "lista" | "grade" | "minimizar" | "maximizar" | "restaurar" | "subir" | "app" | "nota" | "voltar" | "avancar" | "tocar" | "pausar" | "aparencia" | "ilha" | "clima" | "local" | "fechar" | "sol" | "lua" | "parcial" | "chuva" | "tempestade" | "neve" | "neblina" | "gota" | "vento" | "agenda" | "esquerda" | "direita" | "mais" | "aviso" | "janelas" | "volume" | "mudo" | "fone" | "monitor" | "legenda" | "luz" | "transmitir" | "compartilhar" | "acessibilidade" | "energia" | "engrenagem" | "silencio" | "cima" | "baixo" | "sair" | "painel" | "captura" | "baixar" | "terminal" | "calculadora" | "grafico" | "lixeira" | "cadeado" | "reiniciar" | "topo" | "tarefa" | "mic" | "micMudo" | "wifi" | "cabo" | "semRede" | "bluetooth" | "bateria" | "busca" | "fixar" | "dock" | "bandeja" | "seta" | "quadrado" | "marcador" | "texto" | "borrar" | "lapis" | "encaixe";
 const props = withDefaults(defineProps<{ nome: NomeIcone; tamanho?: number }>(), { tamanho: 16 });
 
 const desenhos: Record<"liso" | "pixel", { grade: number; formas: Record<NomeIcone, string> }> = {
   liso: {
     grade: 24,
     formas: {
+      controle: "M7.500 6h9a5 5 0 0 1 4.800 3.700l1.500 5.600a2.800 2.800 0 0 1-4.900 2.400L15.700 15.500H8.300l-2.200 2.200a2.800 2.800 0 0 1-4.900-2.400l1.500-5.600A5 5 0 0 1 7.500 6zM7 8.500v1.700H5.300v1.600H7v1.700h1.600v-1.700h1.700v-1.600H8.600V8.500zM15.300 11a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200zM17.600 8.600a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200z",
+      rato: "M5.500 2.800 19.600 12a.8.8 0 0 1-.3 1.500l-5.600 1.100 3 5.700-2.700 1.400-3-5.700-4 4a.8.8 0 0 1-1.400-.5V3.500a.8.8 0 0 1 1.300-.7z",
       pulso: "M2 11h4.300l2.700-7 5.200 13.300L16.800 11H22v2h-3.800l-4 9.300L9 9l-1.400 4H2z",
       globo: "M12 2.500a9.500 9.500 0 0 1 0 19a9.500 9.500 0 0 1 0-19zM4.800 11h2.800c.1-1.900.5-3.600 1.100-5A7.500 7.500 0 0 0 4.800 11zM9.600 11h4.800c-.2-3.700-1.500-6.200-2.400-6.500-.9.300-2.200 2.800-2.400 6.500zM16.400 11h2.800a7.500 7.500 0 0 0-3.900-5c.6 1.400 1 3.100 1.100 5zM4.800 13a7.500 7.500 0 0 0 3.900 5c-.6-1.400-1-3.100-1.100-5zM9.600 13c.2 3.700 1.500 6.200 2.400 6.500.9-.3 2.200-2.800 2.400-6.500zM16.400 13c-.1 1.900-.5 3.600-1.100 5a7.500 7.500 0 0 0 3.900-5z",
       filmadora: "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM17.500 10.200 22 7.300v9.400l-4.500-2.900z",
@@ -112,6 +114,8 @@ const desenhos: Record<"liso" | "pixel", { grade: number; formas: Record<NomeIco
   pixel: {
     grade: 8,
     formas: {
+      controle: "M1 2h6v1h1v3H7v1H6V6H2v1H1V6H0V3h1zM2 3v1H1v1h1v1h1V5h1V4H3V3zM5 3v1h1V3zM6 4v1h1V4z",
+      rato: "M1 0h1v1h1v1h1v1h1v1h1v1H4v1h1v2H4V6H3V5H2v1H1z",
       pulso: "M0 4h2V2h1V0h1v4h1v3h1V4h2v1H7v3H4V5H3V3v2H0z",
       globo: "M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1zM2 1v2H1v2h1v2h1V5h2v2h1V5h1V3H6V1H5v2H3V1z",
       filmadora: "M0 2h5v4H0zM6 3h1V2h1v4H7V5H6z",

@@ -1,0 +1,86 @@
+/* Tudo em rem: a letra cresce com a tela, para ler do sofá. */
+.do-palco { font-size: clamp(9px, min(1.02vw, 1.85vh), 44px) }
+/* clip, e não hidden: hidden ainda rola quando o foco pede, e o fundo borrado é maior que a tela. */
+.palco { position: fixed; inset: 0; overflow: clip; background: #0b1016; color: var(--texto); font: 400 1.6rem/1.35 var(--fonte); text-shadow: none; --p-foco: var(--ligado); --p-peca: #ffffff17; --p-raio: min(1.6rem, calc(var(--raio-painel) * 1.2)) }
+.palco.so-painel { background: none }
+.palco :is(button, footer, header, nav, main, h1, h2, p) { margin: 0 }
+.palco button { display: flex; width: auto; height: auto; border-radius: var(--p-raio); background: none; color: inherit; box-shadow: none; text-align: left; clip-path: none; outline: none }
+.palco button:active { scale: none }
+.palco button[data-aqui] { outline: .35rem solid var(--p-foco); outline-offset: .3rem }
+.palco small { display: block; font-size: 1.3rem; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.palco h1 { font: var(--peso-titulo) 4.6rem/1.05 var(--fonte-titulo); letter-spacing: -.015em; text-wrap: balance }
+.palco h2 { font: var(--peso-titulo) 1.7rem/1.3 var(--fonte-titulo) }
+
+.p-fundo { position: absolute; inset: 0; overflow: clip }
+.p-fundo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20% }
+.p-fundo .p-cor { filter: blur(90px) saturate(1.4); scale: 1.5; opacity: .55 }
+.p-fundo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0b1016d9, #0b101633 62%), linear-gradient(0deg, #0b1016f2, #0b101680 42%, #0b10161a 70%, #0b101680) }
+.p-troca-enter-active, .p-troca-leave-active { transition: opacity .4s }
+.p-troca-enter-from, .p-troca-leave-to { opacity: 0 }
+
+.p-tela { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 2.6rem 4.5vw 1.8rem }
+.p-tela > header { display: flex; flex: none; align-items: center; gap: 1.2rem }
+.p-tela nav { display: flex; gap: .4rem; padding: .5rem; border-radius: calc(var(--p-raio) * 2); background: #00000061 }
+.p-tela nav button { padding: .8rem 2rem; border-radius: calc(var(--p-raio) * 1.7); color: var(--texto-2) }
+.p-tela nav button.atual { background: var(--ligado); color: var(--no-ligado); font-weight: 600 }
+.p-estado { display: flex; align-items: center; gap: 1.6rem; margin-left: auto; padding: 1rem 1.8rem; border-radius: calc(var(--p-raio) * 2); background: #00000061 }
+.p-estado span { display: flex; align-items: center; gap: .8rem }
+.p-estado .apagado { color: var(--texto-2) }
+.p-estado b { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums }
+.p-tecla { display: inline-grid; flex: none; place-items: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .6rem; border: .15rem solid currentColor; border-radius: 2rem; font: 700 1.2rem/1 var(--fonte) }
+.p-tecla.a { color: #8be28b } .p-tecla.b { color: #ff8f84 } .p-tecla.x { color: #7fc4ff } .p-tecla.y { color: #ffd866 }
+.palco footer { display: flex; flex: none; flex-wrap: wrap; gap: .8rem 2.4rem; font-size: 1.45rem; color: var(--texto-2) }
+.palco footer span { display: flex; align-items: center; gap: .7rem }
+.palco footer .p-tecla { color: var(--texto) } .palco footer .a { color: #8be28b } .palco footer .b { color: #ff8f84 } .palco footer .x { color: #7fc4ff } .palco footer .y { color: #ffd866 }
+
+.p-tela main { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: 1.2rem; min-height: 0; padding: 1.6rem 0 }
+.p-tela main.p-aba { justify-content: flex-start; padding-top: 2.6rem }
+.p-heroi { margin-bottom: 1.4rem; max-width: 62rem }
+.p-heroi img { display: block; max-width: 44rem; max-height: 17rem; object-fit: contain; object-position: 0 100% }
+.p-heroi p { display: flex; flex-wrap: wrap; gap: .4rem 2.4rem; margin-top: 1.4rem; font-size: 1.7rem; color: var(--texto-2) }
+.p-heroi p b { color: var(--texto); font-weight: 600 }
+.p-nota { color: var(--texto-2) } .p-nota b { color: var(--texto); font-weight: 600 }
+/* Os ícones também crescem com a tela. */
+.palco svg { width: 2.6rem; height: 2.6rem }
+.palco .icone-de-app { width: var(--p-icone, 3rem) !important; height: var(--p-icone, 3rem) !important }
+.palco .icone-de-app :is(img, svg, canvas) { width: 100%; height: 100% }
+.p-carta { --p-icone: 5.4rem } .de-pe .p-carta { --p-icone: 8rem } .p-carta.app { --p-icone: 5.6rem }
+.palco .p-peca svg { width: 3.2rem; height: 3.2rem }
+.p-linha { display: flex; flex: none; gap: 1.5rem; margin: -.6rem -1.6rem; padding: 1.6rem; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 6rem }
+.p-grade { display: grid; align-content: start; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1.6rem; min-height: 0; margin: 0 -1.6rem; padding: 1.2rem 1.6rem; overflow-y: auto; scrollbar-width: none }
+.p-grade.de-pe { grid-template-columns: repeat(auto-fill, minmax(15rem, 17rem)) }
+.p-grade.apps { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)) }
+.p-grade.pecas { grid-template-columns: repeat(auto-fill, minmax(25rem, 1fr)) }
+.palco .p-carta { position: relative; flex: none; place-items: center; align-items: center; justify-content: center; width: 24rem; height: 11.3rem; overflow: hidden; background: #1b232c; transition: scale .16s }
+.palco .p-carta[data-aqui] { scale: 1.05; z-index: 1 }
+.p-carta > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.p-carta > span:last-child { position: absolute; inset: auto 0 0; padding: 2.6rem 1.2rem .9rem; background: linear-gradient(0deg, #05080cf0, #05080c00); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.p-linha .p-carta > .icone-de-app { margin-bottom: 2.6rem }
+.palco .de-pe .p-carta { width: auto; height: auto; aspect-ratio: 2 / 3 }
+.palco .p-carta.app { flex-direction: column; gap: 1.2rem; width: auto; height: 13.6rem; background: var(--p-peca) }
+.p-carta.app > span:last-child { position: static; max-width: 100%; padding: 0 1rem; background: none; font-weight: 400 }
+.palco .p-peca { align-items: center; gap: 1.4rem; width: 100%; min-height: 8.6rem; padding: 1.2rem 1.7rem; background: var(--p-peca); justify-content: flex-start }
+.p-peca svg { flex: none } .p-peca span { min-width: 0; font-weight: 600 } .p-peca small { font-weight: 400; white-space: normal }
+
+.p-sombra { position: absolute; inset: 0; background: #04070a8c }
+.p-caixa { display: flex; flex-direction: column; gap: 1rem; padding: 2.2rem; border-radius: calc(var(--p-raio) * 1.5); background: var(--placa-cheia), #141b23e6; border: 1px solid var(--separador); overflow-y: auto; scrollbar-width: none; backdrop-filter: blur(24px) }
+.p-medidas { display: flex; flex: none; gap: 2.2rem; padding: 0 .4rem .4rem; font-size: 1.35rem; color: var(--texto-2); font-variant-numeric: tabular-nums } .p-medidas b { display: block; font: var(--peso-titulo) 2.2rem/1.2 var(--fonte-titulo); color: var(--texto) }
+.p-lado { position: absolute; inset: 2.4rem 2.4rem 2.4rem auto; width: min(46rem, 92vw) }
+.p-meio { position: absolute; top: 50%; left: 50%; width: min(46rem, 92vw); max-height: 90vh; translate: -50% -50% }
+.p-meio.largo { width: min(94rem, 94vw) }
+.p-caixa h2 { margin-top: .6rem } .p-meio h2 { margin: 0 0 .6rem; font-size: 2.1rem }
+.p-duas { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
+.palco .p-op { align-items: center; justify-content: flex-start; gap: 1.2rem; min-height: 5.6rem; padding: .9rem 1.4rem; background: var(--p-peca) }
+.p-op svg { flex: none } .p-op > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.palco .p-op.sim { background: var(--ligado); color: var(--no-ligado) } .p-op.sim small { color: inherit }
+.palco .p-barra { flex-direction: column; align-items: stretch; gap: .9rem; padding: 1.2rem 1.4rem; background: var(--p-peca) }
+.p-barra span { display: flex; justify-content: space-between } .p-barra u { height: .8rem; border-radius: 1rem; background: #ffffff2b; overflow: hidden } .p-barra u i { display: block; height: 100%; background: var(--ligado) }
+.p-texto { min-height: 4.4rem; padding-bottom: .8rem; border-bottom: 2px solid var(--separador); font-size: 2.8rem; font-weight: 600; white-space: pre } .p-texto.vazio { color: var(--texto-2); font-weight: 400 }
+.p-achados { display: grid; align-content: start; grid-template-columns: 1fr 1fr; gap: .8rem; min-height: 12.2rem; color: var(--texto-2) } .p-achados button { color: var(--texto) }
+.p-letras { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .7rem }
+.palco .p-letras button { align-items: center; justify-content: center; height: 4.3rem; background: var(--p-peca); font-size: 1.9rem; font-weight: 600 } .palco .p-letras .longo { grid-column: span 2; font-size: 1.4rem }
+.p-abrindo { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2rem; background: #05080cd9; font-size: 2.4rem }
+.p-abrindo i { width: 5rem; height: 5rem; border: .5rem solid #ffffff2b; border-top-color: var(--ligado); border-radius: 50%; animation: p-gira 1s linear infinite }
+@keyframes p-gira { to { rotate: 1turn } }
+.p-fala { position: absolute; top: 9rem; left: 50%; max-width: 90vw; padding: 1.1rem 2.2rem; border-radius: 3rem; background: #141b23; translate: -50% 0 }
+@media (prefers-reduced-motion: reduce) { .palco * { transition: none !important; animation: none !important } }

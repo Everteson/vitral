@@ -15,6 +15,8 @@ static CHEIAS: Mutex<Vec<(isize, isize)>> = Mutex::new(vec![]);
 pub fn tapada(l: Lado) -> bool { if l == Lado::Topo { return coberta() } beirada::tela(l).is_some_and(|t| CHEIAS.lock().unwrap().iter().any(|c| c.0 == t.id)) }
 /// A tela em que esta janela está tem alguém em tela cheia?
 pub fn tomada(h: HWND) -> bool { let m = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }.0 as isize; CHEIAS.lock().unwrap().iter().any(|c| c.0 == m) }
+/// Alguma tela tem jogo ou vídeo em tela cheia?
+pub fn alguma_cheia() -> bool { !CHEIAS.lock().unwrap().is_empty() }
 /// Em tela cheia, a pessoa pediu para o mouse na beirada ainda chamar o dock e a ilha?
 pub fn chama_na_cheia(app: &AppHandle) -> bool { app.state::<Guardada>().ler().windows.tela_cheia == "mouse" }
 /// Jogo que esconde o mouse está usando ele para mirar, e no que é dono da placa de vídeo nada nosso apareceria.
@@ -30,7 +32,8 @@ pub fn trazer_por_cima(h: HWND) { unsafe { let _ = SetWindowPos(h, Some(HWND_TOP
 unsafe fn nossa_solta(f: HWND) -> bool {
     let mut pid = 0;
     GetWindowThreadProcessId(f, Some(&mut pid));
-    pid == std::process::id() && !WINDOW_STYLE(GetWindowLongPtrW(f, GWL_STYLE) as u32).contains(WS_THICKFRAME)
+    // O Palco toma a tela toda, como um jogo: dock e ilha somem com ele.
+    pid == std::process::id() && !crate::palco::e_janela(f) && !WINDOW_STYLE(GetWindowLongPtrW(f, GWL_STYLE) as u32).contains(WS_THICKFRAME)
 }
 unsafe fn ver_cheias(ilha: HWND) {
     let f = GetForegroundWindow();
@@ -205,7 +208,7 @@ unsafe fn tela_cheia(ilha: HWND, antes: bool) -> bool {
     MonitorFromWindow(f, MONITOR_DEFAULTTONULL) == m && ocupa(f, m)
 }
 /// Área de trabalho e painéis do Windows ocupam a tela inteira sem ser tela cheia.
-unsafe fn sem_opiniao(f: HWND) -> bool {
+pub unsafe fn sem_opiniao(f: HWND) -> bool {
     let mut nome = [0u16; 64];
     let n = GetClassNameW(f, &mut nome) as usize;
     matches!(String::from_utf16_lossy(&nome[..n]).as_str(), "Progman" | "WorkerW" | "XamlExplorerHostIslandWindow" | "Windows.UI.Core.CoreWindow")

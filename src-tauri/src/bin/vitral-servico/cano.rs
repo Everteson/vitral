@@ -1,7 +1,7 @@
 //! O canal por onde o Vitral pede. Só a conta que instalou entra, e nunca pela rede nem de dentro de uma área isolada, como a de uma página da internet.
 use std::{fs::File, io::{BufRead, BufReader, Read, Write}, os::windows::io::FromRawHandle, sync::atomic::{AtomicU32, Ordering::SeqCst}, thread};
 use windows::{core::*, Win32::{Foundation::*, Security::{Authorization::*, *}, Storage::FileSystem::*, System::{Pipes::*, Registry::*}}};
-use crate::{acordo::*, cru, kernel, mexer, rastro};
+use crate::{acordo::*, cru, kernel, mexer, quadros, rastro};
 
 static LIGADOS: AtomicU32 = AtomicU32::new(0);
 pub fn ligados() -> u32 { LIGADOS.load(SeqCst) }
@@ -81,6 +81,7 @@ fn fazer(p: Pedido, vitral: u32) -> Volta {
         Pedido::Ola => Volta::Versao(VERSAO),
         Pedido::Sensores => { Volta::Medida(kernel::ler(false)) }
         Pedido::Preso { caminhos } => Volta::Presos(caminhos.iter().take(4000).map(|c| caminho_local(c).then(|| cru::de_um(std::path::Path::new(c)).ok()).flatten()).collect()),
+        Pedido::Quadros { pid } => Volta::Quadros(quadros::ler(pid)),
         Pedido::Medir => { Volta::Medida(Medida { trafego: rastro::ler(), ..kernel::ler(true) }) }
         Pedido::Encerrar { alvos, filhos } => { let f = mexer::encerrar(&alvos, filhos, vitral); Volta::Fim(f) }
         Pedido::Suspender { pid, criado, sim } => feito(mexer::suspender(pid, criado, sim, vitral)),

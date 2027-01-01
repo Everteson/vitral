@@ -29,6 +29,8 @@ fn cpu() -> Option<f32> {
     (total > 0).then(|| 1.0 - o.saturating_sub(o0) as f32 / total as f32)
 }
 
+/// De 0 a 1.
+pub fn ler_processador() -> Option<f32> { cpu().map(|u| u.clamp(0.0, 1.0)) }
 pub fn ler(graus: Option<f32>) -> Vec<Medida> {
     let mut v = vec![];
     if let Some(uso) = cpu() { v.push(Medida { nome: "CPU".into(), uso: uso.clamp(0.0, 1.0), graus }) }
