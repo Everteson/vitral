@@ -12,7 +12,7 @@ pub struct Config {
     pub icones: String,
     /// O que está atrás do vidro dobra na borda, como numa lente.
     pub lente: bool,
-    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub agendas: Agendas, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub mural: Mural, pub palco: Palco, pub som: Som, pub janela: Janela,
+    pub ilha: Ilha, pub avisos: Avisos, pub atualizar: Atualizar, pub widgets: Widgets, pub topo: Topo, pub dock: Dock, pub bandeja: Bandeja, pub iniciar: Iniciar, pub clima: Clima, pub agendas: Agendas, pub windows: Windows, pub dash: Dash, pub acervo: Acervo, pub copiados: Copiados, pub captura: Captura, pub indice: Indice, pub encaixe: Encaixe, pub pulso: Pulso, pub descanso: Descanso, pub mural: Mural, pub palco: Palco, pub som: Som, pub janela: Janela,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -38,6 +38,8 @@ pub struct Ilha {
 pub struct Avisos {
     /// Junta as do mesmo app, com a quantidade.
     pub agrupar: bool,
+    /// A foto de quem mandou e as figuras que vêm no aviso.
+    pub imagens: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -231,6 +233,22 @@ pub struct Mural {
     /// Cor, encaixe, velocidade e volume de cada arquivo. Só entra o que saiu do padrão.
     pub ajustes: std::collections::BTreeMap<String, Ajuste>,
 }
+/// A tela de descanso (`descanso.rs`), antes da senha do Windows.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Descanso {
+    pub ligado: bool,
+    /// Sem ninguém mexer por tanto tempo, ela aparece.
+    pub minutos: u32,
+    /// Pede a senha do Windows ao voltar.
+    pub senha: bool,
+    /// O papel de parede dela. Vazio é o mesmo da área de trabalho.
+    pub arquivo: String,
+    pub clima: bool, pub proximo: bool, pub musica: bool,
+    /// A proteção de tela que a pessoa tinha. Existe só enquanto a nossa está no lugar.
+    pub antes: Option<crate::descanso::Antes>,
+}
+impl Default for Descanso { fn default() -> Self { Self { ligado: false, minutos: 10, senha: true, arquivo: String::new(), clima: true, proximo: true, musica: true, antes: None } } }
 /// Os ajustes que valem para qualquer papel de parede. Porcentagens, e o matiz em graus.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(default, rename_all = "camelCase")]
@@ -389,6 +407,10 @@ pub struct Windows {
     pub atalhos: bool,
     /// O nosso Alt + Tab.
     pub alt_tab: bool,
+    /// "rolo" gira uma fita de janelas; "grade" mostra todas lado a lado.
+    pub alt_tab_jeito: String,
+    /// Minimizar e voltar com a janela escorrendo até o dock (`liquido.rs`).
+    pub liquido: bool,
     /// O botão direito na área de trabalho abre o nosso menu.
     pub menu_area: bool,
     /// Letras que uma versão antiga pôs no registro do Windows. Servem só para devolver.
@@ -403,19 +425,19 @@ pub struct Windows {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Cidade { pub nome: String, pub regiao: String, pub lat: f64, pub lon: f64 }
 
-impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), lente: false, ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), agendas: Agendas::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), mural: Mural::default(), palco: Palco::default(), som: Som::default(), janela: Janela::default() } } }
+impl Default for Config { fn default() -> Self { Self { tema: "vidro".into(), icones: "estilo".into(), lente: false, ilha: Ilha::default(), avisos: Avisos::default(), atualizar: Atualizar::default(), widgets: Widgets::default(), topo: Topo::default(), dock: Dock::default(), bandeja: Bandeja::default(), iniciar: Iniciar::default(), clima: Clima::default(), agendas: Agendas::default(), windows: Windows::default(), dash: Dash::default(), acervo: Acervo::default(), copiados: Copiados::default(), captura: Captura::default(), indice: Indice::default(), encaixe: Encaixe::default(), pulso: Pulso::default(), descanso: Descanso::default(), mural: Mural::default(), palco: Palco::default(), som: Som::default(), janela: Janela::default() } } }
 impl Default for Palco { fn default() -> Self { Self { ligado: false, abrir: true, fechar: true, botao: true, barra_antes: None, vibrar: true, fps: false, tela: 0, apps: None, escondidos: vec![], usos: Default::default() } } }
 impl Default for Ilha { fn default() -> Self { Self { retratil: true, avisar_troca: true, recados: true, silencio: false, volume: true, copias: true } } }
 impl Default for Widgets { fn default() -> Self { Self { ligado: true, travados: false, lista: vec![] } } }
 impl Default for Widget { fn default() -> Self { Self { id: String::new(), tipo: "relogio".into(), tela: 0, x: 40.0, y: 40.0, tam: "p".into(), estilo: String::new(), apps: None } } }
 impl Default for Atualizar { fn default() -> Self { Self { avisar: true, vista: String::new() } } }
 impl Default for Agendas { fn default() -> Self { Self { ligado: true, minutos: 15 } } }
-impl Default for Avisos { fn default() -> Self { Self { agrupar: true } } }
+impl Default for Avisos { fn default() -> Self { Self { agrupar: true, imagens: true } } }
 impl Default for Topo { fn default() -> Self { Self { ligada: true, fixa: false } } }
 impl Default for Dock { fn default() -> Self { Self { ligado: true, modo: "desviar".into(), reservar: false, todas: true, previa: true, lado: "baixo".into(), alinhar: "centro".into(), apps: None } } }
 impl Default for Iniciar { fn default() -> Self { Self { ligado: true, tecla: true, recentes: true, arquivos: true, fazer: true, moedas: true, apps: None } } }
 impl Default for Bandeja { fn default() -> Self { Self { ligada: true, hora: true, escondidos: vec![], ordem: vec![] } } }
-impl Default for Windows { fn default() -> Self { Self { cedo: true, barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, tela_cheia: "sumir".into(), atalhos: false, alt_tab: true, menu_area: true, letras: String::new(), foco_antes: None, silenciamos: None } } }
+impl Default for Windows { fn default() -> Self { Self { cedo: true, barra: true, barra_tarefas: "mostrar".into(), barra_antes: None, tela_cheia: "sumir".into(), atalhos: false, alt_tab: true, alt_tab_jeito: "rolo".into(), liquido: true, menu_area: true, letras: String::new(), foco_antes: None, silenciamos: None } } }
 impl Default for Acervo { fn default() -> Self { Self { no_lugar: false, tomar: true, saltar: true, ocultos: false, finais: true, vista: "lista".into(), painel: false, tamanhos: false, largura: 1080.0, altura: 680.0 } } }
 impl Default for Som { fn default() -> Self { Self { icone: true, atalhos: false, escondidos: vec![], modos: vec![], protegidos: crate::mixer::protegidos(), abaixar: Default::default(), regras: Default::default() } } }
 impl Default for Encaixe { fn default() -> Self { Self { ligado: false, arrastar: true, tecla: true, maximizar: true, lembrar: false, vao: 8, divisoes: crate::encaixe::padrao(), telas: vec![] } } }

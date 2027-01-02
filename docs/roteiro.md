@@ -8,7 +8,7 @@ O que já existe e o que vem depois.
 - [x] Refração curva na borda, estilo iOS, com opção (ver `docs/vidro.md`)
 - [x] Retrátil: aparece com o mouse no topo da tela e quando a música troca
 - [x] Some em jogo ou vídeo em tela cheia, ou vem só com o mouse na beirada (com opção)
-- [x] Notificação nova do Windows desce na ilha, e o balão dele fica quieto
+- [x] Notificação nova do Windows desce na ilha, e o balão dele fica quieto, com a foto de quem mandou e a imagem que veio junto
 - [x] Volume na ilha, com as teclas do teclado, no lugar do balão do Windows
 - [ ] Timer na ilha
 
@@ -44,7 +44,7 @@ O que já existe e o que vem depois.
 - [x] Três modos: desvia das janelas, oculta sozinho, ou fixo por cima dos apps (com opção de não cobrir as janelas). Some em tela cheia nos três
 - [x] Embaixo, na esquerda ou na direita da tela, e no começo, centro ou fim desse lado
 - [x] Bandeja com os ícones dos apps: clique, duplo clique, menu, ordem arrastando e escolha de quais aparecem. Rede, som, bateria, data e hora são desenhados por nós
-- [x] Prévia das janelas ao vivo
+- [x] Prévia das janelas ao vivo, que anda junto com o balão de um app para o outro
 - [ ] Contador de notificação no ícone
 - [x] Barra do Windows: mostrar, ocultar sozinha ou esconder, e devolver sempre, até se o Vitral travar
 - [x] Testado com LoL e CoD com a barra escondida
@@ -58,6 +58,8 @@ O que já existe e o que vem depois.
 - [x] Botão direito: fixar no Iniciar ou no dock, abrir como administrador, abrir o local do arquivo
 - [x] Tecla `Win` sozinha, `Win + S`, `Win + Q` e os botões do dock; as outras combinações continuam do Windows
 - [x] Alt + Tab próprio: miniaturas ao vivo, Shift e setas, mouse, `Esc` cancela, e toque rápido troca sem mostrar nada
+- [x] Alt + Tab em rolo: as janelas ao vivo numa fita fechada em 3D, que gira até a próxima; ou lado a lado, como antes
+- [x] Minimizar e voltar com a janela escorrendo até o ícone dela no dock, ou se desfazendo em blocos no Pixel
 
 **7. Configurações** pela bandeja: feita, com seções. Seção nova é uma tela em `src/configuracoes/` e uma linha em `secoes.ts`.
 
@@ -83,6 +85,7 @@ Cada parte liga e desliga sozinha.
 - [x] Clicar numa notificação abre a conversa, e não só o app: o endereço que vem dentro dela é entregue ao ativador do próprio app, como o Windows faz. Os botões do aviso também aparecem na ilha
 - [x] Com os recados na ilha, o balão do Windows não aparece mais junto. Antes, os apps que ele acha importantes (Captura, lembretes do Chrome) furavam o modo de foco
 - [x] Responder uma mensagem escrevendo na própria ilha, para os apps que aceitam (o WhatsApp aceita; o Discord não manda o campo)
+- [x] Foto de quem mandou, com o app no canto, e a figura que vem no aviso, na ilha e na agenda. Lidas na hora, porque muitos apps apagam o arquivo, e só de um disco do PC
 
 **11. O que o Windows faz pela metade** (0.7.0)
 - [x] Copiados no `Win + V`: histórico cifrado, com busca, fixados, imagem, arquivo e "colar sem formatação"
@@ -102,6 +105,7 @@ Cada parte liga e desliga sozinha.
 - [x] Mural: cenas até cinco vezes mais leves na placa de vídeo. `cargo run --release --features medir --example gasto` mostra onde vai o tempo de cada uma
 - [x] Mural: efeito com máscara só desenha onde a máscara está pintada ([`retalho.rs`](../src-tauri/cena/src/retalho.rs)), e trocar de papel de parede não deixa mais o próximo pesado. Nas 107 cenas de prova, 246 ms por quadro viraram 93
 - [x] Widgets na área de trabalho: sete, em três tamanhos, por tela, atrás das janelas. Cobertos, param de trabalhar
+- [x] Tela de descanso: o papel de parede do Mural (o mesmo ou outro) com a hora, o clima, a agenda e a música, no seu tema, e depois a senha do Windows
 - [x] Mural: cor, encaixe, inverter, velocidade e volume de cada papel de parede
 - [x] Mural: luz volumétrica de ponto e de cone, e cenas com centenas de camadas mais leves
 - [x] Mural: bonecos com os efeitos no lugar em que o autor pintou, coisas penduradas nos ossos, texto com contorno e zoom da câmera

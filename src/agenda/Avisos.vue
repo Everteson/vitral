@@ -5,31 +5,44 @@ import { config } from "../config";
 import Icone from "../Icone.vue";
 import { agrupar } from "./grupos";
 import UmAviso from "./UmAviso.vue";
-import { avisoFechar, avisosLer, avisosLimpar, type Aviso } from "../ponte";
+import { avisoFechar, avisosLer, avisosLimpar, ouvir, type Aviso } from "../ponte";
 
 const avisos = ref<Aviso[]>([]), erro = ref(""), lendo = ref(true);
-let vivo = true;
+let vivo = true, pedidos = 0;
+/** Os que a pessoa já tirou, e o Windows ainda está tirando. */
+const saindo = new Set<number>();
 async function ler() {
-  try { const l = await avisosLer(); if (vivo) { avisos.value = l; erro.value = ""; } }
+  const vez = ++pedidos;
+  try {
+    const l = await avisosLer();
+    if (!vivo || vez !== pedidos) return;
+    // O Windows ainda pode contar um que acabou de sair daqui.
+    for (const id of saindo) if (!l.some((a) => a.id === id)) saindo.delete(id);
+    avisos.value = l.filter((a) => !saindo.has(a.id)); erro.value = "";
+  }
   catch (e) { if (vivo) erro.value = String(e); }
   lendo.value = false;
 }
 void esperar(ler());
-// O Windows só avisa mudanças a app da loja; com a agenda aberta, conferir de vez em quando basta.
-const bate = window.setInterval(ler, 3000);
-onBeforeUnmount(() => { vivo = false; clearInterval(bate); });
+ouvir("avisos-mudou", () => { if (vivo) void ler(); });
+onBeforeUnmount(() => (vivo = false));
 
 const grupos = computed(() => agrupar(avisos.value, config.value.avisos.agrupar));
 /** Os grupos que a pessoa abriu. */
 const abertos = reactive(new Set<string>());
 function alternar(id: string) { if (!abertos.delete(id)) abertos.add(id); }
 async function tirar(l: Aviso[]) {
-  avisos.value = avisos.value.filter((x) => !l.some((a) => a.id === x.id));
+  l.forEach((a) => saindo.add(a.id));
+  avisos.value = avisos.value.filter((x) => !saindo.has(x.id));
   // Um que o Windows já tirou não impede os outros.
   const r = await Promise.allSettled(l.map((a) => avisoFechar(a.id))), ruim = r.find((x) => x.status === "rejected");
-  if (ruim) erro.value = String((ruim as PromiseRejectedResult).reason);
+  if (ruim) { erro.value = String((ruim as PromiseRejectedResult).reason); l.forEach((a) => saindo.delete(a.id)); void ler(); }
 }
-async function limpar() { avisos.value = []; await avisosLimpar().catch((e) => (erro.value = String(e))); }
+async function limpar() {
+  avisos.value.forEach((a) => saindo.add(a.id)); avisos.value = [];
+  const ruim = await avisosLimpar().then(() => "", String);
+  if (ruim) { saindo.clear(); await ler(); erro.value = ruim; }
+}
 </script>
 
 <template>
@@ -69,8 +82,9 @@ async function limpar() { avisos.value = []; await avisosLimpar().catch((e) => (
 .avisos .abrir { display: flex; align-items: flex-start; gap: 10px; width: 100%; height: auto; padding: 8px 34px 8px 10px; background: var(--campo); border-radius: var(--raio-campo) }
 .avisos .abrir:hover { background: var(--botao) }
 .avisos .abrir:active { scale: 1 }
-.avisos .abrir > :is(img, svg, .icone-de-app) { flex: none; margin-top: 2px }
-.avisos .abrir > span:not(.icone-de-app) { display: block; flex: 1; min-width: 0; line-height: 1.35 }
+.avisos .abrir > .cara { margin-top: 2px }
+.avisos .figura { display: block; max-width: 100%; max-height: 130px; margin: 6px 0 2px; border-radius: 6px }
+.avisos .abrir > span:not(.cara) { display: block; flex: 1; min-width: 0; line-height: 1.35 }
 .avisos .abrir small { display: block; font-size: var(--letra-2); color: var(--texto-2) }
 .avisos .abrir b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600 }
 .avisos .abrir i { display: -webkit-box; overflow: hidden; font-style: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }

@@ -11,10 +11,10 @@ pub struct Bateria { pub nivel: u8, pub carregando: bool }
 #[derive(Serialize, Debug)]
 pub struct Estado { pub rede: Rede, pub bluetooth: Option<bool>, pub bateria: Option<Bateria>, pub volume: Option<f32>, pub mudo: bool, pub avisos: u32 }
 
-/// Sem `tudo`, deixa de fora o Bluetooth e os avisos, que custam mais e só a barra de cima mostra.
+/// Sem `tudo`, deixa de fora o Bluetooth, que custa mais e só a barra de cima mostra.
 pub fn ler(tudo: bool) -> Estado {
     let som = volume::nivel().ok();
-    Estado { rede: rede(), bluetooth: tudo.then(bluetooth).flatten(), bateria: bateria(), volume: som.map(|s| s.0), mudo: som.is_some_and(|s| s.1), avisos: if tudo { avisos::quantos() } else { 0 } }
+    Estado { rede: rede(), bluetooth: tudo.then(bluetooth).flatten(), bateria: bateria(), volume: som.map(|s| s.0), mudo: som.is_some_and(|s| s.1), avisos: avisos::QUANTOS.load(std::sync::atomic::Ordering::Relaxed) }
 }
 
 fn rede() -> Rede {

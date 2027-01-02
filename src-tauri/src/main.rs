@@ -15,6 +15,7 @@ mod camaleao;
 mod captura;
 mod config;
 mod copiados;
+mod descanso;
 mod dock;
 mod local;
 mod encaixe;
@@ -35,6 +36,9 @@ mod plano;
 mod pulso;
 mod queda;
 mod rapido;
+mod retrato;
+mod rolo;
+mod liquido;
 mod sistema;
 mod tarefas;
 mod temas;
@@ -86,7 +90,8 @@ fn vidro(janela: WebviewWindow, cartoes: Vec<Cartao>, forca: f32, ms: u32, com_v
         let geracao = match v.mover(&nome, escala, pecas, forca, ms) { Ok(g) => g, Err(e) => return eprintln!("vidro: {e}") };
         v.acertar_lentes(false, false);
         // Na beirada da tela, o que está entre um grupo e outro continua clicável. Nos painéis, o vão é do painel.
-        let areas = if nome == "ilha" || Lado::de(&nome).is_some() || widgets::qual(&nome).is_some() { cartoes } else { cartoes.into_iter().reduce(unir).into_iter().collect() };
+        // O rolo escurece a tela toda e recebe o clique em qualquer lugar dela.
+        let areas = if nome == descanso::NOME || nome == alternador::NOME && alternador::no_rolo() { vec![vidro::Cartao { x: 0.0, y: 0.0, w: 20_000.0, h: 20_000.0, r: 0.0 }] } else if nome == "ilha" || Lado::de(&nome).is_some() || widgets::qual(&nome).is_some() { cartoes } else { cartoes.into_iter().reduce(unir).into_iter().collect() };
         if areas.is_empty() { return }
         v.recortar(&nome, h as _, escala, &areas, geracao, ms == 0);
         if ms == 0 { return }
@@ -138,7 +143,7 @@ fn config_ler(cfg: State<config::Guardada>) -> config::Config { cfg.ler() }
 fn config_mudar(app: AppHandle, cfg: State<config::Guardada>, parte: serde_json::Value) -> Resposta<()> {
     let nova = cfg.mudar(parte).map_err(texto)?;
     let app2 = app.clone();
-    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2); palco::acertar(&app2); palco::medir::acertar(&app2); area::acertar(&app2); widgets::acertar(&app2); agendas::acertar(&app2) });
+    thread::spawn(move || { avisos::acertar_baloes(&app2, false); beirada::acertar(&app2); iniciar::acertar(&app2); copiados::acertar(&app2); captura::acertar(&app2); encaixe::acertar(&app2); mixer::acertar(&app2); alternador::acertar(&app2); tarefas::acertar(&app2); palco::acertar(&app2); palco::medir::acertar(&app2); descanso::acertar(&app2); area::acertar(&app2); widgets::acertar(&app2); agendas::acertar(&app2) });
     app.emit("config", nova).map_err(texto)
 }
 
@@ -203,6 +208,15 @@ fn alternar_miniaturas(janela: WebviewWindow, vez: u32, lugares: Vec<alternador:
 
 #[tauri::command(async)]
 fn alternar_ir(app: AppHandle, i: usize) { alternador::ir(&app, i) }
+
+#[tauri::command(async)]
+fn alternar_tocar(app: AppHandle, x: f32, y: f32) { alternador::tocar(&app, x, y) }
+
+#[tauri::command(async)]
+fn alternar_arrumada(vez: u32) { alternador::arrumada(vez) }
+
+#[tauri::command(async)]
+fn rolo_cara(cara: rolo::Cara) { rolo::cara(cara) }
 
 #[tauri::command(async)]
 fn alternar_escolher(app: AppHandle, i: usize) { alternador::escolher(&app, Some(i)) }
@@ -278,7 +292,7 @@ fn mic_ler() -> Option<volume::Microfone> { volume::microfone() }
 fn mic_mudar(mudo: bool) -> Resposta<()> { volume::mudar_microfone(mudo).map_err(texto) }
 
 #[tauri::command(async)]
-fn energia(acao: String) -> Resposta<()> { sistema::energia(&acao) }
+fn energia(app: AppHandle, acao: String) -> Resposta<()> { if acao == "bloquear" && descanso::bloquear(&app) { return Ok(()) } sistema::energia(&acao) }
 
 #[tauri::command(async)]
 fn temas_ler(app: AppHandle) -> Resposta<Vec<temas::DaPasta>> { Ok(temas::ler(&temas::pasta(&app).map_err(texto)?)) }
@@ -322,6 +336,9 @@ fn bandeja_ler() -> Vec<bandeja::Icone> { bandeja::ler() }
 fn bandeja_clicar(id: String, botao: String) -> Resposta<()> { bandeja::clicar(&id, &botao) }
 
 #[tauri::command]
+fn dock_icones(janela: WebviewWindow, icones: dock::Icones) { dock::icones(do_dock(&janela), icones) }
+
+#[tauri::command]
 fn dock_lugares(janela: WebviewWindow, dock: Option<[f64; 4]>, canto: Option<[f64; 4]>) { dock::lugares(do_dock(&janela), dock, canto) }
 
 #[tauri::command]
@@ -331,7 +348,7 @@ fn dock_segurar(janela: WebviewWindow, sim: bool) { dock::segurar(do_dock(&janel
 fn dock_previa(janela: WebviewWindow, janelas: Vec<i64>) -> Resposta<Vec<f64>> { Ok(dock::previa(janela.hwnd().map_err(texto)?, &janelas)) }
 
 #[tauri::command(async)]
-fn dock_miniaturas(janela: WebviewWindow, lugares: Vec<alternador::Lugar>) -> Resposta<()> { dock::miniaturas(do_dock(&janela), janela.hwnd().map_err(texto)?, janela.scale_factor().map_err(texto)?, lugares); Ok(()) }
+fn dock_miniaturas(janela: WebviewWindow, lugares: Vec<alternador::Lugar>, anda: Option<dock::Anda>) -> Resposta<()> { dock::miniaturas(do_dock(&janela), janela.hwnd().map_err(texto)?, janela.scale_factor().map_err(texto)?, lugares, anda); Ok(()) }
 
 #[tauri::command(async)]
 fn brilho_ler() -> Vec<brilho::Monitor> { brilho::ler() }
@@ -364,13 +381,16 @@ fn avisos_ler() -> Resposta<Vec<avisos::Aviso>> { avisos::ler() }
 fn aviso_fechar(id: u32) -> Resposta<()> { if captura::e_recado(id) || id == atualizar::RECADO { return Ok(()) } avisos::fechar(id) }
 
 #[tauri::command(async)]
-fn avisos_limpar() -> Resposta<()> { avisos::limpar() }
+fn avisos_limpar(app: AppHandle) -> Resposta<()> { avisos::limpar_ja(&app) }
 
 #[tauri::command(async)]
 fn aviso_abrir(app: AppHandle, id: u32, qual: Option<usize>) -> Resposta<()> { if id == atualizar::RECADO { return atualizar::do_recado(&app, qual) } if captura::e_recado(id) { return captura::do_recado(&app, id, qual) } avisos::abrir(id, qual) }
 
 #[tauri::command(async)]
 fn aviso_responder(id: u32, texto: String) -> Resposta<()> { avisos::responder(id, &texto) }
+
+#[tauri::command(async)]
+fn aviso_levar(id: u32, texto: String) -> Resposta<bool> { avisos::levar(id, &texto) }
 
 /// A ilha não pega o teclado de ninguém; só enquanto a pessoa escreve nela. Depois ele volta para onde estava.
 #[tauri::command]
@@ -535,7 +555,23 @@ fn criar_bandeja(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// O que o Vitral e a tela de descanso, que é outro processo, têm em comum.
+pub fn montar() -> tauri::Builder<tauri::Wry> {
+    tauri::Builder::default()
+        // Sem isto, com uma janela nossa em foco o Tauri pega o teclado para si, e o gancho da tecla Win não recebe nada.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
+        .manage(musica::Agora::default())
+        .register_asynchronous_uri_scheme_protocol("acervo", |c, pedido, volta| {
+            // Só as janelas do Acervo e o Palco pedem arquivos, e só os que o Rust acabou de oferecer a eles.
+            let nossa = acervo::e_nossa(c.webview_label()) || c.webview_label() == palco::NOME;
+            thread::spawn(move || volta.respond(if nossa { acervo::visto::atender(&pedido) } else { acervo::visto::nada() }));
+        })
+        .invoke_handler(tauri::generate_handler![descanso::descanso_ver, descanso::descanso_foto, palco::palco_abrir, palco::palco_pronto, palco::palco_mostrar, palco::palco_esconder, palco::palco_inteiro, palco::palco_mouse, palco::palco_jogos, palco::palco_jogar, palco::palco_fechar_programa, palco::palco_ir, palco::palco_medidas, palco::palco_gravar, palco::medir::contador_pronto, palco::palco_fingir, lente_mudar, partida_cedo, agendas::agendas_ler, agendas::agendas_eventos, agendas::agendas_por, agendas::agendas_mudar, agendas::agendas_tirar, agendas::agendas_olhar, agendas::agendas_site, widgets::widgets_telas, widgets::widgets_vistos, widgets::widgets_mouse, config_abrir_em, camaleao::camaleao_ler, atualizar::atualizar_ler, atualizar::atualizar_olhar, atualizar::atualizar_instalar, area::area_pronta, area::area_escolher, config_secao, plano::plano_ler, plano::plano_mudar, bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::mural_opcoes, mural::mural_opcao, mural::mural_ajuste, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_gerente_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, aviso_levar, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_icones, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, alternar_tocar, alternar_arrumada, rolo_cara, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
+}
+pub fn contexto() -> tauri::Context { tauri::generate_context!() }
+
 fn main() {
+    if descanso::sou() { return }
     if indice::rapida::sou_ajudante() || pulso::agir::sou_ajudante() || tarefas::sou_guarda() || partida::pediram_para_sair() || partida::pediram_sem_tarefa() || lente::sou_prova() || partida::desistir() { return }
     // Uma cópia só: abrir de novo faz a primeira mostrar as configurações.
     let chamado = unsafe {
@@ -554,16 +590,7 @@ fn main() {
         e.0 as isize
     };
     partida::esperar_windows();
-    tauri::Builder::default()
-        // Sem isto, com uma janela nossa em foco o Tauri pega o teclado para si, e o gancho da tecla Win não recebe nada.
-        .device_event_filter(tauri::DeviceEventFilter::Always)
-        .manage(musica::Agora::default())
-        .register_asynchronous_uri_scheme_protocol("acervo", |c, pedido, volta| {
-            // Só as janelas do Acervo e o Palco pedem arquivos, e só os que o Rust acabou de oferecer a eles.
-            let nossa = acervo::e_nossa(c.webview_label()) || c.webview_label() == palco::NOME;
-            thread::spawn(move || volta.respond(if nossa { acervo::visto::atender(&pedido) } else { acervo::visto::nada() }));
-        })
-        .invoke_handler(tauri::generate_handler![palco::palco_abrir, palco::palco_pronto, palco::palco_mostrar, palco::palco_esconder, palco::palco_inteiro, palco::palco_mouse, palco::palco_jogos, palco::palco_jogar, palco::palco_fechar_programa, palco::palco_ir, palco::palco_medidas, palco::palco_gravar, palco::medir::contador_pronto, palco::palco_fingir, lente_mudar, partida_cedo, agendas::agendas_ler, agendas::agendas_eventos, agendas::agendas_por, agendas::agendas_mudar, agendas::agendas_tirar, agendas::agendas_olhar, agendas::agendas_site, widgets::widgets_telas, widgets::widgets_vistos, widgets::widgets_mouse, config_abrir_em, camaleao::camaleao_ler, atualizar::atualizar_ler, atualizar::atualizar_olhar, atualizar::atualizar_instalar, area::area_pronta, area::area_escolher, config_secao, plano::plano_ler, plano::plano_mudar, bandeja_menu, icone_trocar, icone_voltar, mural::mural_estado, mural::mural_galeria, mural::mural_escolher, mural::mural_opcoes, mural::mural_opcao, mural::mural_ajuste, mural::riva::mural_riva, pulso::pulso_ler, pulso::pulso_alvo, pulso::pulso_abrir, pulso::pulso_detalhes, pulso::pulso_encerrar, pulso::pulso_fechar, pulso::pulso_mexer, pulso::pulso_preso, pulso::pulso_portas, pulso::pulso_pecas, pulso::pulso_servicos, pulso::pulso_servico, pulso::pulso_ao_ligar, pulso::pulso_ao_ligar_mudar, pulso::pulso_admin, pulso::pulso_admin_mudar, pulso::pulso_gerente_mudar, pulso::pulso_grafico, pulso::pulso_trecho, pulso::pulso_guardado, pulso::pulso_apagar, pulso::pulso_mostrar, acervo::acervo_abrir, acervo::acervo_comeco, acervo::acervo_lembrar, acervo::acervo_ler, acervo::acervo_resolver, acervo::acervo_lugares, acervo::acervo_tipos, acervo::acervo_miniatura, acervo::acervo_olhar, acervo::acervo_executar, acervo::acervo_janela, acervo::acervo_titulo, acervo::acervo_ramos, acervo::acervo_recentes, acervo::acervo_fixar, acervo::acervo_esquecer, acervo::acervo_visitou, acervo::acervo_ver, acervo::acervo_detalhes, acervo::acervo_senha, acervo::mexer::acervo_lixeira, acervo::acervo_buscar, acervo::acervo_achados, acervo::acervo_parar_busca, acervo::acervo_medir, acervo::acervo_parar_de_medir, acervo::mexer::acervo_extrair, acervo::mexer::acervo_compactar, acervo::mexer::acervo_mexer, acervo::mexer::acervo_soltar, acervo::mexer::acervo_copiar, acervo::mexer::acervo_colar, acervo::mexer::acervo_apagar, acervo::mexer::acervo_desfazer, acervo::mexer::acervo_obra, acervo::mexer::acervo_responder, acervo::mexer::acervo_insistir, acervo::mexer::acervo_renomear, acervo::mexer::acervo_novo, acervo::mexer::acervo_arrastar, acervo::mexer::acervo_alvo, acervo::mexer::acervo_menu, acervo::mexer::acervo_disco, vidro, agora, tocar, onda_ligar, config_ler, config_mudar, local_windows, local_nome, mostrar, fechar, notas_ler, nota_criar, nota_apagar, painel_alternar, perfil_ler, sistema_ler, apps_listar, apps_sugerir, app_icone, dash_abrir, avisos_ler, aviso_fechar, avisos_limpar, aviso_abrir, aviso_responder, ilha_escrever, som_ler, som_mudar, topo_ler, mic_ler, mic_mudar, energia, temas_ler, tema_criar, temas_pasta, dock_ler, dock_fixados, dock_soltar, dock_agir, dock_lista, dock_da_lista, dock_lugares, dock_segurar, dock_previa, dock_miniaturas, bandeja_ler, bandeja_clicar, iniciar_ler, iniciar_apps, iniciar_arquivos, iniciar_agir, iniciar_pronto, iniciar_alternar, copiados::copiados_ler, copiados::copiados_pronto, copiados::copiados_usar, copiados::copiados_imagem, copiados::copiados_texto, copiados::copiados_fixar, copiados::copiados_apagar, copiados::copiados_limpar, copiados::copiados_levar, indice::indice_estado, indice::rapida::indice_rapido, mixer::mixer_ler, mixer::mixer_mudar, mixer::mixer_ocupadas, encaixe::encaixe_escolha, encaixe::encaixe_usar, encaixe::encaixe_guardar, encaixe::encaixe_voltar, captura::gravar::gravacao_ler, captura::gravar::gravacao_agir, captura::captura_pronta, captura::captura_comeco, captura::captura_tela, captura::captura_sair, captura::captura_fim, captura::captura_cor, captura::captura_modo, captura::editor_ler, captura::editor_imagem, captura::editor_usar, partida_ler, partida_mudar, alternar_miniaturas, alternar_ir, alternar_escolher, brilho_ler, brilho_mudar, botoes_ler, luz_mudar, legendas_mudar, pagina_abrir, config_abrir, sair])
+    montar()
         .on_window_event(|j, e| match e {
             WindowEvent::Moved(_) => j.state::<Vidro>().acertar_lentes(false, false),
             WindowEvent::Resized(_) => { if acervo::e_nossa(j.label()) { acervo::mudou_tamanho(j) } else if j.label() == pulso::NOME { pulso::mudou_tamanho(j) } j.state::<Vidro>().acertar_lentes(false, false) }
@@ -595,6 +622,7 @@ fn main() {
             onda::iniciar(app.handle().clone());
             barra::iniciar(app.handle().clone());
             avisos::vigiar(app.handle().clone());
+            liquido::iniciar(app.handle().clone());
             avisos::acertar_baloes(app.handle(), false);
             atalhos::iniciar(app.handle().clone());
             criar_bandeja(app)?;
@@ -618,6 +646,7 @@ fn main() {
             palco::acertar(app.handle());
             palco::medir::acertar(app.handle());
             palco::iniciar(app.handle().clone());
+            descanso::acertar(app.handle());
             alternador::acertar(app.handle());
             dock::iniciar(app.handle().clone());
             temas::vigiar(app.handle().clone());
@@ -631,8 +660,8 @@ fn main() {
             thread::spawn(move || while unsafe { WaitForSingleObject(HANDLE(chamado as _), INFINITE) } == WAIT_OBJECT_0 { abrir_config(&app) });
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(contexto())
         .expect("o Vitral não abriu")
         // Saiu, os balões do Windows voltam o espaço reservado é devolvido e a barra de tarefas reaparece.
-        .run(|app, e| if let RunEvent::Exit = e { mural::encerrar(); captura::gravar::encerrar(); pulso::historico::guardar(); acervo::tomar::parar(); acervo::mexer::parar(); beirada::devolver(); tarefas::devolver(app); avisos::acertar_baloes(app, true); mixer::devolver(); });
+        .run(|app, e| if let RunEvent::Exit = e { mural::encerrar(); captura::gravar::encerrar(); pulso::historico::guardar(); liquido::devolver(); acervo::tomar::parar(); acervo::mexer::parar(); beirada::devolver(); tarefas::devolver(app); avisos::acertar_baloes(app, true); mixer::devolver(); });
 }

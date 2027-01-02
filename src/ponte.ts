@@ -12,7 +12,7 @@ export interface Musica {
   posicao: number; duracao: number; podeVoltar: boolean; podeAvancar: boolean; podeMover: boolean;
 }
 export interface Cartao { x: number; y: number; w: number; h: number; r: number }
-export interface Aviso { id: number; app: string; appId: string; icone: string | null; titulo: string; texto: string; quando: number; /** Os botões dele. */ /** A imagem pequena da captura. */ foto?: string | null; acoes: string[]; /** Dá para responder escrevendo; o texto é a sugestão do app. */ campo?: string | null; /** Ligação e despertador: fica até a pessoa responder. */ espera: boolean; importante: boolean }
+export interface Aviso { id: number; app: string; appId: string; icone: string | null; titulo: string; texto: string; quando: number; /** Os botões dele. */ /** A imagem pequena da captura. */ foto?: string | null; /** A foto de quem mandou, e se ela é um círculo. */ rosto?: string | null; redondo?: boolean; /** A figura grande que veio junto. */ figura?: string | null; acoes: string[]; /** Dá para responder escrevendo; o texto é a sugestão do app. */ campo?: string | null; /** Ligação e despertador: fica até a pessoa responder. */ espera: boolean; importante: boolean }
 export interface Nota { id: number; dia: string; hora: string; texto: string }
 export interface Local { lat: number; lon: number; cidade: string | null }
 export interface Som { volume: number; mudo: boolean; saidas: { id: string; nome: string; tipo: string; atual: boolean }[] }
@@ -41,7 +41,7 @@ interface LadoDaPergunta { tam: number; data: number }
 export interface PerguntaDaObra { id: number; acao: string; quantos: number; nome: string; pasta: string; novo: LadoDaPergunta; antigo: LadoDaPergunta }
 export interface FimDaObra { id: number; acao: string; feitos: number; pulados: number; quantasFalhas: number; falhas: { caminho: string; motivo: string }[]; negado: boolean; semLixeira: boolean; cancelada: boolean; destino: string; novos: string[]; desfaz: boolean }
 export interface Arrasto { fase: "entra" | "passa" | "sai" | "solta"; x: number; y: number; quantos: number; acao: "" | "mover" | "copiar" | "atalho"; direito: boolean }
-type Eventos = { palco: EstadoDoPalco; contador: Medidas; "palco-botao": string; icone_mudou: string; vidro: null; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
+type Eventos = { "avisos-mudou": number; /** Uma janela acabou de escorrer para o ícone dela. */ "dock-bate": number; palco: EstadoDoPalco; contador: Medidas; "palco-botao": string; icone_mudou: string; vidro: null; "pulso-alvo": null; "tauri://drag-drop": { paths: string[] }; medidor: Medidor; encaixe: { areas: [number, number, number, number][]; atual: number }; captura: boolean; "captura-modo": ModoDaCaptura; editar: null; "copiados-mudou": null; copiados: [abrir: boolean, direita: boolean]; arrasto: Arrasto; obras: Obra[]; "obras-ilha": Obra[]; atualizar: EstadoAtualizar; camaleao: Paleta; notas: Nota[]; eventos: Evento[]; agendas: AgendaDeFora[]; "widgets-vistos": boolean; area: MenuDaArea | null; "config-secao": null; "obra-ilha-fim": { acao: string; feitos: number; falhas: number }; "obra-pergunta": PerguntaDaObra; "obra-fim": FimDaObra; prancheta: string[]; lugares: null; "menu-pediu": string; disco: string | null; "pasta-mudou": string; "recado-saiu": number[]; marcar: [pasta: string, nomes: string[]]; maximizada: boolean; temas: null; "dock-itens": ItemDock[]; "dock-visivel": [dock: boolean, canto: boolean]; bandeja: IconeBandeja[]; iniciar: boolean; alternar: [lista: Opcao[], atual: number, vez: number, rolo: boolean]; "alternar-atual": number; "alternar-seta": [dx: number, dy: number]; recado: Aviso; musica: Musica; capa: string | null; onda: number[]; perto: boolean; config: Config };
 
 export const noApp = "__TAURI_INTERNALS__" in window;
 const exemplo: Musica = { titulo: "Música de exemplo", artista: "Artista", app: "", tocando: true, posicao: 60000, duracao: 200000, podeVoltar: true, podeAvancar: true, podeMover: true };
@@ -73,6 +73,8 @@ export const avisoFechar = (id: number) => mandar("aviso_fechar", { id });
 export const avisosLimpar = () => mandar("avisos_limpar");
 /** Clicar no aviso, ou num botão dele, faz o que faria no Windows. */
 export const avisoResponder = (id: number, texto: string) => mandar("aviso_responder", { id, texto });
+/** Abre a conversa com o texto já colado, sem enviar. Falso se só deu para copiar. */
+export const avisoLevar = (id: number, texto: string) => (noApp ? invoke<boolean>("aviso_levar", { id, texto }) : Promise.resolve(true));
 export const ilhaEscrever = (sim: boolean) => mandar("ilha_escrever", { sim });
 export const avisoAbrir = (id: number, qual?: number) => mandar("aviso_abrir", { id, qual });
 export const somLer = () => (noApp ? invoke<Som>("som_ler") : Promise.resolve<Som>({ volume: 0.6, mudo: false, saidas: [{ id: "a", nome: "Alto-falantes (Exemplo)", tipo: "volume", atual: true }] }));
@@ -199,9 +201,16 @@ export const lenteMudar = (sim: boolean) => mandar("lente_mudar", { sim });
 export const alternarMiniaturas = (vez: number, lugares: { h: number; x: number; y: number; w: number; a: number }[]) => mandar("alternar_miniaturas", { vez, lugares });
 export const alternarIr = (i: number) => mandar("alternar_ir", { i });
 export const alternarEscolher = (i: number) => mandar("alternar_escolher", { i });
+/** Clique no rolo, em pixels da tela. Quem sabe o que está ali é o Rust, que desenha ele. */
+export const alternarTocar = (x: number, y: number) => mandar("alternar_tocar", { x, y });
+export const alternarArrumada = (vez: number) => mandar("alternar_arrumada", { vez });
+/** Onde cada ícone do dock fica quando ele está à vista, e de que janelas ele é. */
+export const dockIcones = (icones: [number[], [number, number, number, number]][]) => mandar("dock_icones", { icones });
+export const roloCara = (cara: { ligado: number[]; verso: number[]; raio: number; degraus: number }) => mandar("rolo_cara", { cara });
 /** Largura dividida pela altura de cada janela, para a prévia. */
 export const dockPrevia = (janelas: number[]) => (noApp ? invoke<number[]>("dock_previa", { janelas }) : Promise.resolve(janelas.map(() => 1.6)));
-export const dockMiniaturas = (lugares: { h: number; x: number; y: number; w: number; a: number }[]) => mandar("dock_miniaturas", { lugares });
+/** `anda` é o caminho do balão, quando ele vai de um app para o outro: as imagens vão junto. */
+export const dockMiniaturas = (lugares: { h: number; x: number; y: number; w: number; a: number }[], anda: { de: number[]; ate: number[]; dura: number; degraus: number } | null = null) => mandar("dock_miniaturas", { lugares, anda });
 export const dockSegurar = (sim: boolean) => mandar("dock_segurar", { sim });
 export const temasLer = () => (noApp ? invoke<TemaDaPasta[]>("temas_ler") : Promise.resolve([]));
 export const temaCriar = (nome: string, base: string, ficha: object) => (noApp ? invoke<string>("tema_criar", { nome, base, ficha }) : Promise.reject("Só no app."));
@@ -304,6 +313,10 @@ export const muralEstado = () => (noApp ? invoke<EstadoDoMural>("mural_estado") 
 export const muralGaleria = () => (noApp ? invoke<Galeria>("mural_galeria") : Promise.resolve<Galeria>({ itens: [], cenas: 0 }));
 /** Mostra a tela de aprovação do Windows. */
 export const muralRiva = () => mandar("mural_riva");
+/** Mostra a tela de descanso sem trancar o PC. */
+export const descansoVer = () => mandar("descanso_ver");
+/** Põe uma foto do papel de parede dela atrás da senha do Windows. */
+export const descansoFoto = () => mandar("descanso_foto");
 export const muralEscolher = (pasta: boolean, qualquer = false) => invoke<string | null>("mural_escolher", { pasta, qualquer });
 
 // ---------- Pulso ----------

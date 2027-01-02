@@ -58,14 +58,14 @@
     <td valign="top">
       <img src="docs/icons/janelas.svg" width="28" alt=""><br>
       <b>Alt + Tab</b><br>
-      Todas as janelas <b>ao vivo</b>, até as minimizadas. Funciona com setas e mouse, e um toque rápido troca sem mostrar nada.
+      Todas as janelas <b>ao vivo</b> num <b>rolo que gira</b> até a próxima, ou lado a lado. Funciona com setas e mouse, e um toque rápido troca sem mostrar nada.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <img src="docs/icons/avisos.svg" width="28" alt=""><br>
       <b>Notificações</b><br>
-      Descem na ilha quando chegam e ficam <b>juntas por app</b>, com a quantidade. O número abre as outras. Dá pra <b>responder escrevendo na ilha</b>, nos apps que aceitam, como o WhatsApp.
+      Descem na ilha quando chegam e ficam <b>juntas por app</b>, com a quantidade. O número abre as outras. Dá pra <b>responder escrevendo na ilha</b>, nos apps que aceitam, como o WhatsApp. Com a foto de quem mandou.
     </td>
     <td valign="top">
       <img src="docs/icons/dashboard.svg" width="28" alt=""><br>
@@ -116,7 +116,7 @@
     <td valign="top" colspan="2">
       <img src="docs/icons/mural.svg" width="28" alt=""><br>
       <b>Mural, o papel de parede vivo</b><br>
-      <b>Um vídeo, uma cena ou uma página da web para cada tela</b>, atrás dos ícones. Usa os seus vídeos e o que você já baixou no Wallpaper Engine, sem ele precisar estar aberto. As cenas são desenhadas pelo motor próprio do Vitral, em 2D e em 3D, com luz, sombra, reflexo, água, partículas, relógio e botões que respondem ao clique. Cada um guarda as opções do autor e as suas: cor, encaixe, velocidade e volume. Para sozinho com jogo ou janela cheia por cima.
+      <b>Um vídeo, uma cena ou uma página da web para cada tela</b>, atrás dos ícones. Usa os seus vídeos e o que você já baixou no Wallpaper Engine, sem ele precisar estar aberto. As cenas são desenhadas pelo motor próprio do Vitral, em 2D e em 3D, com luz, sombra, reflexo, água, partículas, relógio e botões que respondem ao clique. Cada um guarda as opções do autor e as suas: cor, encaixe, velocidade e volume. Para sozinho com jogo ou janela cheia por cima. E ele também vira a <b>tela de descanso</b>, com a hora, o clima e a música, antes da senha do Windows.
     </td>
     <td valign="top">
       <img src="docs/icons/leve.svg" width="28" alt=""><br>
@@ -274,6 +274,8 @@ Nada é injetado em outros programas, e tudo volta ao normal.
 | Pulso | lê os processos e os contadores do Windows. Encerrar programa de administrador, mexer em serviço e na inicialização de todas as contas pede a aprovação do Windows a cada vez. O modo administrador, desligado de fábrica, instala um serviço em `Program Files` que só roda com o Pulso aberto. Abrir no lugar do Gerenciador do Windows, também desligado de fábrica, anota esse arquivo na chave `taskmgr.exe` do *Image File Execution Options* | "Desligar" tira o serviço e a anotação, e a desinstalação também; ao desligar a opção, o `Ctrl + Shift + Esc` volta a ser do Windows. O histórico fica em `%LOCALAPPDATA%` até você apagar |
 | Palco | lê o controle pelo XInput, que é do próprio Windows, e só quando a opção está ligada. Os jogos vêm dos arquivos que a Steam, a Riot, a Epic, a GOG e o Xbox deixam no PC, sem internet e sem conta. O modo mouse move a seta e clica como um mouse comum, e nunca dentro de um jogo sem você pedir. O FPS é contado pelo próprio Windows, e precisa do modo administrador do Pulso. Jogo em tela cheia exclusiva sai dela para o painel aparecer, e volta com `Alt` `Enter` quando ele fecha | o botão Xbox volta para a barra de jogos do Windows ao desligar a opção ou desinstalar |
 | Mural | uma janela dentro da do Windows, abaixo dos ícones, o vídeo decodificado na placa de vídeo pelo Media Foundation e as cenas desenhadas com Direct3D 11, em qualquer placa. Os do Wallpaper Engine são só lidos da pasta da Steam, e as cenas usam também os shaders da instalação dele, que precisa estar no PC: nada disso vem com o Vitral. Os roteiros das cenas rodam num motor de JavaScript isolado, sem disco nem rede; o que eles pedem para lembrar, como um recorde, o Vitral guarda em `%LOCALAPPDATA%`. Um botão de cena só abre o programa ou o site que você escolheu nas opções, e só com o seu clique. As páginas rodam no WebView2, num perfil separado e sem internet, até você liberar. Quem tem o RivaTuner pode pôr o Vitral entre os ignorados dele, com a sua aprovação | ao desligar a opção ou fechar o Vitral, volta o papel de parede do Windows. O arquivo na pasta do RivaTuner fica |
+| Tela de descanso | é a proteção de tela do Windows (`SCRNSAVE.EXE`). Quem a abre, tranca o PC e pede a senha é o próprio Windows, e a tela da senha continua a dele | ao desligar a opção ou desinstalar volta a proteção de tela que você tinha. A foto atrás da senha só muda se você clicar, e não volta sozinha |
+| Janelas que escorrem | desliga a animação de minimizar do Windows na janela, na hora de minimizar ou trazer, e desenha a nossa por cima com `Windows.Graphics.Capture` e Direct3D 11. Nada em tela cheia | ao desligar a opção ou fechar o Vitral |
 | Gravação de tela | `Windows.Graphics.Capture` para a imagem, WASAPI para o som, e o codificador da placa de vídeo ou do Windows para o MP4 | não muda nada |
 | Encaixe de janelas | ouve quando uma janela começa a ser arrastada ou aparece, e muda o lugar dela com `SetWindowPos`. Com o mouse no botão de maximizar, esconde o menu de divisões do Windows e mostra o nosso | ao desligar a opção ou fechar o Vitral. As janelas ficam onde estão |
 | Responder pela ilha | entrega o texto ao receptor que o próprio app registrou no Windows, como o balão dele faria | não muda nada |

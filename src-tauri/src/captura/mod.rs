@@ -186,7 +186,7 @@ fn guardar_nova(app: &AppHandle, i: Imagem) -> Resposta<()> {
 fn nome_da(p: &str) -> String { Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.into()) }
 fn recado(app: &AppHandle, titulo: &str, texto: &str, foto: Option<String>, acoes: Vec<String>, id: u32) {
     let id = if id == 0 { CONTA.fetch_add(1, Relaxed) + 1 } else { id };
-    let _ = app.emit_to("ilha", "recado", Aviso { id, app: "Captura".into(), app_id: String::new(), icone: None, titulo: titulo.into(), texto: texto.into(), quando: copiados::agora(), acoes, campo: None, espera: false, importante: false, foto });
+    let _ = app.emit_to("ilha", "recado", Aviso { id, app: "Captura".into(), app_id: String::new(), icone: None, titulo: titulo.into(), texto: texto.into(), quando: copiados::agora(), acoes, campo: None, espera: false, importante: false, foto, ..Default::default() });
 }
 fn copiar_letras(app: &AppHandle, i: &Imagem) {
     match letras::ler(i) {

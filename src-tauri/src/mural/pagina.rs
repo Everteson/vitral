@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{core::*, Win32::{Foundation::*, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}}};
 use windows::core::{Error, Result};
-use super::{ajuste::css, opcoes::Escolhas, tocador::{a_toa, janela, na_area, tampada, Controle, Pedido, Ritmo}};
+use super::{ajuste::css, opcoes::Escolhas, tocador::{janela, na_area, Controle, Pedido, Ritmo}};
 
 /// Onde os navegadores das páginas guardam o que é deles.
 pub static PASTA: OnceLock<PathBuf> = OnceLock::new();
@@ -159,7 +159,7 @@ pub unsafe fn rodar(p: &Pedido, k: &Controle) -> Result<()> {
     while !k.parar.load(Relaxed) {
         if !IsWindow(Some(j.0)).as_bool() { std::mem::forget(j); return Err(Error::new(E_ABORT, "")) }
         for r in std::mem::take(&mut *g.recados.borrow_mut()) { match r {
-            Recado::Abriu if !mostrou => { mostrou = true; olhou = Instant::now(); SetWindowPos(j.0, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)?; k.pronto.store(true, Relaxed) }
+            Recado::Abriu if !mostrou => { mostrou = true; olhou = Instant::now(); SetWindowPos(j.0, Some(HWND_TOP), 0, 0, 0, 0, super::tocador::surgir(p))?; k.pronto.store(true, Relaxed) }
             Recado::NaoAbriu if !mostrou => return Err(falha("Esta página não abriu.")),
             Recado::Caiu => return Err(falha("O navegador embutido caiu.")),
             Recado::Som => { ouve = true; if !parado { crate::onda::ligar(&nome.0, true) } }
@@ -169,7 +169,7 @@ pub unsafe fn rodar(p: &Pedido, k: &Controle) -> Result<()> {
         if !mostrou && comeco.elapsed() > Duration::from_secs(20) { return Err(falha("Esta página não abriu a tempo.")) }
         if olhou.elapsed() > Duration::from_millis(500) {
             olhou = Instant::now();
-            let agora = mostrou && (a_toa() || p.pausar != "nunca" && tampada(p.area, p.util, p.pausar == "cheia"));
+            let agora = mostrou && super::tocador::hora_de_parar(p);
             if agora != parado { parado = agora; k.parado.store(parado, Relaxed); g.pausar(parado); if ouve { crate::onda::ligar(&nome.0, !parado) } }
         }
         if mostrou { if let Some(o) = k.opcoes.lock().unwrap().take() { g.mudar(raiz(&p.arquivo), &o) } }

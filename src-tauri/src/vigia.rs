@@ -15,6 +15,8 @@ static CHEIAS: Mutex<Vec<(isize, isize)>> = Mutex::new(vec![]);
 pub fn tapada(l: Lado) -> bool { if l == Lado::Topo { return coberta() } beirada::tela(l).is_some_and(|t| CHEIAS.lock().unwrap().iter().any(|c| c.0 == t.id)) }
 /// A tela em que esta janela está tem alguém em tela cheia?
 pub fn tomada(h: HWND) -> bool { let m = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }.0 as isize; CHEIAS.lock().unwrap().iter().any(|c| c.0 == m) }
+/// O mesmo, pelo lugar de uma janela que pode já estar na barra.
+pub fn tomado(r: &RECT) -> bool { let m = unsafe { MonitorFromRect(r, MONITOR_DEFAULTTONEAREST) }.0 as isize; CHEIAS.lock().unwrap().iter().any(|c| c.0 == m) }
 /// Alguma tela tem jogo ou vídeo em tela cheia?
 pub fn alguma_cheia() -> bool { !CHEIAS.lock().unwrap().is_empty() }
 /// Em tela cheia, a pessoa pediu para o mouse na beirada ainda chamar o dock e a ilha?

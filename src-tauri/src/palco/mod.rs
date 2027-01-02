@@ -159,6 +159,7 @@ fn devolver_botao(chave: windows::core::PCWSTR, antes: Option<u32>) -> WIN32_ERR
 pub fn desinstalou() {
     let Some(p) = std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("dev.vitral.app").join("config.json")).filter(|p| p.is_file()) else { return };
     let g = Guardada::abrir(p);
+    crate::descanso::desinstalou(&g);
     let antes = g.ler().palco.barra_antes;
     if antes.is_some() && devolver_botao(BARRA, antes) == ERROR_SUCCESS { let _ = g.trocar(|c| c.palco.barra_antes = None); }
 }

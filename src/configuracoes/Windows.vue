@@ -29,6 +29,7 @@ const falta = computed(() => {
   const v = [!config.value.dock.ligado && "o dock, para abrir os apps", !config.value.topo.ligada && "a barra de cima, para rede, som e hora", !config.value.bandeja.ligada && "a bandeja, para os ícones dos apps"].filter(Boolean);
   return v.length ? `Com a barra escondida, vale ligar ${v.join("; ")}.` : "";
 });
+const jeitos = [{ id: "rolo", nome: "Rolo" }, { id: "grade", nome: "Lado a lado" }] as const;
 </script>
 
 <template>
@@ -41,6 +42,8 @@ const falta = computed(() => {
   <Escolha nome="Dock e ilha em tela cheia" :sobre="sobreCheia" :valor="config.windows.telaCheia" :opcoes="[...cheias]" @trocar="(telaCheia) => mudar({ windows: { telaCheia } })" />
   <Linha chave nome="Abrir os nossos painéis pela barra" sobre="O relógio abre a agenda, e rede e som, o painel rápido." :ligada="config.windows.barra" @trocar="(barra) => mudar({ windows: { barra } })" />
   <Linha chave nome="Usar o nosso Alt + Tab" sobre="Mostra as janelas abertas ao vivo. Em tela cheia volta a ser o do Windows." :ligada="config.windows.altTab" @trocar="(altTab) => mudar({ windows: { altTab } })" />
+  <Escolha v-if="config.windows.altTab" nome="Jeito do Alt + Tab" sobre="O rolo gira as janelas como uma fita de filme. Num Windows que não aceita o rolo, elas ficam lado a lado." :valor="config.windows.altTabJeito" :opcoes="[...jeitos]" @trocar="(altTabJeito) => mudar({ windows: { altTabJeito } })" />
+  <Linha chave nome="Janelas que escorrem" sobre="Ao minimizar, a janela escorre até o dock, e volta de lá. No tema Pixel ela se desfaz em blocos. Desligado, fica a animação do Windows." :ligada="config.windows.liquido" @trocar="(liquido) => mudar({ windows: { liquido } })" />
   <Linha chave nome="Menu da área de trabalho no tema" sobre="O botão direito mostra as mesmas opções do Windows. Com Shift, abre o do Windows." :ligada="config.windows.menuArea" @trocar="(menuArea) => mudar({ windows: { menuArea } })" />
   <Linha chave nome="Usar Win + A, Win + N e Win + W" sobre="Painel rápido, agenda e dashboard. Em tela cheia voltam a ser do Windows." :ligada="config.windows.atalhos" @trocar="(atalhos) => mudar({ windows: { atalhos } })" />
 </template>

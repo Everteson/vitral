@@ -251,6 +251,12 @@ pub unsafe fn pontos(mapa: HBITMAP, largura: i32, altura: i32) -> Result<Vec<u8>
     Ok(px)
 }
 unsafe fn em_png(mapa: HBITMAP, lado: i32) -> Result<String> { Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png_de(&pontos(mapa, lado, lado)?, lado as u32)?))) }
+/// O ícone em pontos, para quem desenha fora da tela: vermelho, verde, azul e opacidade, e o lado do quadrado.
+pub fn icone_em_pontos(id: &str) -> Option<(Vec<u8>, u32)> {
+    let b = base64::engine::general_purpose::STANDARD.decode(icone(id)?.split_once("base64,")?.1).ok()?;
+    let i = crate::copiados::imagem::do_png(&b)?;
+    (i.l == i.a).then_some((i.px, i.l as u32))
+}
 fn png_de(px: &[u8], lado: u32) -> Result<Vec<u8>> {
     let mut sai = vec![];
     {

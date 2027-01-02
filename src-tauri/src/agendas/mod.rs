@@ -119,6 +119,8 @@ fn atualizar(app: &AppHandle) -> bool {
 /// Quanto esperar. Depois de uma falha, tenta logo, e cada vez com mais calma.
 fn espera(minutos: u32, falhas: u32) -> Duration { let m = minutos.clamp(5, 240); Duration::from_secs(60 * if falhas == 0 { m } else { m.min(1 << (falhas - 1).min(7)) } as u64) }
 
+/// Só os eventos já guardados, para a tela de descanso. Quem atualiza é o Vitral.
+pub fn so_ler(arquivo: PathBuf) { *LISTA.lock().unwrap() = abrir(arquivo); }
 pub fn iniciar(app: AppHandle, arquivo: PathBuf) {
     *LISTA.lock().unwrap() = abrir(arquivo.clone());
     let _ = ARQUIVO.set(arquivo);

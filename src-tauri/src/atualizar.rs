@@ -78,7 +78,7 @@ fn instalar(app: &AppHandle) -> Resposta<()> {
 fn pagina() -> Resposta<()> { use windows::{core::w, Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL}}; unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(format!("{DAQUI}latest")), None, None, SW_SHOWNORMAL); } Ok(()) }
 
 fn recado(app: &AppHandle, titulo: String, texto: &str, acoes: Vec<String>) {
-    let _ = app.emit_to("ilha", "recado", Aviso { id: RECADO, app: "Vitral".into(), app_id: String::new(), icone: None, titulo, texto: texto.into(), quando: copiados::agora(), acoes, campo: None, espera: false, importante: false, foto: None });
+    let _ = app.emit_to("ilha", "recado", Aviso { id: RECADO, app: "Vitral".into(), app_id: String::new(), icone: None, titulo, texto: texto.into(), quando: copiados::agora(), acoes, campo: None, espera: false, importante: false, ..Default::default() });
 }
 /// Clicaram no recado da ilha. `botao` vazio é o recado em si.
 pub fn do_recado(app: &AppHandle, botao: Option<usize>) -> Resposta<()> {

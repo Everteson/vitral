@@ -8,7 +8,7 @@ import IconeApp from "../IconeApp.vue";
 import ImagemApp from "../ImagemApp.vue";
 import { indicadores } from "../indicadores";
 import { icones, pedirIcone } from "../icones";
-import { bandejaClicar, bandejaLer, dockAgir, dockDaLista, dockLer, dockLista, dockLugares, dockMiniaturas, dockPrevia, dockSegurar, dockSoltar, iconeTrocar, iconeVoltar, iniciarAlternar, mostrarJanela, ouvir, ouvirArrasto, painelAlternar, paginaAbrir, somMudar, topoLer, type EstadoTopo, type IconeBandeja, type ItemDock, type LinhaDoApp } from "../ponte";
+import { bandejaClicar, bandejaLer, dockAgir, dockDaLista, dockIcones, dockLer, dockLista, dockLugares, dockMiniaturas, dockPrevia, dockSegurar, dockSoltar, iconeTrocar, iconeVoltar, iniciarAlternar, mostrarJanela, ouvir, ouvirArrasto, painelAlternar, paginaAbrir, somMudar, topoLer, type EstadoTopo, type IconeBandeja, type ItemDock, type LinhaDoApp } from "../ponte";
 import { suave } from "../suave";
 import { tema } from "../temas";
 
@@ -57,6 +57,17 @@ const lugar = computed(() => {
   const x = alinhado(w, 12, 12), noFim = ligado && alinhar === "fim", fim = noFim ? x - VAO : w - 12;
   return { dock: { x, y: h - VAO - GROSSO, w: c, h: GROSSO }, bandeja: { x: fim - b.w, y: h - VAO - b.h, w: b.w, h: b.h }, sobra: Math.max(150, noFim || !ligado ? fim - 12 : fim - x - c - VAO * 2) };
 });
+/** Para a janela que escorre saber aonde ir: o lugar de cada ícone com o dock à vista, mesmo que ele esteja andando ou escondido. */
+let contando = 0;
+function contarIcones() {
+  const p = pilula.value, l = lista.value, { dock: d } = lugar.value;
+  if (!p || !l || !config.value.dock.ligado) return void dockIcones([]);
+  const caixa = p.getBoundingClientRect(), v = [...l.querySelectorAll<HTMLElement>("button")];
+  void dockIcones(itens.value.flatMap((i) => { const e = v.find((b) => b.getAttribute("aria-label") === i.nome); if (!e || !i.janelas.length) return []; const r = e.getBoundingClientRect(); return [[i.janelas.map((j) => j.h), [d.x + r.x - caixa.x, d.y + r.y - caixa.y, r.width, r.height]] as [number[], [number, number, number, number]]]; }));
+}
+/** O ícone que acabou de receber uma janela dá um pulo. */
+const batendo = ref("");
+ouvir("dock-bate", (h) => { const i = itens.value.find((x) => x.janelas.some((j) => j.h === h)); if (!i) return; batendo.value = ""; void nextTick(() => { batendo.value = i.id; window.setTimeout(() => (batendo.value = ""), 650); }); });
 const mostra = computed(() => ({ dock: visivel.value && config.value.dock.ligado, bandeja: canto.value && temBandeja.value }));
 /** Escondido, sai pela beirada em que está. */
 const sair = <T extends { x: number; y: number; w: number }>(c: T): T => (lado.value === "baixo" ? { ...c, y: tela.value.h + 4 } : { ...c, x: lado.value === "esquerda" ? -c.w - 4 : tela.value.w + 4 });
@@ -102,6 +113,9 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => { medida.disconnect(); removeEventListener("resize", medirTela); clearTimeout(tempo); clearInterval(bate); });
 
+// Depois que os ícones param de trocar de lugar.
+watch([itens, lugar, () => config.value.dock.ligado], () => { clearTimeout(contando); contando = window.setTimeout(contarIcones, 260); }, { immediate: true });
+
 // ---------- balão ----------
 let tempo = 0;
 const centro = (e: Event) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
@@ -117,7 +131,8 @@ function dica(e: Event, id: string, nome: string, daBandeja = false) {
 }
 
 // ---------- prévia ----------
-const ALTO = 118;
+/** O bastante para quem só passa o mouse por cima não abrir nada. */
+const ALTO = 118, ESPERA = 90;
 let vezPrevia = 0, colocando = 0, postas = "[]";
 /** Largura dividida pela altura de cada janela. */
 const proporcoes = ref<Record<number, number>>({});
@@ -136,7 +151,7 @@ function sobreApp(e: Event, i: ItemDock) {
   if (!temPrevia(i)) return dica(e, i.id, i.nome);
   if (arraste || !passageiro()) return clearTimeout(tempo);
   const onde = centro(e);
-  if (aberto.value) { clearTimeout(tempo); void abrirPrevia(i, onde); } else depois(350, () => void abrirPrevia(i, onde));
+  if (aberto.value) { clearTimeout(tempo); void abrirPrevia(i, onde); } else depois(ESPERA, () => void abrirPrevia(i, onde));
 }
 /** Quem pinta a janela é o Windows, por cima da tela. A conta usa o lugar final do balão, porque ele ainda pode estar andando. */
 function porMiniaturas() {
@@ -148,16 +163,17 @@ function porMiniaturas() {
   });
   const agora = JSON.stringify(novas);
   if (agora === postas) return;
-  clearTimeout(colocando);
-  // Passando de um app para o outro, as velhas saem já e as novas entram quando o balão chega.
-  const andando = assentado.value && novas.length > 0;
-  if (andando && postas !== "[]") { postas = "[]"; void dockMiniaturas([]); }
-  if (andando) colocando = window.setTimeout(() => { postas = agora; void dockMiniaturas(novas); }, 260);
-  else { postas = agora; void dockMiniaturas(novas); }
+  postas = agora;
+  // Passando de um app para o outro o balão ainda está andando: as imagens já entram, e vão com ele.
+  const caixa = dentro?.parentElement;
+  if (!assentado.value || !novas.length || !c || !caixa) return void dockMiniaturas(novas);
+  const r = caixa.getBoundingClientRect(), e = getComputedStyle(caixa);
+  void dockMiniaturas(novas, { de: [r.x, r.y, r.width, r.height], ate: [c.x, c.y, c.w, c.h], dura: Math.round(parseFloat(e.transitionDuration) * 1000) || 0, degraus: +(/steps\((\d+)/.exec(e.transitionTimingFunction)?.[1] ?? 0) });
 }
 // Mede o balão antes de o vidro sair do lugar, para ele não nascer com o tamanho do anterior.
 watch([aberto, doAberto, linhas, larguras], () => { const e = balao.value; if (e) { const b = { w: e.offsetWidth, h: e.offsetHeight }; if (b.w !== balaoTam.value.w || b.h !== balaoTam.value.h) balaoTam.value = b; } }, { flush: "post" });
-watch([aberto, cartoes, larguras], () => void nextTick(porMiniaturas), { flush: "post" });
+// Uma vez por quadro: abrir mexe em várias medidas seguidas, e só a última vale.
+watch([aberto, cartoes, larguras], () => { cancelAnimationFrame(colocando); colocando = requestAnimationFrame(porMiniaturas); }, { flush: "post" });
 // Fechou a última janela do app por aqui.
 watch(() => aberto.value?.tipo === "previa" && !doAberto.value?.janelas.length, (v) => { if (v) fechar(); });
 function fecharJanelaDoApp(h: number) { if (doAberto.value) void dockAgir("fechar", doAberto.value.id, h); }
@@ -322,7 +338,7 @@ function clicarBandeja(e: MouseEvent, i: IconeBandeja, botao: "esquerdo" | "dire
         <div ref="lista" class="apps-dock">
           <TransitionGroup name="troca">
             <template v-for="i in lugares" :key="i.id"><span v-if="!ehApp(i)" class="vaga" />
-            <button v-else :aria-label="i.nome" :class="{ ativo: i.janelas.some((j) => j.ativa), abrindo: abrindo.has(i.id), levando: levando === i.id }" @mouseenter="sobreApp($event, i)" @click="clicar($event, i)" @auxclick.prevent="$event.button === 1 && abrirApp(i)" @contextmenu.prevent="abrirMenu($event, i, 'menu')" @pointerdown="pegar($event, i)" @pointermove="levar" @pointerup="soltar" @pointercancel="soltar">
+            <button v-else :aria-label="i.nome" :class="{ ativo: i.janelas.some((j) => j.ativa), abrindo: abrindo.has(i.id), levando: levando === i.id, bate: batendo === i.id }" @mouseenter="sobreApp($event, i)" @click="clicar($event, i)" @auxclick.prevent="$event.button === 1 && abrirApp(i)" @contextmenu.prevent="abrirMenu($event, i, 'menu')" @pointerdown="pegar($event, i)" @pointermove="levar" @pointerup="soltar" @pointercancel="soltar">
               <ImagemApp v-if="icones.get(i.id)" :src="icones.get(i.id)" :tamanho="32" /><Icone v-else nome="app" :tamanho="24" />
               <span v-if="i.janelas.length" class="aberta" :class="{ varias: i.janelas.length > 1 }" />
             </button></template>
@@ -407,7 +423,10 @@ function clicarBandeja(e: MouseEvent, i: IconeBandeja, botao: "esquerdo" | "dire
 @keyframes abrindo { to { translate: var(--pulo, 0 -5px) } }
 .em-pe.esquerda { --pulo: 5px 0 }
 .em-pe.direita { --pulo: -5px 0 }
-@media (prefers-reduced-motion: reduce) { .abrindo :is(img, svg) { animation: none; opacity: 0.6 } }
+.bate :is(img, svg) { animation: bate 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) }
+[data-base="pixel"] .bate :is(img, svg) { animation-timing-function: steps(6) }
+@keyframes bate { 22% { transform: scale(1.24, 0.76) translateY(4px) } 48% { transform: scale(0.88, 1.14) translateY(-7px) } 72% { transform: scale(1.06, 0.95) } }
+@media (prefers-reduced-motion: reduce) { .bate :is(img, svg) { animation: none } .abrindo :is(img, svg) { animation: none; opacity: 0.6 } }
 
 .balao { position: absolute; overflow: hidden; text-shadow: var(--sombra-texto) }
 .balao > div { width: max-content }

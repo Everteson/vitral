@@ -67,9 +67,7 @@ impl Lente {
             let achar = |m, n: PCSTR| GetProcAddress(m, n).ok_or_else(|| Error::from(ERROR_PROC_NOT_FOUND));
             let (de_uma, de_todas, mudar): (DeUma, DeTodas, Mudar) = (transmute(achar(dwm, PCSTR(147 as _))?), transmute(achar(dwm, PCSTR(163 as _))?), transmute(achar(dwm, PCSTR(164 as _))?));
             let por: PorAtributo = transmute(achar(user, s!("SetWindowCompositionAttribute"))?);
-            let mut bruto = std::ptr::null_mut();
-            factory::<Compositor, IFabrica>()?.criar(std::ptr::null_mut(), std::ptr::null_mut(), &Compositor::IID, &mut bruto).ok()?;
-            let comp = Compositor::from_raw(bruto);
+            let comp = compositor()?;
             let (mut placa, mut mao) = (None, None);
             D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut placa), None, Some(&mut mao))?;
             let (placa, mao) = (placa.ok_or_else(Error::empty)?, mao.ok_or_else(Error::empty)?);
@@ -260,7 +258,7 @@ impl Anda {
     }
 }
 /// A do CSS e a do Compositor: cubic-bezier(.32, .72, 0, 1).
-fn curva(x: f32) -> f32 {
+pub fn curva(x: f32) -> f32 {
     let b = |a: f32, c: f32, t: f32| 3.0 * a * t * (1.0 - t) * (1.0 - t) + 3.0 * c * t * t * (1.0 - t) + t * t * t;
     let (mut de, mut ate) = (0.0f32, 1.0f32);
     for _ in 0..18 { let m = (de + ate) / 2.0; if b(0.32, 0.0, m) < x { de = m } else { ate = m } }
@@ -402,8 +400,69 @@ impl Pintor {
     }
 }
 
+/// Um compositor que aceita as imagens vivas. Não grava sozinho, como o comum.
+unsafe fn compositor() -> Result<Compositor> {
+    let mut bruto = std::ptr::null_mut();
+    factory::<Compositor, IFabrica>()?.criar(std::ptr::null_mut(), std::ptr::null_mut(), &Compositor::IID, &mut bruto).ok()?;
+    Ok(Compositor::from_raw(bruto))
+}
+/// O que é preciso para desenhar com imagens vivas de janelas. Numa thread com a fila do Compositor.
+pub struct Oficina { pub comp: Compositor, pub disp: IDCompositionDesktopDevice, de_uma: DeUma, placa: std::cell::OnceCell<ID3D11Device> }
+impl Oficina {
+    pub fn nova() -> Result<Self> {
+        unsafe {
+            let de_uma: DeUma = transmute(GetProcAddress(LoadLibraryW(w!("dwmapi.dll"))?, PCSTR(147 as _)).ok_or_else(|| Error::from(ERROR_PROC_NOT_FOUND))?);
+            let comp = compositor()?;
+            Ok(Self { disp: comp.cast()?, comp, de_uma, placa: Default::default() })
+        }
+    }
+    /// Um desenho pronto, quadrado, em vermelho, verde, azul e opacidade, para servir de pincel.
+    pub fn desenho(&self, px: &[u8], lado: u32) -> Result<CompositionSurfaceBrush> {
+        unsafe {
+            if self.placa.get().is_none() {
+                let mut d = None;
+                D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut d), None, None)?;
+                let _ = self.placa.set(d.ok_or_else(Error::empty)?);
+            }
+            let d = self.placa.get().ok_or_else(Error::empty)?;
+            let troca = d.cast::<IDXGIDevice>()?.GetAdapter()?.GetParent::<IDXGIFactory2>()?.CreateSwapChainForComposition(d, &DXGI_SWAP_CHAIN_DESC1 {
+                Width: lado, Height: lado, Format: DXGI_FORMAT_B8G8R8A8_UNORM, SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT, BufferCount: 2, SwapEffect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, AlphaMode: DXGI_ALPHA_MODE_PREMULTIPLIED, ..Default::default()
+            }, None)?;
+            let v: Vec<u8> = px.chunks_exact(4).flat_map(|p| { let c = |x: u8| (x as u32 * p[3] as u32 / 255) as u8; [c(p[2]), c(p[1]), c(p[0]), p[3]] }).collect();
+            if v.len() != (lado * lado * 4) as usize { return Err(Error::from(E_INVALIDARG)) }
+            d.GetImmediateContext()?.UpdateSubresource(&troca.GetBuffer::<ID3D11Texture2D>(0)?, 0, None, v.as_ptr() as _, lado * 4, 0);
+            troca.Present(0, DXGI_PRESENT(0)).ok()?;
+            self.comp.CreateSurfaceBrushWithSurface(&self.comp.cast::<ICompositorInterop>()?.CreateCompositionSurfaceForSwapChain(&troca)?)
+        }
+    }
+    pub fn gravar(&self) { unsafe { if let Err(e) = self.disp.Commit() { eprintln!("oficina: {e}") } } }
+    /// A imagem de uma janela, sem a borda invisível. `onde` recebe o tamanho dela e diz o lugar: esquerda, topo, largura e altura.
+    /// A minimizada mostra o último quadro, que o Windows guarda.
+    pub fn viva(&self, dona: HWND, h: HWND, onde: impl Fn((f32, f32)) -> [f32; 4]) -> Result<Viva> {
+        unsafe {
+            let f = crate::alternador::miolo(dona, h).ok_or_else(|| Error::from(ERROR_NOT_FOUND))?;
+            self.viva_de(dona, h, f, onde(((f.right - f.left) as f32, (f.bottom - f.top) as f32)))
+        }
+    }
+    /// O mesmo, com o pedaço da janela já escolhido.
+    pub fn viva_de(&self, dona: HWND, h: HWND, f: RECT, [x, y, l, a]: [f32; 4]) -> Result<Viva> {
+        unsafe {
+            let p = DWM_THUMBNAIL_PROPERTIES {
+                dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY | DWM_TNP_SOURCECLIENTAREAONLY,
+                rcDestination: RECT { left: 0, top: 0, right: l.round() as i32, bottom: a.round() as i32 }, rcSource: f, opacity: 255, fVisible: true.into(), fSourceClientAreaOnly: false.into(),
+            };
+            let (mut v, mut t) = (std::ptr::null_mut(), 0isize);
+            (self.de_uma)(dona, h, 2, &p, self.disp.as_raw(), &mut v, &mut t).ok()?;
+            let v = Viva { visual: IUnknown::from_raw(v).cast()?, t };
+            v.visual.SetSize(Vector2 { X: l, Y: a })?;
+            v.visual.SetOffset(Vector3 { X: x, Y: y, Z: 0.0 })?;
+            Ok(v)
+        }
+    }
+}
 /// Uma imagem viva do Windows.
-struct Viva { visual: Visual, t: isize }
+pub struct Viva { pub visual: Visual, t: isize }
 impl Drop for Viva { fn drop(&mut self) { unsafe { let _ = DwmUnregisterThumbnail(self.t); } } }
 /// Uma tela vista por trás do vidro, guardada numa textura a cada quadro em que muda.
 struct Olho { qual: Qual, caixa: ContainerVisual, janelas: Option<Viva>, fundo: Option<Viva>, mesa: (HWND, RECT), foras: Option<Vec<HWND>>, vivo: Option<(GraphicsCaptureSession, Direct3D11CaptureFramePool)> }

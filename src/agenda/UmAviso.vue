@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Icone from "../Icone.vue";
-import IconeApp from "../IconeApp.vue";
+import CaraDoAviso from "../CaraDoAviso.vue";
+import { config } from "../config";
 import { avisoAbrir, type Aviso } from "../ponte";
 import Responder from "../Responder.vue";
 
@@ -20,8 +21,8 @@ function faz(t: number) {
 <template>
   <div class="aviso" :class="{ dentro }">
     <button class="abrir" :title="`Abrir ${aviso.app}`" @click="avisoAbrir(aviso.id)">
-      <template v-if="!dentro"><img v-if="aviso.icone" :src="aviso.icone" alt="" width="20" height="20" /><IconeApp v-else :id="aviso.appId" :tamanho="20" /></template>
-      <span><small>{{ dentro ? faz(aviso.quando) : `${aviso.app}, ${faz(aviso.quando)}` }}</small><b v-if="aviso.titulo">{{ aviso.titulo }}</b><i v-if="aviso.texto">{{ aviso.texto }}</i></span>
+      <CaraDoAviso v-if="!dentro || (aviso.rosto && config.avisos.imagens)" :aviso="aviso" :tamanho="dentro ? 24 : 32" :sem-app="dentro" />
+      <span><small>{{ dentro ? faz(aviso.quando) : `${aviso.app}, ${faz(aviso.quando)}` }}</small><b v-if="aviso.titulo">{{ aviso.titulo }}</b><i v-if="aviso.texto">{{ aviso.texto }}</i><img v-if="aviso.figura && config.avisos.imagens" class="figura" :src="aviso.figura" alt="" /></span>
     </button>
     <button class="tirar" :aria-label="rotulo" :title="rotulo" @click="$emit('tirar')"><Icone nome="fechar" :tamanho="12" /></button>
     <slot />

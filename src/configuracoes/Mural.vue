@@ -3,24 +3,33 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import Miniatura from "../acervo/Miniatura.vue";
 import { config, mudar } from "../config";
 import Icone from "../Icone.vue";
-import { muralEscolher, muralEstado, muralGaleria, muralRiva, type EstadoDoMural, type Galeria } from "../ponte";
+import { descansoFoto, descansoVer, muralEscolher, muralEstado, muralGaleria, muralRiva, type EstadoDoMural, type Galeria } from "../ponte";
 import Escolha from "./Escolha.vue";
 import Linha from "./Linha.vue";
 import OpcoesMural from "./OpcoesMural.vue";
 
 const pausas = [{ id: "janela", nome: "Janela cheia ou jogo" }, { id: "cheia", nome: "Só jogo" }, { id: "nunca", nome: "Nunca" }], ritmos = [{ id: "15", nome: "15" }, { id: "30", nome: "30" }, { id: "60", nome: "60" }];
 const qual = ref(0), estado = ref<EstadoDoMural>(), galeria = ref<Galeria>(), busca = ref(""), erro = ref("");
-const c = computed(() => config.value.mural), atual = computed(() => c.value.telas[qual.value] ?? ""), tela = computed(() => estado.value?.telas[qual.value]);
+/** O lugar da tela de bloqueio, ao lado dos monitores. */
+const BLOQUEIO = -1;
+const c = computed(() => config.value.mural), d = computed(() => config.value.descanso), noBloqueio = computed(() => qual.value === BLOQUEIO);
+const atual = computed(() => (noBloqueio.value ? d.value.arquivo : c.value.telas[qual.value] ?? "")), tela = computed(() => estado.value?.telas[qual.value]);
+const tempos = [1, 3, 5, 10, 20, 30].map((n) => ({ id: String(n), nome: String(n) }));
+const pecas = [{ id: "clima", nome: "Clima" }, { id: "proximo", nome: "Próximo da agenda" }, { id: "musica", nome: "Música tocando" }] as const;
+const fotografando = ref(false), feita = ref(false);
+async function fotografar() { fotografando.value = true; feita.value = false; erro.value = ""; try { await descansoFoto(); feita.value = true; } catch (e) { erro.value = String(e); } fotografando.value = false; }
 const so = ref<"tudo" | "videos" | "cenas" | "paginas">("tudo"), filtros = [{ id: "tudo", nome: "Tudo" }, { id: "videos", nome: "Vídeos" }, { id: "cenas", nome: "Cenas" }, { id: "paginas", nome: "Páginas" }] as const;
 const simples = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const itens = computed(() => { const t = simples(busca.value.trim()); return (galeria.value?.itens ?? []).filter((i) => (so.value === "tudo" || so.value === (i.cena ? "cenas" : i.pagina ? "paginas" : "videos")) && (!t || simples(i.nome).includes(t))); });
-const nome = computed(() => (atual.value ? galeria.value?.itens.find((i) => i.arquivo === atual.value)?.nome ?? atual.value.split("\\").pop() : "O papel de parede do Windows"));
+const nome = computed(() => (atual.value ? galeria.value?.itens.find((i) => i.arquivo === atual.value)?.nome ?? atual.value.split("\\").pop() : noBloqueio.value ? "O mesmo da área de trabalho" : "O papel de parede do Windows"));
 const olhar = async () => { estado.value = await muralEstado().catch(() => estado.value); };
 const listar = async () => { galeria.value = await muralGaleria().catch((e) => { erro.value = String(e); return undefined; }); };
 let bate = 0;
 onMounted(() => { void olhar(); void listar(); bate = window.setInterval(olhar, 1500); });
 onBeforeUnmount(() => clearInterval(bate));
-async function por(arquivo: string) { const telas = [...c.value.telas]; while (telas.length <= qual.value) telas.push(""); telas[qual.value] = arquivo; erro.value = ""; await mudar({ mural: { telas } }); setTimeout(olhar, 500); }
+async function por(arquivo: string) {
+  if (noBloqueio.value) { erro.value = ""; feita.value = false; return void (await mudar({ descanso: { arquivo } })); }
+  const telas = [...c.value.telas]; while (telas.length <= qual.value) telas.push(""); telas[qual.value] = arquivo; erro.value = ""; await mudar({ mural: { telas } }); setTimeout(olhar, 500); }
 async function escolher(pasta: boolean) {
   const v = await muralEscolher(pasta).catch((e) => { erro.value = String(e); return null; });
   if (!v) return;
@@ -38,9 +47,19 @@ const situacao = computed(() => tela.value?.erro || { tocando: "Tocando", parado
   <template v-if="c.ligado">
     <p v-if="estado?.engine" class="nota-mural"><Icone nome="aviso" :tamanho="14" />O Wallpaper Engine também está aberto e continua gastando por baixo. Feche ele pela bandeja quando se acostumar com o Mural.</p>
     <Linha v-if="estado?.riva" nome="O RivaTuner escreve em cima do vídeo" sobre="Ele toma o Mural por um jogo. Dá para pedir que ignore o Vitral. O Windows pede a sua aprovação uma vez."><button class="com-texto" @click="muralRiva().then(olhar, (e) => (erro = String(e)))"><Icone nome="cadeado" :tamanho="14" />Ignorar</button></Linha>
-    <div v-if="estado" class="telas-mural" role="radiogroup" aria-label="Tela"><button v-for="(t, i) in estado.telas" :key="i" role="radio" :aria-checked="qual === i" @click="qual = i"><Icone nome="monitor" />{{ i ? `Tela ${i + 1}` : "Tela principal" }}<small>{{ t.largura }} × {{ t.altura }}</small></button></div>
+    <div v-if="estado" class="telas-mural" role="radiogroup" aria-label="Tela"><button v-for="(t, i) in estado.telas" :key="i" role="radio" :aria-checked="qual === i" @click="qual = i"><Icone nome="monitor" />{{ i ? `Tela ${i + 1}` : "Tela principal" }}<small>{{ t.largura }} × {{ t.altura }}</small></button><button role="radio" :aria-checked="noBloqueio" @click="qual = BLOQUEIO"><Icone nome="cadeado" />Bloqueio</button></div>
     <div class="linha-opcao atual-mural"><span><b>{{ nome }}</b><small v-if="atual && situacao">{{ situacao }}</small></span><button v-if="atual" class="com-texto" @click="por('')">Tirar</button><button class="com-texto" @click="escolher(false)">Escolher arquivo</button></div>
     <OpcoesMural :arquivo="atual" />
+    <template v-if="noBloqueio">
+      <Linha chave nome="Tela de descanso no seu tema" sobre="Com o PC parado, ou ao clicar em Bloquear no Vitral, aparece este papel de parede com a hora e os cartões. Ela ocupa o lugar da proteção de tela do Windows." :ligada="d.ligado" @trocar="(ligado) => mudar({ descanso: { ligado } })" />
+      <template v-if="d.ligado">
+        <Escolha nome="Aparece depois de, em minutos" :valor="String(d.minutos)" :opcoes="tempos" @trocar="(m) => mudar({ descanso: { minutos: +m } })" />
+        <Linha chave nome="Pedir a senha ao voltar" sobre="Quem tranca e pede a senha é o Windows. A tela da senha é dele, e o Win + L vai direto para ela." :ligada="d.senha" @trocar="(senha) => mudar({ descanso: { senha } })" />
+        <Linha v-for="p in pecas" :key="p.id" chave :nome="p.nome" :ligada="d[p.id]" @trocar="(v) => mudar({ descanso: { [p.id]: v } })" />
+      </template>
+      <Linha nome="Ver como fica" sobre="Mostra agora, sem trancar. Mexa no mouse para sair."><button class="com-texto" @click="descansoVer().catch((e) => (erro = String(e)))">Mostrar</button></Linha>
+      <Linha nome="Foto atrás da senha" :sobre="feita ? 'Pronto: a tela de senha do Windows já está com ela.' : 'Lá o Windows só aceita uma imagem parada. Tira uma deste papel de parede e troca a que estiver na sua tela de bloqueio.'"><button class="com-texto" :disabled="fotografando" @click="fotografar">{{ fotografando ? "Tirando…" : "Usar" }}</button></Linha>
+    </template>
     <p v-if="erro" class="nota-mural">{{ erro }}</p>
 
     <h3>Galeria</h3>

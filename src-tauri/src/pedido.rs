@@ -1,7 +1,7 @@
 //! O que o clique numa notificação entrega ao app: o endereço da conversa, o link da captura, o "Atender" de uma ligação.
 //! O Windows só conta o texto dela para quem lê pelo caminho oficial. O resto está no banco de notificações da própria pessoa, que aqui é só lido.
 //! A entrega é a mesma que o Windows faz: um link, ou o ativador que o app registrou (`INotificationActivationCallback`).
-use std::{ffi::c_void, path::Path, ptr::{null, null_mut}, sync::Mutex};
+use std::{ffi::c_void, path::Path, ptr::{null, null_mut}};
 use serde::Serialize;
 use windows::{core::*, ApplicationModel::AppInfo, Data::Xml::Dom::{XmlDocument, XmlElement}, Win32::{Foundation::PROPERTYKEY, System::{Com::*, Registry::*}, UI::{Notifications::{INotificationActivationCallback, NOTIFICATION_USER_INPUT_DATA}, Shell::*, WindowsAndMessaging::*}}};
 use crate::{acervo, dock, Resposta};
@@ -9,7 +9,7 @@ use crate::{acervo, dock, Resposta};
 #[derive(Serialize, Clone, PartialEq, Debug, Default)]
 pub struct Acao { pub nome: String, #[serde(skip)] pub pedido: String, #[serde(skip)] pub tipo: String }
 #[derive(Clone, PartialEq, Debug, Default)]
-pub struct Cru { pub clique: Acao, pub acoes: Vec<Acao>, /** Dá para responder escrevendo. */ pub campo: Option<Campo>, /** "incomingCall", "alarm", "reminder", "urgent" ou nada. */ pub cena: String }
+pub struct Cru { pub clique: Acao, pub acoes: Vec<Acao>, /** Dá para responder escrevendo. */ pub campo: Option<Campo>, /** "incomingCall", "alarm", "reminder", "urgent" ou nada. */ pub cena: String, /** De onde vem a foto de quem mandou, e se ela é para ser um círculo. */ pub rosto: Option<(String, bool)>, /** A figura grande. */ pub figura: Option<String> }
 
 /// O lugar de escrever a resposta: o nome que o app deu a ele, o que sugere, e o botão que envia.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -77,7 +77,18 @@ fn separar(xml: &str) -> Result<Cru> {
         // O menu de botão direito e o "Enviar" da resposta escrita não cabem na ilha.
         .filter(|a| de(a, "placement") != "contextMenu" && de(a, "hint-inputId").is_empty() && !(tem_campo && de(a, "activationType") == "background"))
         .map(|a| Acao { nome: de(&a, "content"), pedido: de(&a, "arguments"), tipo: de(&a, "activationType") }).filter(|a| !a.nome.trim().is_empty()).take(3).collect();
-    Ok(Cru { clique: Acao { nome: String::new(), pedido: de(&r, "launch"), tipo: de(&r, "activationType") }, acoes, campo, cena: de(&r, "scenario") })
+    // A de destaque vale mais que a do meio do texto.
+    let (mut rosto, mut figura, mut destaque) = (None, None, false);
+    for i in d.GetElementsByTagName(h!("image"))?.into_iter().filter_map(|n| n.cast::<XmlElement>().ok()) {
+        let src = de(&i, "src");
+        if src.is_empty() { continue }
+        match de(&i, "placement").as_str() {
+            "appLogoOverride" => rosto = rosto.or(Some((src, de(&i, "hint-crop") == "circle"))),
+            "hero" if !destaque => { figura = Some(src); destaque = true }
+            _ => figura = figura.or(Some(src)),
+        }
+    }
+    Ok(Cru { rosto, figura, clique: Acao { nome: String::new(), pedido: de(&r, "launch"), tipo: de(&r, "activationType") }, acoes, campo, cena: de(&r, "scenario") })
 }
 
 // ---------- entregar ----------
@@ -95,9 +106,8 @@ pub fn entregar(app: &str, a: &Acao) -> Resposta<bool> {
     }
     let (app, pedido) = (app.to_string(), a.pedido.clone());
     acervo::numa_sta(move || unsafe {
-        if let Some(c) = ativador(&app) {
-            return chamar(&c, &app, &pedido, None).map(|_| true)
-        }
+        let todos = ativadores(&app);
+        if !todos.is_empty() { return chamar_algum(&todos, &app, &pedido, None).map(|_| true) }
         // App da loja sem ativador recebe o pedido como argumento.
         if app.contains('!') && !pedido.is_empty() {
             let m: IApplicationActivationManager = CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)?;
@@ -110,7 +120,16 @@ pub fn entregar(app: &str, a: &Acao) -> Resposta<bool> {
 pub fn responder(app: &str, c: &Campo, texto: &str) -> Resposta<()> {
     let (app, id, pedido, texto) = (app.to_string(), c.id.clone(), c.enviar.pedido.clone(), texto.to_string());
     if c.enviar.tipo == "protocol" { return Err("Esse app não aceita resposta por aqui.".into()) }
-    acervo::numa_sta(move || unsafe { match ativador(&app) { Some(c) => chamar(&c, &app, &pedido, Some((&id, &texto))).map_err(|e| e.message()), None => Err("Esse app não aceita resposta por aqui.".to_string()) } })?
+    acervo::numa_sta(move || unsafe { match ativadores(&app) { v if v.is_empty() => Err("Esse app não aceita resposta por aqui.".to_string()), v => chamar_algum(&v, &app, &pedido, Some((&id, &texto))).map_err(|e| { eprintln!("resposta: {app}: {e:?}"); format!("O app não aceitou a resposta daqui (0x{:08X}).", e.code().0) }) } })?
+}
+/// O primeiro que atender. Só passa para o próximo se nem chegou a falar com este: assim nada vai duas vezes.
+unsafe fn chamar_algum(todos: &[GUID], app: &str, pedido: &str, resposta: Option<(&str, &str)>) -> Result<()> {
+    let mut r = Err(Error::empty());
+    for g in todos {
+        r = chamar(g, app, pedido, resposta);
+        match &r { Err(e) if [windows::Win32::Foundation::REGDB_E_CLASSNOTREG, windows::Win32::Foundation::CO_E_SERVER_EXEC_FAILURE, windows::Win32::Foundation::E_NOINTERFACE, windows::Win32::Foundation::CO_E_APPNOTFOUND].contains(&e.code()) => {} _ => break }
+    }
+    r
 }
 unsafe fn chamar(c: &GUID, app: &str, pedido: &str, resposta: Option<(&str, &str)>) -> Result<()> {
     let quem: INotificationActivationCallback = CoCreateInstance(c, None, CLSCTX_LOCAL_SERVER)?;
@@ -144,21 +163,22 @@ fn e_link(t: &str) -> bool { t.split_once(':').is_some_and(|(e, _)| e.len() > 1 
 
 const NOME: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 const ATIVADOR: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 26 };
-/// Quem recebe os cliques desse app: está no atalho do menu Iniciar, no registro dele ou no pacote da loja.
-unsafe fn ativador(app: &str) -> Option<GUID> {
-    // Procurar em todos os atalhos leva um instante, e a resposta não muda.
-    static ACHADOS: Mutex<Vec<(String, GUID)>> = Mutex::new(vec![]);
-    if let Some((_, g)) = ACHADOS.lock().unwrap().iter().find(|a| a.0 == app) { return Some(*g) }
-    let g = do_registro(app).or_else(|| if app.contains('!') { do_pacote(app) } else { do_atalho(app) })?;
-    ACHADOS.lock().unwrap().push((app.into(), g));
-    Some(g)
+/// Quem pode receber os cliques desse app: está no registro dele, no atalho do menu Iniciar ou no pacote da loja. O Windows procura na
+/// hora de cada clique, e nós também: um app que se atualiza pode trocar de endereço sem avisar. Pode haver mais de um, o antigo e o novo.
+unsafe fn ativadores(app: &str) -> Vec<GUID> {
+    let mut v: Vec<GUID> = do_registro(app).into_iter().collect();
+    if app.contains('!') { v.extend(do_pacote(app)) } else { v.extend(dos_atalhos(app)) }
+    let mut vistos = vec![];
+    v.retain(|g| { let novo = !vistos.contains(g); vistos.push(*g); novo });
+    v
 }
-unsafe fn do_atalho(app: &str) -> Option<GUID> {
-    ["APPDATA", "ProgramData"].into_iter().filter_map(|v| std::env::var(v).ok()).flat_map(|r| crate::iniciar::atalhos(&Path::new(&r).join("Microsoft\\Windows\\Start Menu\\Programs"), 3)).find_map(|p| {
+unsafe fn ativador(app: &str) -> Option<GUID> { ativadores(app).into_iter().next() }
+unsafe fn dos_atalhos(app: &str) -> Vec<GUID> {
+    ["APPDATA", "ProgramData"].into_iter().filter_map(|v| std::env::var(v).ok()).flat_map(|r| crate::iniciar::atalhos(&Path::new(&r).join("Microsoft\\Windows\\Start Menu\\Programs"), 3)).filter_map(|p| {
         let i: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None).ok()?;
         if !acervo::texto(i.GetString(&NOME))?.eq_ignore_ascii_case(app) { return None }
         i.GetCLSID(&ATIVADOR).ok().filter(|g| *g != GUID::zeroed())
-    })
+    }).collect()
 }
 unsafe fn do_registro(app: &str) -> Option<GUID> {
     let (mut b, mut n) = ([0u16; 64], 128u32);
@@ -182,6 +202,10 @@ mod testes {
         assert!(separar("<toast").is_err()); assert_eq!(c.campo, Some(Campo { id: "r".into(), dica: String::new(), enviar: Acao { nome: "Enviar".into(), pedido: "x".into(), tipo: "background".into() } }));
         assert_eq!(separar(r#"<toast><actions><input id="r" type="text"/><action content="A" arguments="x"/></actions></toast>"#).unwrap().campo, None, "sem botão ligado ao campo");
     }
+    #[test] fn acha_as_imagens() {
+        let c = separar(r#"<toast><visual><binding template="ToastGeneric"><image src="C:\m.png"/><image placement="appLogoOverride" hint-crop="circle" src="C:\r.png"/><image placement="hero" src="C:\g.png"/></binding></visual></toast>"#).unwrap();
+        assert_eq!((c.rosto, c.figura.as_deref()), (Some(("C:\\r.png".into(), true)), Some("C:\\g.png")));
+    }
     /// Um app de mentira recebe a resposta pelo mesmo caminho do de verdade.
     #[test] fn a_resposta_chega() {
         use windows::Win32::UI::Notifications::INotificationActivationCallback_Impl;
@@ -204,8 +228,27 @@ mod testes {
         let l = windows::UI::Notifications::Management::UserNotificationListener::Current().unwrap().GetNotificationsAsync(windows::UI::Notifications::NotificationKinds::Toast).unwrap().join().unwrap();
         for n in l { let c = ler(n.Id().unwrap()).unwrap_or_default(); eprintln!("{:?} -> {}", n.AppInfo().and_then(|a| a.AppUserModelId()).map(|x| x.to_string()).unwrap_or_default(), c.clique.pedido.chars().take(24).collect::<String>()) }
     }
+    /// Os que estão guardados agora: de que app, e se a foto e a figura abriram. Não mostra texto nem caminho.
+    #[test] #[ignore] fn imagens_de_agora() {
+        for a in crate::avisos::ler().unwrap() { let c = ler(a.id).unwrap_or_default(); eprintln!("{} | foto: pediu {} abriu {} | figura: pediu {} abriu {}", a.app, c.rosto.is_some(), a.rosto.is_some(), c.figura.is_some(), a.figura.is_some()) }
+    }
     #[test] fn so_link_de_verdade() { assert!(e_link("ms-screensketch:edit?a=1") && e_link("https://a.b")); for r in ["file:///C:/x.exe", "FILE:x", "C:\\x.exe", "x.exe", "", ":", "a b:c"] { assert!(!e_link(r), "{r}") } }
     #[test] fn le_o_guid() { assert_eq!(guid("{A2C6CB58-C076-425C-ACB7-6D19D64428CD}"), Some(GUID::from_u128(0xA2C6CB58_C076_425C_ACB7_6D19D64428CD))); assert_eq!(guid("bebd6a5e-1b14-4a57-a195-c772d28b6d15").map(|g| g.data1), Some(0xbebd6a5e)); assert_eq!(guid("nada"), None); }
+    /// Como os avisos de agora pedem para ser respondidos, sem mostrar números nem textos, e quem os recebe. Não envia nada.
+    #[test] #[ignore] fn como_respondem() {
+        let sem = |t: &str| t.chars().map(|c| if c.is_ascii_digit() { '#' } else { c }).take(160).collect::<String>();
+        let mut vistos = vec![];
+        for a in crate::avisos::ler().unwrap() {
+            let c = ler(a.id).unwrap_or_default();
+            eprintln!("{} | clique {:?} {:?} | campo {:?}", a.app, c.clique.tipo, sem(&c.clique.pedido), c.campo.as_ref().map(|c| (c.id.as_str(), c.enviar.tipo.as_str(), sem(&c.enviar.pedido))));
+            if vistos.contains(&a.app_id) || c.campo.is_none() { continue }
+            vistos.push(a.app_id.clone());
+            let t = std::time::Instant::now();
+            let id = a.app_id.clone();
+            let r = acervo::numa_sta(move || unsafe { ativador(&id).map(|g| CoCreateInstance::<_, INotificationActivationCallback>(&g, None, CLSCTX_LOCAL_SERVER).map(|_| ()).map_err(|e| e.to_string())) });
+            eprintln!("  quem recebe: {r:?} em {:?}", t.elapsed());
+        }
+    }
     /// Só lê: quem tem ativador neste PC.
     #[test] #[ignore] fn quem_recebe() { unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); } for a in ["Chrome", "MSEdge", "com.squirrel.Discord.Discord", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", "Claude_pzs8sxrjxfjjc!Claude"] { eprintln!("{a} -> {:?} {:?}", unsafe { ativador(a) }, unsafe { ativador(a).and_then(|g| servidor(&g)) }) } }
 }

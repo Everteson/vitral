@@ -9,7 +9,7 @@ pub mod tocador;
 use std::{path::PathBuf, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc, Mutex}, thread, time::{Duration, Instant}};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
-use windows::{core::*, Win32::{System::Com::*, UI::Shell::*}};
+use windows::{core::*, Win32::{Foundation::RECT, System::Com::*, UI::Shell::*}};
 use crate::{beirada, config::{self, Guardada}, Resposta};
 use tocador::{Controle, Pedido};
 
@@ -18,6 +18,9 @@ static TOCANDO: Mutex<Vec<Option<Tocando>>> = Mutex::new(vec![]);
 static SAINDO: AtomicBool = AtomicBool::new(false);
 fn soltar(k: &Controle) { k.parar.store(true, Relaxed) }
 
+fn pedir(c: &config::Mural, a: &str, (area, util): (RECT, RECT), volume: f32) -> Pedido {
+    Pedido { arquivo: PathBuf::from(a), area, util, encher: c.encher, quadros: c.quadros, internet: c.internet && pagina::e_pagina(a.as_ref()), opcoes: c.opcoes.get(a).cloned().unwrap_or_default(), volume, ajuste: c.ajustes.get(a).cloned().unwrap_or_default().limitar(), pausar: c.pausar.clone(), solta: false }
+}
 /// O que cada tela deveria estar mostrando, a principal primeiro.
 fn querem(c: &config::Mural) -> Vec<Option<Pedido>> {
     if !c.ligado { return vec![] }
@@ -25,7 +28,7 @@ fn querem(c: &config::Mural) -> Vec<Option<Pedido>> {
         let a = c.telas.get(i).filter(|a| !a.is_empty())?;
         // O som sai de uma tela só: dois vídeos falando juntos não dá.
         let som = c.som && c.telas.iter().position(|x| !x.is_empty()) == Some(i);
-        Some(Pedido { arquivo: PathBuf::from(a), area: t.toda, util: t.util, encher: c.encher, quadros: c.quadros, internet: c.internet && pagina::e_pagina(a.as_ref()), opcoes: c.opcoes.get(a).cloned().unwrap_or_default(), volume: if som { c.volume } else { 0.0 }, ajuste: c.ajustes.get(a).cloned().unwrap_or_default().limitar(), pausar: c.pausar.clone() })
+        Some(pedir(c, a, (t.toda, t.util), if som { c.volume } else { 0.0 }))
     }).collect()
 }
 fn conferir(c: &config::Mural) {
@@ -59,6 +62,35 @@ pub fn iniciar(app: AppHandle) {
     // Abrir a mesma cena de novo não compila os shaders outra vez.
     if let Ok(d) = app.path().app_local_data_dir() { let _ = cena::shader::GUARDADOS.set(d.join("cenas")); let _ = cena::roteiro::LEMBRA.set(d.join("cenas").join("memoria")); let _ = pagina::PASTA.set(d.join("paginas")); }
     thread::spawn(move || while !SAINDO.load(Relaxed) { conferir(&app.state::<Guardada>().ler().mural); thread::sleep(Duration::from_millis(400)) });
+}
+/// O papel de parede da tela de descanso em cada tela: o escolhido para ela, ou o mesmo da área de trabalho. Mudo, e sem parar.
+pub fn descansar(c: &config::Config, local: &std::path::Path) {
+    let _ = cena::shader::GUARDADOS.set(local.join("cenas")); let _ = cena::roteiro::LEMBRA.set(local.join("descanso").join("memoria")); let _ = pagina::PASTA.set(local.join("descanso").join("paginas"));
+    *TOCANDO.lock().unwrap() = beirada::ler_telas().iter().enumerate().map(|(i, t)| {
+        let p = Pedido { solta: true, pausar: "nunca".into(), ..pedir(&c.mural, &do_descanso(c, i)?, (t.toda, t.toda), 0.0) };
+        let k = Arc::new(Controle::default());
+        tocador::tocar(p.clone(), k.clone());
+        Some(Tocando { pedido: p, k, antes: None, desde: Instant::now() })
+    }).collect();
+}
+fn do_descanso(c: &config::Config, i: usize) -> Option<String> {
+    let cheio = |a: &&String| !a.is_empty();
+    Some(&c.descanso.arquivo).filter(cheio).or_else(|| c.mural.telas.get(i).filter(cheio)).or_else(|| c.mural.telas.iter().find(cheio)).cloned()
+}
+/// Abre o da tela de descanso fora da vista, espera ele aparecer por inteiro, e guarda uma imagem.
+pub fn fotografar(c: &config::Config, em: &std::path::Path) -> Resposta<()> {
+    let a = do_descanso(c, 0).ok_or("Escolha um papel de parede primeiro.")?;
+    if pagina::e_pagina(a.as_ref()) { return Err("Uma página da web ainda não vira foto. Escolha um vídeo ou uma cena.".into()) }
+    let t = beirada::ler_telas().into_iter().next().ok_or("Não achei a tela.")?.toda;
+    let longe = RECT { left: -32000, top: -32000, right: -32000 + t.right - t.left, bottom: -32000 + t.bottom - t.top };
+    let k = Arc::new(Controle { foto: Mutex::new(Some(em.into())), ..Default::default() });
+    tocador::tocar(Pedido { solta: true, pausar: "nunca".into(), ..pedir(&c.mural, &a, (longe, longe), 0.0) }, k.clone());
+    let q = Instant::now();
+    while !em.is_file() && !k.acabou.load(Relaxed) && q.elapsed() < Duration::from_secs(20) { thread::sleep(Duration::from_millis(50)) }
+    // O arquivo nasce antes de estar inteiro.
+    soltar(&k);
+    while !k.acabou.load(Relaxed) && q.elapsed() < Duration::from_secs(25) { thread::sleep(Duration::from_millis(30)) }
+    if em.is_file() { Ok(()) } else { let e = k.erro.lock().unwrap().clone(); Err(if e.is_empty() { "O papel de parede não apareceu a tempo.".into() } else { e }) }
 }
 /// Abre todas de novo.
 fn recomecar() { for t in TOCANDO.lock().unwrap().iter_mut().filter_map(Option::take) { soltar(&t.k); if let Some(a) = t.antes { soltar(&a) } } }
@@ -130,6 +162,14 @@ pub fn mural_escolher(janela: tauri::WebviewWindow, pasta: bool, qualquer: bool)
 }
 #[cfg(test)]
 mod testes {
+    /// A foto do papel de parede da tela de descanso, sem pôr em lugar nenhum. `CONFIG=...config.json SAIDA=...png cargo test fotografa_de_verdade -- --ignored --nocapture`
+    #[test] #[ignore] fn fotografa_de_verdade() {
+        unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
+        let (c, em) = (crate::config::Guardada::abrir(std::env::var("CONFIG").unwrap().into()).ler(), std::path::PathBuf::from(std::env::var("SAIDA").unwrap()));
+        let q = std::time::Instant::now();
+        super::fotografar(&c, &em).unwrap();
+        eprintln!("{:?}, {} bytes", q.elapsed(), std::fs::metadata(&em).unwrap().len());
+    }
     /// Toca de verdade por alguns segundos, na tela principal. `VIDEO=... cargo test toca_de_verdade -- --ignored --nocapture`
     /// `AJUSTE` é o JSON dos ajustes; `AJUSTE2` entra na metade do tempo, com o papel de parede aberto.
     #[test] #[ignore] fn toca_de_verdade() {

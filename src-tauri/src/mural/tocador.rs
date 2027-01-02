@@ -7,9 +7,9 @@ use super::ajuste::{cor_neutra, encaixar, modo, voltar, Copia, Modo};
 use crate::config::Ajuste;
 
 #[derive(Clone, PartialEq, Debug)]
-pub struct Pedido { pub arquivo: PathBuf, /** Na tela toda, em pixels de verdade. */ pub area: RECT, pub util: RECT, /** Corta as sobras para encher a tela. */ pub encher: bool, /** Quadros por segundo, no máximo. */ pub quadros: u32, /** De 0 a 1. Zero nem abre o som. */ pub volume: f32, /** A página da web pode falar com a internet. */ pub internet: bool, /** O que a pessoa mudou nas opções do autor. */ pub opcoes: super::opcoes::Escolhas, /** Cor, encaixe, velocidade e volume deste arquivo. */ pub ajuste: Ajuste, /** "janela", "cheia" ou "nunca". */ pub pausar: String }
+pub struct Pedido { pub arquivo: PathBuf, /** Na tela toda, em pixels de verdade. */ pub area: RECT, pub util: RECT, /** Corta as sobras para encher a tela. */ pub encher: bool, /** Quadros por segundo, no máximo. */ pub quadros: u32, /** De 0 a 1. Zero nem abre o som. */ pub volume: f32, /** A página da web pode falar com a internet. */ pub internet: bool, /** O que a pessoa mudou nas opções do autor. */ pub opcoes: super::opcoes::Escolhas, /** Cor, encaixe, velocidade e volume deste arquivo. */ pub ajuste: Ajuste, /** "janela", "cheia" ou "nunca". */ pub pausar: String, /** Numa janela só dele, por cima de tudo, e não atrás dos ícones: a tela de descanso. */ pub solta: bool }
 #[derive(Default)]
-pub struct Controle { pub parar: AtomicBool, /** Já desenhou o primeiro quadro. */ pub pronto: AtomicBool, pub parado: AtomicBool, pub acabou: AtomicBool, pub erro: Mutex<String>, /** Opções novas, para uma página que já está aberta. */ pub opcoes: Mutex<Option<super::opcoes::Escolhas>>, pub ajuste: Mutex<Option<Ajuste>> }
+pub struct Controle { pub parar: AtomicBool, /** Já desenhou o primeiro quadro. */ pub pronto: AtomicBool, pub parado: AtomicBool, pub acabou: AtomicBool, /** Pede uma foto do que está tocando, neste arquivo. */ pub foto: Mutex<Option<PathBuf>>, pub erro: Mutex<String>, /** Opções novas, para uma página que já está aberta. */ pub opcoes: Mutex<Option<super::opcoes::Escolhas>>, pub ajuste: Mutex<Option<Ajuste>> }
 
 const NADA: u32 = u32::MAX;
 #[implement(IMFMediaEngineNotify)]
@@ -26,6 +26,8 @@ unsafe extern "system" fn mensagem(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         // Os cliques são dos ícones.
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
         WM_ERASEBKGND => LRESULT(1),
+        // Só a da tela de descanso fica embaixo do mouse, e lá ele não aparece.
+        WM_SETCURSOR => { SetCursor(None); LRESULT(1) }
         _ => DefWindowProcW(h, m, w, l),
     }
 }
@@ -49,8 +51,14 @@ pub(super) struct Janela(pub(super) HWND);
 impl Drop for Janela { fn drop(&mut self) { unsafe { let _ = DestroyWindow(self.0); } } }
 pub(super) unsafe fn janela(p: &Pedido) -> Result<Janela> {
     const CLASSE: PCWSTR = w!("VitralMural");
-    let (eu, pai) = (GetModuleHandleW(None)?, lugar()?);
+    let eu = GetModuleHandleW(None)?;
     RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(mensagem), hInstance: eu.into(), lpszClassName: CLASSE, ..Default::default() });
+    if p.solta {
+        let h = Janela(CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, CLASSE, w!("Mural"), WS_POPUP, p.area.left, p.area.top, p.area.right - p.area.left, p.area.bottom - p.area.top, None, None, Some(eu.into()), None)?);
+        let _ = RegisterPowerSettingNotification(HANDLE(h.0 .0), &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        return Ok(h)
+    }
+    let pai = lugar()?;
     let mut canto = [POINT { x: p.area.left, y: p.area.top }];
     MapWindowPoints(None, Some(pai), &mut canto);
     let h = Janela(CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, CLASSE, w!("Mural"), WS_CHILD, canto[0].x, canto[0].y, p.area.right - p.area.left, p.area.bottom - p.area.top, Some(pai), None, Some(eu.into()), None)?);
@@ -66,6 +74,10 @@ pub(super) unsafe fn na_area(o: POINT) -> bool {
 }
 
 // ---------- quando parar ----------
+/// A hora de parar. A tela de descanso só para com a tela apagada.
+pub(super) unsafe fn hora_de_parar(p: &Pedido) -> bool { if p.solta { APAGADA.load(Relaxed) } else { a_toa() || p.pausar != "nunca" && tampada(p.area, p.util, p.pausar == "cheia") } }
+/// Como ela aparece: a da tela de descanso já tem o lugar certo na pilha, embaixo da hora.
+pub(super) fn surgir(p: &Pedido) -> SET_WINDOW_POS_FLAGS { SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | if p.solta { SWP_NOZORDER } else { SET_WINDOW_POS_FLAGS(0) } }
 /// Bloqueado, a área de trabalho é outra. Na economia de bateria, também não.
 pub unsafe fn a_toa() -> bool {
     if APAGADA.load(Relaxed) { return true }
@@ -292,6 +304,20 @@ impl Fita {
         Ok(true)
     }
 }
+/// Guarda o que está na tela numa imagem.
+unsafe fn fotografar(d: &ID3D11Device, c: &ID3D11DeviceContext, t: &ID3D11Texture2D, rgb: bool, em: &std::path::Path) -> Result<()> {
+    let (mut f, mut copia, mut m) = (D3D11_TEXTURE2D_DESC::default(), None, D3D11_MAPPED_SUBRESOURCE::default());
+    t.GetDesc(&mut f);
+    d.CreateTexture2D(&D3D11_TEXTURE2D_DESC { Usage: D3D11_USAGE_STAGING, BindFlags: 0, MiscFlags: 0, CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, ..f }, None, Some(&mut copia))?;
+    let copia = copia.ok_or(E_FAIL)?;
+    c.CopyResource(&copia, t);
+    c.Map(&copia, 0, D3D11_MAP_READ, 0, Some(&mut m))?;
+    let (l, a) = (f.Width as usize, f.Height as usize);
+    let mut px = Vec::with_capacity(l * a * 4);
+    for y in 0..a { for p in std::slice::from_raw_parts((m.pData as *const u8).add(y * m.RowPitch as usize), l * 4).chunks_exact(4) { px.extend(if rgb { [p[0], p[1], p[2], 255] } else { [p[2], p[1], p[0], 255] }) } }
+    c.Unmap(&copia, 0);
+    crate::copiados::imagem::em_png(&crate::copiados::imagem::Imagem { l, a, px }).and_then(|b| std::fs::write(em, b).ok()).ok_or_else(|| Error::new(E_FAIL, "Não deu para guardar a foto."))
+}
 unsafe fn rodar(p: &Pedido, k: &Controle) -> Result<()> {
     if !p.arquivo.is_file() { return Err(Error::new(E_FAIL, "O arquivo não existe mais.")) }
     let (l, a) = (p.area.right - p.area.left, p.area.bottom - p.area.top);
@@ -317,13 +343,15 @@ unsafe fn rodar(p: &Pedido, k: &Controle) -> Result<()> {
         if olhou.elapsed() > Duration::from_millis(500) {
             olhou = Instant::now();
             // O primeiro quadro aparece sempre: melhor a imagem parada que o fundo preto.
-            let agora = mostrou && (a_toa() || p.pausar != "nunca" && tampada(p.area, p.util, p.pausar == "cheia"));
+            let agora = mostrou && hora_de_parar(p);
             if agora != parado { parado = agora; k.parado.store(parado, Relaxed); fita.pausar(parado)?; if !parado { ritmo.proximo = Instant::now() } }
         }
         if let Some(novo) = k.ajuste.lock().unwrap().take() { fita.ajustar(&novo, p.volume)?; cp.a = novo; de_novo = mostrou; }
         if (!parado || de_novo) && fita.quadro(&d, &c, &quadro, p, (l, a), &mut cp, parado, std::mem::take(&mut de_novo))? {
+            // Uns segundos depois de abrir, que é quando a maioria já apareceu por inteiro.
+            if mostrou && comeco.elapsed() > Duration::from_millis(2500) { if let Some(a) = k.foto.lock().unwrap().take() { fotografar(&d, &c, &quadro.GetBuffer(0)?, e_cena(&p.arquivo), &a)? } }
             quadro.Present(0, DXGI_PRESENT(0)).ok()?;
-            if !mostrou { mostrou = true; SetWindowPos(j.0, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)?; k.pronto.store(true, Relaxed) }
+            if !mostrou { mostrou = true; SetWindowPos(j.0, Some(HWND_TOP), 0, 0, 0, 0, surgir(p))?; k.pronto.store(true, Relaxed) }
         }
         ritmo.esperar(parado)?;
     }

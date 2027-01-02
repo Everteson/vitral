@@ -1,12 +1,12 @@
 //! Dock: os apps fixados e os abertos, com as janelas de cada um.
-use std::{collections::HashMap, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex, OnceLock}, thread, time::Duration};
-use serde::Serialize;
+use std::{collections::HashMap, sync::{atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, Mutex, OnceLock}, thread, time::{Duration, Instant}};
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use windows::{core::*, Win32::{
-    Foundation::*, Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS}, Storage::Packaging::Appx::GetApplicationUserModelId, System::{Com::*, Threading::*},
+    Foundation::*, Graphics::Dwm::{DwmFlush, DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS}, Storage::Packaging::Appx::GetApplicationUserModelId, System::{Com::*, Threading::*},
     UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::*, Shell::{PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow}}, WindowsAndMessaging::*},
 }};
-use crate::{alternador, apps::{self, App}, barra, beirada::{self, Beira, Lado}, config::Guardada, vigia};
+use crate::{alternador, apps::{self, App}, barra, beirada::{self, Beira, Lado}, config::Guardada, liquido, vigia};
 
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct Janela { pub h: i64, pub titulo: String, pub ativa: bool }
@@ -41,18 +41,61 @@ pub fn topo_da_bandeja(e: i32, d: i32) -> Option<i32> {
     (bandeja_visivel() && area.left < d && e < area.right).then_some(area.top)
 }
 
+/// Onde está o ícone de cada app, em cada tela: as janelas dele e o lugar, em pixels da janela do dock.
+pub type Icones = Vec<(Vec<i64>, [f64; 4])>;
+static ICONES: Mutex<[Icones; N]> = Mutex::new([const { vec![] }; N]);
+pub fn icones(l: Lado, v: Icones) { ICONES.lock().unwrap()[l.qual()] = v }
+/// O meio do ícone de uma janela e o lado dele, na tela pedida. Com o dock escondido, é o lugar em que ele sumiu.
+pub fn lugar_do_icone(h: i64, tela: &RECT) -> Option<(f32, f32, f32)> {
+    let v = ICONES.lock().unwrap();
+    Lado::DOCKS.into_iter().find_map(|l| {
+        let (j, t) = (beirada::janela(l)?, beirada::tela(l)?);
+        if t.toda != *tela { return None }
+        let (_, [x, y, w, a]) = v[l.qual()].iter().find(|(hs, _)| hs.contains(&h))?;
+        let (mut r, e) = (RECT::default(), unsafe { GetDpiForWindow(j) } as f64 / 96.0);
+        unsafe { GetWindowRect(j, &mut r) }.ok()?;
+        Some((r.left as f32 + ((x + w / 2.0) * e) as f32, r.top as f32 + ((y + a / 2.0) * e) as f32, (w.min(*a) * e) as f32))
+    })
+}
+/// O app da janela que está na frente.
+pub fn da_frente() -> Option<App> { unsafe { let h = GetForegroundWindow(); if h.is_invalid() { return None } let mut pid = 0; GetWindowThreadProcessId(h, Some(&mut pid)); Some(app_da_janela(h, pid)) } }
+/// Uma das que o dock mostra.
+pub fn e_de_programa(h: i64) -> bool { nossas(h) }
 /// As imagens ao vivo no balão de cada dock.
-static PREVIAS: Mutex<[Vec<isize>; N]> = Mutex::new([const { vec![] }; N]);
+static PREVIAS: Mutex<[Vec<alternador::Viva>; N]> = Mutex::new([const { vec![] }; N]);
+/// O caminho do balão entre dois apps, igual ao que a tela faz. `degraus` é o passo do tema de pixels.
+#[derive(Deserialize)]
+pub struct Anda { de: [f64; 4], ate: [f64; 4], dura: u64, degraus: u32 }
+impl Anda {
+    fn em(&self, passou: f64) -> [f64; 4] {
+        let t = (passou * 1000.0 / self.dura.max(1) as f64).min(1.0);
+        let t = if self.degraus > 0 { (t * self.degraus as f64).floor() / self.degraus as f64 } else { crate::lente::curva(t as f32) as f64 };
+        std::array::from_fn(|i| self.de[i] + (self.ate[i] - self.de[i]) * t)
+    }
+}
 fn nossas(h: i64) -> bool { ITENS.lock().unwrap().iter().any(|i| i.janelas.iter().any(|j| j.h == h)) }
 /// Largura dividida pela altura de cada janela.
 pub fn previa(dona: HWND, janelas: &[i64]) -> Vec<f64> { janelas.iter().map(|h| if nossas(*h) { unsafe { alternador::proporcao(dona, HWND(*h as isize as _)) } } else { 1.6 }).collect() }
 /// Troca as imagens pelas destes lugares. Sem nenhum, só tira as que estavam.
-pub fn miniaturas(l: Lado, dona: HWND, escala: f64, lugares: Vec<alternador::Lugar>) {
-    let mut p = PREVIAS.lock().unwrap();
+pub fn miniaturas(l: Lado, dona: HWND, escala: f64, lugares: Vec<alternador::Lugar>, anda: Option<Anda>) {
+    static VEZ: [AtomicU32; N] = [const { AtomicU32::new(0) }; N];
+    let (mut p, q) = (PREVIAS.lock().unwrap(), l.qual());
+    let vez = VEZ[q].fetch_add(1, Relaxed) + 1;
+    let anda = anda.filter(|a| a.dura > 0 && !lugares.is_empty());
     // As novas entram antes de as velhas saírem, para não piscar.
-    let novas = unsafe { alternador::desenhar(dona, escala, lugares.into_iter().filter(|x| nossas(x.h))) };
-    alternador::soltar(&mut p[l.qual()]);
-    p[l.qual()] = novas;
+    let caixa = |a: &Anda, t: f64| Some((a.em(t), [a.ate[0], a.ate[1]]));
+    let novas = unsafe { alternador::desenhar(dona, escala, lugares.into_iter().filter(|x| nossas(x.h)), anda.as_ref().and_then(|a| caixa(a, 0.0))) };
+    p[q].clear();
+    p[q] = novas;
+    let Some(a) = anda else { return };
+    let comeco = Instant::now();
+    thread::spawn(move || loop {
+        unsafe { let _ = DwmFlush(); }
+        let (p, t) = (PREVIAS.lock().unwrap(), comeco.elapsed().as_secs_f64());
+        if VEZ[q].load(Relaxed) != vez { return }
+        for v in &p[q] { v.por(escala, caixa(&a, t)) }
+        if t * 1000.0 >= a.dura as f64 { return }
+    });
 }
 
 const PASSO: Duration = Duration::from_millis(80);
@@ -263,8 +306,8 @@ pub fn agir(acao: &str, id: &str, janela: i64) -> std::result::Result<(), String
     unsafe {
         match acao {
             "abrir" => { let _ = AllowSetForegroundWindow(ASFW_ANY); apps::abrir(id) }
-            "alternar" if vigia::ultimo() == h.0 as isize && !IsIconic(h).as_bool() => { let _ = ShowWindowAsync(h, SW_MINIMIZE); }
-            "alternar" | "focar" => trazer(h),
+            "alternar" if vigia::ultimo() == h.0 as isize && !IsIconic(h).as_bool() => { if !liquido::minimizar(h) { let _ = ShowWindowAsync(h, SW_MINIMIZE); } }
+            "alternar" | "focar" => trazer_vivo(h),
             "fechar" => { let _ = PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0)); }
             "iniciar" => teclar(&[VK_LWIN]),
             "busca" => teclar(&[VK_LWIN, VK_S]),
@@ -273,6 +316,8 @@ pub fn agir(acao: &str, id: &str, janela: i64) -> std::result::Result<(), String
     }
     Ok(())
 }
+/// Da barra, ela volta escorrendo, se a pessoa quer assim.
+pub unsafe fn trazer_vivo(h: HWND) { if !(IsIconic(h).as_bool() && liquido::trazer(h)) { trazer(h) } }
 pub unsafe fn trazer(h: HWND) {
     if IsIconic(h).as_bool() { let _ = ShowWindowAsync(h, SW_RESTORE); }
     if !SetForegroundWindow(h).as_bool() {

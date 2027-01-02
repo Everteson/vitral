@@ -29,6 +29,7 @@ onMounted(() => {
   for (const e of [esquerda.value, direita.value]) if (e) medida.observe(e);
   addEventListener("resize", medirTela);
   ouvir("perto", (chegou) => { clearTimeout(saindo); if (chegou) perto.value = true; else saindo = window.setTimeout(() => (perto.value = false), 700); });
+  ouvir("avisos-mudou", (n) => { if (estado.value) estado.value.avisos = n; });
   void mostrarJanela();
 });
 onBeforeUnmount(() => { medida.disconnect(); removeEventListener("resize", medirTela); [saindo, sumindo, fechando].forEach(clearTimeout); clearInterval(bate); });
